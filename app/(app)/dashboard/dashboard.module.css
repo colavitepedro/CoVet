@@ -1,0 +1,108 @@
+.grid {
+  display: grid;
+  gap: 16px;
+}
+
+.kpiGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.kpiTile {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.kpiLabel {
+  font-size: 12px;
+  color: #5d7290;
+  font-weight: 700;
+}
+
+.kpiValue {
+  margin-top: 10px;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.kpiDelta {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.toneBlue {
+  border-left: 4px solid #2274e5;
+}
+
+.toneGreen {
+  border-left: 4px solid #12a05e;
+}
+
+.toneOrange {
+  border-left: 4px solid #c4811f;
+}
+
+.toneRed {
+  border-left: 4px solid #c8404f;
+}
+
+.contentGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1.8fr 1fr;
+}
+
+.listStack {
+  display: grid;
+  gap: 10px;
+}
+
+.listItem {
+  display: grid;
+  gap: 4px;
+  border: 1px solid #e5edf8;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fff;
+}
+
+.linePrimary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.lineSecondary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.chartWrap {
+  width: 100%;
+  height: 290px;
+}
+
+@media (max-width: 1200px) {
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .contentGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .kpiGrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "covet-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.5.2",
+    "@supabase/supabase-js": "^2.57.4",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.511.0",
+    "next": "^14.2.30",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.15.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^14.2.30",
+    "typescript": "^5.7.2"
+  },
+  "optionalDependencies": {
+    "@next/swc-darwin-arm64": "^14.2.33",
+    "@next/swc-darwin-x64": "^14.2.33",
+    "@next/swc-linux-arm64-gnu": "^14.2.33",
+    "@next/swc-linux-arm64-musl": "^14.2.33",
+    "@next/swc-linux-x64-gnu": "^14.2.33",
+    "@next/swc-linux-x64-musl": "^14.2.33",
+    "@next/swc-win32-arm64-msvc": "^14.2.33",
+    "@next/swc-win32-ia32-msvc": "^14.2.33",
+    "@next/swc-win32-x64-msvc": "^14.2.33"
+  }
+}
