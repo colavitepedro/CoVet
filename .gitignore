@@ -10,3 +10,4 @@ pnpm-debug.log*
 .env.local
 .env.*.local
 supabase/.temp
+supabase/migrations
