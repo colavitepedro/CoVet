@@ -70,8 +70,9 @@ export default async function AuthenticatedLayout({
     )
   );
 
-  const clinicName = firstRelationItem(membership.clinics)?.name ?? "Clinica sem nome";
-  const roleName = firstRelationItem(membership.roles)?.name ?? "Usuario";
+  const clinicName =
+    firstRelationItem(membership.clinics)?.name ?? "Cl\u00ednica sem nome";
+  const roleName = firstRelationItem(membership.roles)?.name ?? "Usu\u00e1rio";
 
   return (
     <AppShell

@@ -27,7 +27,7 @@ export const dashboardKpis: KpiTile[] = [
     id: "faturamento",
     label: "Vendas do dia",
     value: "R$ 8.920",
-    delta: "+12% vs media",
+    delta: "+12% vs m\u00e9dia",
     tone: "green"
   },
   {

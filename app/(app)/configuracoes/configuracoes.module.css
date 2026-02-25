@@ -40,6 +40,17 @@
   gap: 6px;
 }
 
+.passwordGrid {
+  display: grid;
+  gap: 12px;
+}
+
+.passwordActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .error,
 .success {
   border-radius: 12px;

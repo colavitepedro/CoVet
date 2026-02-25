@@ -32,17 +32,17 @@ export default function DashboardPage() {
   return (
     <div className={styles.grid}>
       <PageHeader
-        breadcrumbs={["CoVet", "Operacao", "Dashboard"]}
+        breadcrumbs={["CoVet", "Opera\u00e7\u00e3o", "Dashboard"]}
         title="Painel Operacional"
-        description="Visao consolidada de atendimento, comercial e caixa da unidade."
+        description="Vis\u00e3o consolidada de atendimento, comercial e caixa da unidade."
         actions={
           <>
             <Select
               id="dashboard-periodo"
               options={[
                 { value: "today", label: "Hoje" },
-                { value: "week", label: "Ultimos 7 dias" },
-                { value: "month", label: "Mes atual" }
+                { value: "week", label: "\u00daltimos 7 dias" },
+                { value: "month", label: "M\u00eas atual" }
               ]}
             />
             <Button type="button" variant="secondary">
@@ -114,8 +114,8 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader
-            title="Proximos agendamentos"
-            description="Fila operacional das proximas horas."
+            title="Pr\u00f3ximos agendamentos"
+            description="Fila operacional das pr\u00f3ximas horas."
             actions={<Badge variant="blue">Hoje</Badge>}
           />
           <CardBody>
@@ -142,8 +142,8 @@ export default function DashboardPage() {
       <section className={styles.contentGrid}>
         <Card>
           <CardHeader
-            title="Ultimos cadastros"
-            description="Clientes e pets incluidos recentemente."
+            title="\u00daltimos cadastros"
+            description="Clientes e pets inclu\u00eddos recentemente."
           />
           <CardBody>
             <div className={styles.listStack}>
@@ -162,8 +162,8 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader
-            title="Resumo rapido"
-            description="Visao de pendencias para equipe."
+            title="Resumo r\u00e1pido"
+            description="Vis\u00e3o de pend\u00eancias para a equipe."
           />
           <CardBody>
             <div className={styles.listStack}>
@@ -172,7 +172,7 @@ export default function DashboardPage() {
                   <strong>11</strong>
                   <Badge variant="orange">Aguardando check-in</Badge>
                 </div>
-                <div className={styles.lineSecondary}>Agenda da manha em alta ocupacao</div>
+                <div className={styles.lineSecondary}>Agenda da manh\u00e3 em alta ocupa\u00e7\u00e3o</div>
               </article>
               <article className={styles.listItem}>
                 <div className={styles.linePrimary}>
@@ -186,10 +186,10 @@ export default function DashboardPage() {
               <article className={styles.listItem}>
                 <div className={styles.linePrimary}>
                   <strong>3</strong>
-                  <Badge variant="green">Orcamentos aprovados</Badge>
+                  <Badge variant="green">Or\u00e7amentos aprovados</Badge>
                 </div>
                 <div className={styles.lineSecondary}>
-                  Pendentes de conversao para atendimento
+                  Pendentes de convers\u00e3o para atendimento
                 </div>
               </article>
             </div>

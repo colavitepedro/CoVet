@@ -69,7 +69,7 @@ export function DataTable<T extends object>({
             Anterior
           </Button>
           <span>
-            Pagina {page} de {totalPages}
+            P\u00e1gina {page} de {totalPages}
           </span>
           <Button
             type="button"
@@ -78,7 +78,7 @@ export function DataTable<T extends object>({
             onClick={onNextPage}
             disabled={page >= totalPages}
           >
-            Proxima
+            Pr\u00f3xima
           </Button>
         </div>
       </div>

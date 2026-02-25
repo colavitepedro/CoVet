@@ -51,7 +51,7 @@ export default async function ConfiguracoesPage() {
     redirect("/dashboard");
   }
 
-  const clinicName = firstRelationItem(membership.clinics)?.name ?? "clinica";
+  const clinicName = firstRelationItem(membership.clinics)?.name ?? "cl\u00ednica";
 
   return (
     <UsersAdminPanel

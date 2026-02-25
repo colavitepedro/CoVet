@@ -5,8 +5,8 @@ export default function CaixaPage() {
     <PagePlaceholder
       breadcrumbs={["CoVet", "Financeiro", "Caixa"]}
       title="Caixa e Financeiro"
-      description="Entradas, saidas e consolidado diario de operacao."
-      ctaLabel="Novo lancamento"
+      description="Entradas, sa\u00eddas e consolidado di\u00e1rio de opera\u00e7\u00e3o."
+      ctaLabel="Novo lan\u00e7amento"
     />
   );
 }

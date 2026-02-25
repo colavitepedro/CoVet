@@ -28,7 +28,7 @@ export interface NavGroup {
 
 export const navGroups: NavGroup[] = [
   {
-    group: "Operacao",
+    group: "Opera\u00e7\u00e3o",
     items: [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       {
@@ -44,7 +44,7 @@ export const navGroups: NavGroup[] = [
         requiredPermissions: ["agenda.read"]
       },
       {
-        label: "Internacao",
+        label: "Interna\u00e7\u00e3o",
         href: "/internacao",
         icon: Activity,
         requiredPermissions: ["agenda.read"]
@@ -61,7 +61,7 @@ export const navGroups: NavGroup[] = [
         requiredPermissions: ["customers.read", "customers.write"]
       },
       {
-        label: "Produtos e Servicos",
+        label: "Produtos e Servi\u00e7os",
         href: "/catalogo",
         icon: Package,
         requiredPermissions: ["catalog.manage", "stock.read"]
@@ -90,7 +90,7 @@ export const navGroups: NavGroup[] = [
         requiredPermissions: ["finance.read"]
       },
       {
-        label: "Relatorios",
+        label: "Relat\u00f3rios",
         href: "/relatorios",
         icon: FileText,
         requiredPermissions: ["reports.read"]
@@ -98,7 +98,7 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
-    group: "Gestao",
+    group: "Gest\u00e3o",
     items: [
       {
         label: "Indicadores",
@@ -109,7 +109,7 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
-    group: "Configuracoes",
+    group: "Configura\u00e7\u00f5es",
     items: [
       {
         label: "Sistema",

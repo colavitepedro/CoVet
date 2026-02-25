@@ -29,7 +29,7 @@ export default function LoginPage() {
 
     if (!supabase) {
       setErrorMessage(
-        "Supabase nao configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
+        "Supabase n\u00e3o configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
       );
       return;
     }
@@ -59,7 +59,7 @@ export default function LoginPage() {
 
     if (!supabase) {
       setErrorMessage(
-        "Supabase nao configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
+        "Supabase n\u00e3o configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
       );
       return;
     }
@@ -90,7 +90,7 @@ export default function LoginPage() {
     }
 
     setSuccessMessage(
-      "Conta criada. Se houver confirmacao de email, confirme o link recebido. Depois disso, aguarde a aprovacao do admin."
+      "Conta criada. Se houver confirma\u00e7\u00e3o de e-mail, confirme o link recebido. Depois disso, aguarde a aprova\u00e7\u00e3o do administrador."
     );
     setMode("login");
     setLoginEmail(signupEmail);
@@ -105,7 +105,7 @@ export default function LoginPage() {
         <header className={styles.head}>
           <h1 className={styles.title}>CoVet</h1>
           <p className={styles.subtitle}>
-            Login de equipe com aprovacao de acesso pelo administrador.
+            Login da equipe com aprova\u00e7\u00e3o de acesso pelo administrador.
           </p>
         </header>
 
@@ -137,7 +137,7 @@ export default function LoginPage() {
 
           {envMissing ? (
             <p className={styles.error}>
-              Supabase nao configurado. Crie `.env.local` com URL e ANON KEY.
+              Supabase n\u00e3o configurado. Crie `.env.local` com URL e ANON KEY.
             </p>
           ) : null}
 
@@ -145,11 +145,11 @@ export default function LoginPage() {
             <form className={styles.formGrid} onSubmit={handleLoginSubmit}>
               <Input
                 id="login-email"
-                label="Email"
+                label="E-mail"
                 type="email"
                 value={loginEmail}
                 onChange={(event) => setLoginEmail(event.target.value)}
-                placeholder="voce@empresa.com"
+                placeholder="voc\u00ea@empresa.com"
                 required
               />
               <Input
@@ -169,11 +169,11 @@ export default function LoginPage() {
             <form className={styles.formGrid} onSubmit={handleSignUpSubmit}>
               <Input
                 id="signup-email"
-                label="Email"
+                label="E-mail"
                 type="email"
                 value={signupEmail}
                 onChange={(event) => setSignupEmail(event.target.value)}
-                placeholder="voce@empresa.com"
+                placeholder="voc\u00ea@empresa.com"
                 required
               />
               <Input
@@ -194,8 +194,8 @@ export default function LoginPage() {
                   setRequestedRole(event.target.value as RequestedRole)
                 }
                 options={[
-                  { value: "FUNCIONARIO", label: "Funcionario" },
-                  { value: "ESTAGIARIO", label: "Estagiario" }
+                  { value: "FUNCIONARIO", label: "Funcionário" },
+                  { value: "ESTAGIARIO", label: "Estagi\u00e1rio" }
                 ]}
               />
               <Button type="submit" disabled={loading || envMissing}>
@@ -207,7 +207,7 @@ export default function LoginPage() {
           {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
           {successMessage ? <p className={styles.success}>{successMessage}</p> : null}
           <p className={styles.hint}>
-            Cadastro sempre entra como pendente e so libera apos aprovacao do admin.
+            O cadastro sempre entra como pendente e s\u00f3 \u00e9 liberado ap\u00f3s aprova\u00e7\u00e3o do administrador.
           </p>
         </div>
       </section>

@@ -58,31 +58,32 @@ export default async function WaitingApprovalPage() {
   }
 
   const status: MembershipStatus = membership?.status ?? "invited";
-  const roleName = firstRelationItem(membership?.roles ?? null)?.name ?? "Funcionario";
+  const roleName =
+    firstRelationItem(membership?.roles ?? null)?.name ?? "Funcion\u00e1rio";
   const clinicName = firstRelationItem(membership?.clinics ?? null)?.name ?? "empresa";
   const requestedAt = formatDate(membership?.created_at ?? null);
 
   const statusLabel =
-    status === "revoked" ? "Acesso revogado" : "Aguardando aprovacao";
+    status === "revoked" ? "Acesso revogado" : "Aguardando aprova\u00e7\u00e3o";
 
   const statusVariant = status === "revoked" ? "red" : "orange";
 
   const message =
     status === "revoked"
-      ? "Seu acesso foi revogado. Fale com o administrador para solicitar uma nova liberacao."
-      : "Seu cadastro foi recebido e esta pendente de aprovacao do administrador.";
+      ? "Seu acesso foi revogado. Fale com o administrador para solicitar uma nova libera\u00e7\u00e3o."
+      : "Seu cadastro foi recebido e est\u00e1 pendente de aprova\u00e7\u00e3o do administrador.";
 
   return (
     <main className={styles.page}>
       <Card className={styles.card}>
         <CardHeader
-          title="Solicitacao de acesso"
-          description="Sua conta existe, mas ainda nao foi liberada para uso do sistema."
+          title="Solicita\u00e7\u00e3o de acesso"
+          description="Sua conta existe, mas ainda n\u00e3o foi liberada para uso do sistema."
           actions={<Badge variant={statusVariant}>{statusLabel}</Badge>}
         />
         <CardBody className={styles.body}>
           <div className={styles.item}>
-            <span className={styles.label}>Email</span>
+            <span className={styles.label}>E-mail</span>
             <strong>{user.email ?? "usuario@covet.local"}</strong>
           </div>
           <div className={styles.item}>
@@ -94,7 +95,7 @@ export default async function WaitingApprovalPage() {
             <strong>{clinicName}</strong>
           </div>
           <div className={styles.item}>
-            <span className={styles.label}>Data da solicitacao</span>
+            <span className={styles.label}>Data da solicita\u00e7\u00e3o</span>
             <strong>{requestedAt}</strong>
           </div>
           <p className={styles.message}>{message}</p>

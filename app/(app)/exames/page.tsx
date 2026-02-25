@@ -5,7 +5,7 @@ export default function ExamesPage() {
     <PagePlaceholder
       breadcrumbs={["CoVet", "Cadastros", "Exames"]}
       title="Exames"
-      description="Solicitacao, acompanhamento e laudos por paciente."
+      description="Solicita\u00e7\u00e3o, acompanhamento e laudos por paciente."
       ctaLabel="Novo exame"
     />
   );

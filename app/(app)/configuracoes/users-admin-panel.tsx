@@ -1,9 +1,18 @@
 "use client";
 
 import { CheckCircle2, RefreshCw, ShieldAlert, UserCheck, UserX } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge, Button, Card, CardBody, CardHeader, DataTable, Select } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  DataTable,
+  Input,
+  Select
+} from "@/components/ui";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./configuracoes.module.css";
 
@@ -115,11 +124,17 @@ export function UsersAdminPanel({
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordFeedback, setPasswordFeedback] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!supabase) {
       setErrorMessage(
-        "Supabase nao configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
+        "Supabase n\u00e3o configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
       );
       setLoading(false);
       return;
@@ -144,7 +159,7 @@ export function UsersAdminPanel({
 
     if (rolesResult.error || membershipsResult.error) {
       setErrorMessage(
-        "Falha ao carregar usuarios/perfis. Verifique se seu usuario possui permissao users.manage."
+        "Falha ao carregar usu\u00e1rios/perfis. Verifique se seu usu\u00e1rio possui permiss\u00e3o users.manage."
       );
       setLoading(false);
       return;
@@ -210,7 +225,7 @@ export function UsersAdminPanel({
     setProcessingId(null);
 
     if (error) {
-      setErrorMessage("Nao foi possivel atualizar o usuario. Tente novamente.");
+      setErrorMessage("N\u00e3o foi poss\u00edvel atualizar o usu\u00e1rio. Tente novamente.");
       return;
     }
 
@@ -235,8 +250,71 @@ export function UsersAdminPanel({
         activated_at: new Date().toISOString(),
         revoked_at: null
       },
-      "Usuario aprovado com sucesso."
+      "Usu\u00e1rio aprovado com sucesso."
     );
+  }
+
+  async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordError(null);
+    setPasswordFeedback(null);
+
+    if (!supabase) {
+      setPasswordError(
+        "Supabase n\u00e3o configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
+      );
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setPasswordError("A nova senha deve ter pelo menos 8 caracteres.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError("A confirma\u00e7\u00e3o da senha n\u00e3o confere.");
+      return;
+    }
+
+    setPasswordLoading(true);
+
+    const {
+      data: { user },
+      error: userError
+    } = await supabase.auth.getUser();
+
+    if (userError || !user?.email) {
+      setPasswordLoading(false);
+      setPasswordError("N\u00e3o foi poss\u00edvel validar o usu\u00e1rio autenticado.");
+      return;
+    }
+
+    const { error: checkPasswordError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword
+    });
+
+    if (checkPasswordError) {
+      setPasswordLoading(false);
+      setPasswordError("A senha atual informada est\u00e1 incorreta.");
+      return;
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: newPassword
+    });
+
+    setPasswordLoading(false);
+
+    if (updateError) {
+      setPasswordError("N\u00e3o foi poss\u00edvel alterar a senha. Tente novamente.");
+      return;
+    }
+
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setPasswordFeedback("Senha alterada com sucesso.");
   }
 
   async function revokeMembership(membership: MembershipRow) {
@@ -276,8 +354,8 @@ export function UsersAdminPanel({
   return (
     <div className={styles.page}>
       <PageHeader
-        breadcrumbs={["CoVet", "Configuracoes", "Usuarios"]}
-        title="Gestao de usuarios e aprovacoes"
+        breadcrumbs={["CoVet", "Configura\u00e7\u00f5es", "Usu\u00e1rios"]}
+        title="Gest\u00e3o de usu\u00e1rios e aprova\u00e7\u00f5es"
         description={`Controle de acesso da equipe da ${clinicName}.`}
         actions={
           <Button type="button" variant="secondary" onClick={() => void loadData()} disabled={loading}>
@@ -288,6 +366,8 @@ export function UsersAdminPanel({
 
       {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
       {feedbackMessage ? <p className={styles.success}>{feedbackMessage}</p> : null}
+      {passwordError ? <p className={styles.error}>{passwordError}</p> : null}
+      {passwordFeedback ? <p className={styles.success}>{passwordFeedback}</p> : null}
 
       <section className={styles.kpiGrid}>
         <article className={styles.kpiCard}>
@@ -312,8 +392,53 @@ export function UsersAdminPanel({
 
       <Card>
         <CardHeader
-          title="Solicitacoes pendentes"
-          description="Contas criadas pelos usuarios que aguardam liberacao do admin."
+          title="Trocar senha"
+          description="Altere sua senha de acesso ao sistema."
+        />
+        <CardBody>
+          <form className={styles.passwordGrid} onSubmit={handleChangePassword}>
+            <Input
+              id="current-password"
+              type="password"
+              label="Senha atual"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              placeholder="Digite sua senha atual"
+              required
+            />
+            <Input
+              id="new-password"
+              type="password"
+              label="Nova senha"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              placeholder="Digite a nova senha"
+              minLength={8}
+              required
+            />
+            <Input
+              id="confirm-password"
+              type="password"
+              label="Confirmar nova senha"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              placeholder="Repita a nova senha"
+              minLength={8}
+              required
+            />
+            <div className={styles.passwordActions}>
+              <Button type="submit" disabled={passwordLoading}>
+                {passwordLoading ? "Alterando..." : "Alterar senha"}
+              </Button>
+            </div>
+          </form>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Solicita\u00e7\u00f5es pendentes"
+          description="Contas criadas por usu\u00e1rios que aguardam libera\u00e7\u00e3o do administrador."
         />
         <CardBody>
           <DataTable
@@ -321,13 +446,13 @@ export function UsersAdminPanel({
             totalLabel={`${pendingMemberships.length} pendente(s)`}
             emptyMessage={
               loading
-                ? "Carregando solicitacoes..."
-                : "Nao ha usuarios pendentes de aprovacao."
+                ? "Carregando solicita\u00e7\u00f5es..."
+                : "N\u00e3o h\u00e1 usu\u00e1rios pendentes de aprova\u00e7\u00e3o."
             }
             columns={[
               {
                 key: "invited_email",
-                header: "Usuario",
+                header: "Usu\u00e1rio",
                 render: (row) => displayEmail(row)
               },
               {
@@ -366,7 +491,7 @@ export function UsersAdminPanel({
               },
               {
                 key: "status",
-                header: "Acoes",
+                header: "A\u00e7\u00f5es",
                 render: (row) => (
                   <div className={styles.actionsInline}>
                     <Button
@@ -396,18 +521,22 @@ export function UsersAdminPanel({
 
       <Card>
         <CardHeader
-          title="Usuarios ativos"
-          description="Equipe que ja tem acesso liberado no sistema."
+          title="Usu\u00e1rios ativos"
+          description="Equipe que j\u00e1 tem acesso liberado no sistema."
         />
         <CardBody>
           <DataTable
             data={activeMemberships}
             totalLabel={`${activeMemberships.length} ativo(s)`}
-            emptyMessage={loading ? "Carregando usuarios..." : "Nenhum usuario ativo encontrado."}
+            emptyMessage={
+              loading
+                ? "Carregando usu\u00e1rios..."
+                : "Nenhum usu\u00e1rio ativo encontrado."
+            }
             columns={[
               {
                 key: "invited_email",
-                header: "Usuario",
+                header: "Usu\u00e1rio",
                 render: (row) => displayEmail(row)
               },
               {
@@ -441,7 +570,7 @@ export function UsersAdminPanel({
               },
               {
                 key: "id",
-                header: "Acoes",
+                header: "A\u00e7\u00f5es",
                 render: (row) => (
                   <div className={styles.actionsInline}>
                     <Button
@@ -476,18 +605,22 @@ export function UsersAdminPanel({
 
       <Card>
         <CardHeader
-          title="Usuarios revogados"
-          description="Historico de contas desativadas que podem ser reabilitadas."
+          title="Usu\u00e1rios revogados"
+          description="Hist\u00f3rico de contas desativadas que podem ser reabilitadas."
         />
         <CardBody>
           <DataTable
             data={revokedMemberships}
             totalLabel={`${revokedMemberships.length} revogado(s)`}
-            emptyMessage={loading ? "Carregando revogados..." : "Nenhum usuario revogado encontrado."}
+            emptyMessage={
+              loading
+                ? "Carregando revogados..."
+                : "Nenhum usu\u00e1rio revogado encontrado."
+            }
             columns={[
               {
                 key: "invited_email",
-                header: "Usuario",
+                header: "Usu\u00e1rio",
                 render: (row) => displayEmail(row)
               },
               {
@@ -509,7 +642,7 @@ export function UsersAdminPanel({
               },
               {
                 key: "status",
-                header: "Acoes",
+                header: "A\u00e7\u00f5es",
                 render: (row) => (
                   <div className={styles.actionsInline}>
                     <Button

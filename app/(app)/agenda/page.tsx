@@ -35,14 +35,14 @@ const statusLabel: Record<AgendaStatus, string> = {
   confirmado: "Confirmado",
   aguardando: "Aguardando",
   em_atendimento: "Em atendimento",
-  concluido: "Concluido",
+  concluido: "Conclu\u00eddo",
   cancelado: "Cancelado"
 };
 
 const queueFromType: Record<string, string> = {
-  consultation: "Consultorio 1",
-  vaccine: "Consultorio 2",
-  exam: "Consultorio 3",
+  consultation: "Consult\u00f3rio 1",
+  vaccine: "Consult\u00f3rio 2",
+  exam: "Consult\u00f3rio 3",
   surgery: "Procedimentos",
   grooming: "Banho e Tosa"
 };
@@ -124,7 +124,7 @@ function mapAppointmentFromSupabase(raw: {
   return {
     id: raw.id,
     pet: pet?.name ?? "Pet sem nome",
-    tutor: customer?.full_name ?? "Tutor nao identificado",
+    tutor: customer?.full_name ?? "Tutor n\u00e3o identificado",
     professional: raw.professional_id ? `Profissional ${raw.professional_id.slice(0, 8)}` : "Sem profissional",
     queue: queueFromType[raw.appointment_type] ?? "Agenda Geral",
     type,
@@ -147,7 +147,7 @@ export default function AgendaPage() {
   const [printWithAddress, setPrintWithAddress] = useState(true);
   const [appointments, setAppointments] = useState<AgendaAppointment[]>(agendaAppointments);
   const [dataOrigin, setDataOrigin] = useState<DataOrigin>("mock");
-  const [syncMessage, setSyncMessage] = useState("Dados mock em uso.");
+  const [syncMessage, setSyncMessage] = useState("Dados fict\u00edcios em uso.");
 
   useEffect(() => {
     let alive = true;
@@ -155,7 +155,7 @@ export default function AgendaPage() {
     async function loadFromSupabase() {
       if (!supabase) {
         setDataOrigin("mock");
-        setSyncMessage("Supabase nao configurado. Dados mock em uso.");
+        setSyncMessage("Supabase n\u00e3o configurado. Dados fict\u00edcios em uso.");
         return;
       }
 
@@ -168,7 +168,7 @@ export default function AgendaPage() {
 
       if (userError || !user) {
         setDataOrigin("mock");
-        setSyncMessage("Sem sessao ativa no Supabase. Dados mock em uso.");
+        setSyncMessage("Sem sess\u00e3o ativa no Supabase. Dados fict\u00edcios em uso.");
         return;
       }
 
@@ -184,7 +184,7 @@ export default function AgendaPage() {
 
       if (membershipError || !membership?.clinic_id) {
         setDataOrigin("mock");
-        setSyncMessage("Usuario sem membership ativo. Dados mock em uso.");
+        setSyncMessage("Usu\u00e1rio sem v\u00ednculo ativo. Dados fict\u00edcios em uso.");
         return;
       }
 
@@ -201,7 +201,9 @@ export default function AgendaPage() {
 
       if (error) {
         setDataOrigin("mock");
-        setSyncMessage("Falha ao carregar agenda via Supabase. Dados mock em uso.");
+        setSyncMessage(
+          "Falha ao carregar a agenda via Supabase. Dados fict\u00edcios em uso."
+        );
         return;
       }
 
@@ -256,7 +258,7 @@ export default function AgendaPage() {
     () => [
       {
         id: "resumo",
-        label: "Relatorio resumido",
+        label: "Relat\u00f3rio resumido",
         onSelect: () => {
           setPrintMode("resumido");
           setPrintModalOpen(true);
@@ -264,7 +266,7 @@ export default function AgendaPage() {
       },
       {
         id: "completo",
-        label: "Relatorio completo",
+        label: "Relat\u00f3rio completo",
         onSelect: () => {
           setPrintMode("completo");
           setPrintModalOpen(true);
@@ -296,7 +298,7 @@ export default function AgendaPage() {
         </div>
         <div className={styles.cardMeta}>
           <span>{appointment.start}</span>
-          <span>ate</span>
+          <span>at\u00e9</span>
           <span>{appointment.end}</span>
           <span>|</span>
           <span>{normalizeText(appointment.type)}</span>
@@ -320,15 +322,15 @@ export default function AgendaPage() {
   return (
     <div className={styles.page}>
       <PageHeader
-        breadcrumbs={["CoVet", "Operacao", "Agenda"]}
+        breadcrumbs={["CoVet", "Opera\u00e7\u00e3o", "Agenda"]}
         title="Agenda Operacional"
-        description="Controle por fila, profissional e status com acoes rapidas de atendimento."
+        description="Controle por fila, profissional e status com a\u00e7\u00f5es r\u00e1pidas de atendimento."
         actions={
           <>
             <Dropdown
               trigger={
                 <span className="ui-button secondary">
-                  <Printer size={15} /> Imprimir/Relatorios
+                  <Printer size={15} /> Imprimir/Relat\u00f3rios
                 </span>
               }
               items={printItems}
@@ -343,18 +345,18 @@ export default function AgendaPage() {
       <Card className={styles.filtersCard}>
         <CardHeader
           title="Filtros da agenda"
-          description="Aplique filtros para operacao por data, fila, profissional e tipo."
+          description="Aplique filtros para opera\u00e7\u00e3o por data, fila, profissional e tipo."
         />
         <CardBody>
           <div className={styles.filtersGrid}>
             <Select
               id="agenda-data"
-              label="Periodo"
+              label="Per\u00edodo"
               value={dateFilter}
               onChange={(event) => setDateFilter(event.target.value)}
               options={[
                 { value: "hoje", label: "Hoje" },
-                { value: "amanha", label: "Amanha" },
+                { value: "amanha", label: "Amanh\u00e3" },
                 { value: "semana", label: "Semana" }
               ]}
             />
@@ -398,7 +400,7 @@ export default function AgendaPage() {
                 { value: "confirmado", label: "Confirmado" },
                 { value: "aguardando", label: "Aguardando" },
                 { value: "em_atendimento", label: "Em atendimento" },
-                { value: "concluido", label: "Concluido" },
+                { value: "concluido", label: "Conclu\u00eddo" },
                 { value: "cancelado", label: "Cancelado" }
               ]}
             />
@@ -412,8 +414,8 @@ export default function AgendaPage() {
             value={viewMode}
             onChange={(value) => setViewMode(value as ViewMode)}
             options={[
-              { value: "colunas", label: "Visao em colunas" },
-              { value: "lista", label: "Visao lista" }
+              { value: "colunas", label: "Vis\u00e3o em colunas" },
+              { value: "lista", label: "Vis\u00e3o em lista" }
             ]}
           />
           <Badge variant="blue">{filtered.length} agendamentos</Badge>
@@ -450,7 +452,7 @@ export default function AgendaPage() {
             columns={[
               {
                 key: "start",
-                header: "Horario",
+                header: "Hor\u00e1rio",
                 render: (row) => `${row.start} - ${row.end}`
               },
               { key: "pet", header: "Pet" },
@@ -468,7 +470,7 @@ export default function AgendaPage() {
               },
               {
                 key: "id",
-                header: "Acoes",
+                header: "A\u00e7\u00f5es",
                 render: (row) => (
                   <div style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
                     {getQuickActions(row.status as AgendaStatus).map((action) => (
@@ -486,7 +488,7 @@ export default function AgendaPage() {
 
       <Modal
         open={printModalOpen}
-        title="Imprimir relatorio da agenda"
+        title="Imprimir relat\u00f3rio da agenda"
         onClose={() => setPrintModalOpen(false)}
         footer={
           <>
@@ -516,11 +518,12 @@ export default function AgendaPage() {
               checked={printWithAddress}
               onChange={(event) => setPrintWithAddress(event.target.checked)}
             />
-            Incluir endereco dos clientes
+            Incluir endere\u00e7o dos clientes
           </label>
           <p style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
-            Saida configurada: {printMode === "resumido" ? "Resumo operacional" : "Relatorio completo"}{" "}
-            {printWithAddress ? "com endereco" : "sem endereco"}.
+            Sa\u00edda configurada:{" "}
+            {printMode === "resumido" ? "Resumo operacional" : "Relat\u00f3rio completo"}{" "}
+            {printWithAddress ? "com endere\u00e7o" : "sem endere\u00e7o"}.
           </p>
         </div>
       </Modal>

@@ -62,7 +62,11 @@ export function AppShell({
   const userMenuItems = useMemo(
     () => [
       { id: "perfil", label: "Meu perfil", onSelect: () => undefined },
-      { id: "preferencias", label: "Preferencias", onSelect: () => undefined },
+      {
+        id: "preferencias",
+        label: "Prefer\u00eancias",
+        onSelect: () => undefined
+      },
       {
         id: "sair",
         label: "Sair",
@@ -114,10 +118,18 @@ export function AppShell({
         </div>
 
         <div className={styles.topbarRight}>
-          <button type="button" className={styles.topbarIcon} aria-label="Notificacoes">
+          <button
+            type="button"
+            className={styles.topbarIcon}
+            aria-label="Notifica\u00e7\u00f5es"
+          >
             <Bell size={16} />
           </button>
-          <button type="button" className={styles.topbarIcon} aria-label="Atalhos rapidos">
+          <button
+            type="button"
+            className={styles.topbarIcon}
+            aria-label="Atalhos r\u00e1pidos"
+          >
             <Zap size={16} />
           </button>
           <Dropdown

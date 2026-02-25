@@ -28,8 +28,8 @@ export function PagePlaceholder({
         }
       />
       <EmptyState
-        title="Modulo em preparo"
-        description="Essa tela usa o novo padrao visual e sera conectada ao backend na proxima etapa."
+        title="M\u00f3dulo em preparo"
+        description="Esta tela usa o novo padr\u00e3o visual e ser\u00e1 conectada ao backend na pr\u00f3xima etapa."
       />
     </div>
   );
