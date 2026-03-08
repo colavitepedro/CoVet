@@ -87,6 +87,20 @@ exception
   when duplicate_object then null;
 end $$;
 
+do $$
+begin
+  create type public.customer_package_status as enum ('active', 'paused', 'completed', 'cancelled');
+exception
+  when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  create type public.exam_status as enum ('requested', 'collected', 'processing', 'completed', 'cancelled');
+exception
+  when duplicate_object then null;
+end $$;
+
 create table if not exists public.roles (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
@@ -120,6 +134,7 @@ create table if not exists public.clinics (
   tax_id text,
   email text,
   phone text,
+  theme_id text not null default 'oceano',
   timezone text not null default 'America/Sao_Paulo',
   business_hours jsonb not null default '{}'::jsonb,
   is_active boolean not null default true,
@@ -299,34 +314,195 @@ create table if not exists public.package_items (
 create index if not exists package_items_package_idx
 on public.package_items (clinic_id, package_id);
 
-create table if not exists public.appointments (
+create table if not exists public.customer_packages (
   id uuid primary key default gen_random_uuid(),
   clinic_id uuid not null references public.clinics(id) on delete cascade,
   customer_id uuid not null,
+  package_id uuid not null,
+  status public.customer_package_status not null default 'active',
+  assigned_at timestamptz not null default now(),
+  start_date date not null default current_date,
+  expires_at date,
+  completed_at timestamptz,
+  cancelled_at timestamptz,
+  notes text,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, clinic_id),
+  constraint customer_packages_customer_clinic_fk
+    foreign key (customer_id, clinic_id)
+    references public.customers(id, clinic_id)
+    on delete restrict,
+  constraint customer_packages_package_clinic_fk
+    foreign key (package_id, clinic_id)
+    references public.packages(id, clinic_id)
+    on delete restrict,
+  constraint customer_packages_expires_after_start_chk
+    check (expires_at is null or expires_at >= start_date),
+  constraint customer_packages_status_consistency_chk
+    check (
+      (status in ('active', 'paused') and completed_at is null and cancelled_at is null)
+      or (status = 'completed' and completed_at is not null and cancelled_at is null)
+      or (status = 'cancelled' and cancelled_at is not null and completed_at is null)
+    )
+);
+
+create index if not exists customer_packages_customer_status_idx
+on public.customer_packages (clinic_id, customer_id, status, assigned_at desc);
+
+create index if not exists customer_packages_package_idx
+on public.customer_packages (clinic_id, package_id, assigned_at desc);
+
+create unique index if not exists customer_packages_customer_package_open_idx
+on public.customer_packages (clinic_id, customer_id, package_id)
+where status in ('active', 'paused');
+
+create table if not exists public.exam_orders (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  customer_id uuid not null,
+  pet_id uuid not null,
+  appointment_id uuid,
+  exam_name text not null,
+  exam_category text,
+  laboratory_name text,
+  requested_date date not null default current_date,
+  collection_date date,
+  result_due_date date,
+  result_date date,
+  status public.exam_status not null default 'requested',
+  result_summary text,
+  notes text,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, clinic_id),
+  constraint exam_orders_customer_clinic_fk
+    foreign key (customer_id, clinic_id)
+    references public.customers(id, clinic_id)
+    on delete restrict,
+  constraint exam_orders_pet_clinic_fk
+    foreign key (pet_id, clinic_id)
+    references public.pets(id, clinic_id)
+    on delete restrict,
+  constraint exam_orders_appointment_clinic_fk
+    foreign key (appointment_id, clinic_id)
+    references public.appointments(id, clinic_id)
+    on delete set null,
+  constraint exam_orders_result_after_request_chk
+    check (result_date is null or result_date >= requested_date)
+);
+
+create index if not exists exam_orders_clinic_status_idx
+on public.exam_orders (clinic_id, status, requested_date desc);
+
+create index if not exists exam_orders_clinic_pet_idx
+on public.exam_orders (clinic_id, pet_id, requested_date desc);
+
+  create table if not exists public.appointments (
+    id uuid primary key default gen_random_uuid(),
+    clinic_id uuid not null references public.clinics(id) on delete cascade,
+    customer_id uuid not null,
   pet_id uuid not null,
   professional_id uuid references auth.users(id),
   appointment_type public.appointment_type not null,
   scheduled_start timestamptz not null,
   scheduled_end timestamptz not null,
   time_slot tstzrange generated always as (tstzrange(scheduled_start, scheduled_end, '[)')) stored,
-  status public.appointment_status not null default 'scheduled',
-  cancellation_reason text,
-  notes text,
-  created_by uuid not null references auth.users(id),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (id, clinic_id),
-  check (scheduled_end > scheduled_start),
-  check (status <> 'cancelled' or cancellation_reason is not null),
-  constraint appointments_customer_clinic_fk
-    foreign key (customer_id, clinic_id)
-    references public.customers(id, clinic_id)
-    on delete restrict,
-  constraint appointments_pet_clinic_fk
-    foreign key (pet_id, clinic_id)
-    references public.pets(id, clinic_id)
-    on delete restrict
-);
+    status public.appointment_status not null default 'scheduled',
+    cancellation_reason text,
+    notes text,
+    grooming_service_mode text
+      check (grooming_service_mode is null or grooming_service_mode in ('bath', 'trim', 'bath_trim')),
+    grooming_bath_catalog_item_id uuid,
+    grooming_bath_label text,
+    grooming_bath_price numeric(12,2)
+      check (grooming_bath_price is null or grooming_bath_price >= 0),
+    grooming_trim_catalog_item_id uuid,
+    grooming_trim_label text,
+    grooming_trim_price numeric(12,2)
+      check (grooming_trim_price is null or grooming_trim_price >= 0),
+    created_by uuid not null references auth.users(id),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    unique (id, clinic_id),
+    check (scheduled_end > scheduled_start),
+    check (status <> 'cancelled' or cancellation_reason is not null),
+    check (
+      appointment_type = 'grooming'
+      or (
+        grooming_service_mode is null
+        and grooming_bath_catalog_item_id is null
+        and grooming_bath_label is null
+        and grooming_bath_price is null
+        and grooming_trim_catalog_item_id is null
+        and grooming_trim_label is null
+        and grooming_trim_price is null
+      )
+    ),
+    check (
+      appointment_type <> 'grooming'
+      or (
+        (
+          grooming_service_mode is null
+          and grooming_bath_catalog_item_id is null
+          and grooming_bath_label is null
+          and grooming_bath_price is null
+          and grooming_trim_catalog_item_id is null
+          and grooming_trim_label is null
+          and grooming_trim_price is null
+        )
+        or (
+          grooming_service_mode in ('bath', 'trim', 'bath_trim')
+          and (
+            (
+              grooming_service_mode in ('bath', 'bath_trim')
+              and grooming_bath_catalog_item_id is not null
+              and grooming_bath_label is not null
+              and grooming_bath_price is not null
+            )
+            or (
+              grooming_service_mode = 'trim'
+              and grooming_bath_catalog_item_id is null
+              and grooming_bath_label is null
+              and grooming_bath_price is null
+            )
+          )
+          and (
+            (
+              grooming_service_mode in ('trim', 'bath_trim')
+              and grooming_trim_catalog_item_id is not null
+              and grooming_trim_label is not null
+              and grooming_trim_price is not null
+            )
+            or (
+              grooming_service_mode = 'bath'
+              and grooming_trim_catalog_item_id is null
+              and grooming_trim_label is null
+              and grooming_trim_price is null
+            )
+          )
+        )
+      )
+    ),
+    constraint appointments_customer_clinic_fk
+      foreign key (customer_id, clinic_id)
+      references public.customers(id, clinic_id)
+      on delete restrict,
+    constraint appointments_pet_clinic_fk
+      foreign key (pet_id, clinic_id)
+      references public.pets(id, clinic_id)
+      on delete restrict,
+    constraint appointments_grooming_bath_item_fk
+      foreign key (grooming_bath_catalog_item_id, clinic_id)
+      references public.catalog_items(id, clinic_id)
+      on delete restrict,
+    constraint appointments_grooming_trim_item_fk
+      foreign key (grooming_trim_catalog_item_id, clinic_id)
+      references public.catalog_items(id, clinic_id)
+      on delete restrict
+  );
 
 do $$
 begin
@@ -361,8 +537,11 @@ exception
   when duplicate_object then null;
 end $$;
 
-create index if not exists appointments_clinic_status_idx
-on public.appointments (clinic_id, status, scheduled_start);
+  create index if not exists appointments_clinic_status_idx
+  on public.appointments (clinic_id, status, scheduled_start);
+
+  create index if not exists appointments_clinic_type_start_idx
+  on public.appointments (clinic_id, appointment_type, scheduled_start);
 
 create table if not exists public.appointment_status_history (
   id uuid primary key default gen_random_uuid(),
@@ -381,6 +560,28 @@ create table if not exists public.appointment_status_history (
 
 create index if not exists appointment_status_history_appointment_idx
 on public.appointment_status_history (clinic_id, appointment_id, changed_at desc);
+
+create table if not exists public.appointment_clinical_notes (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  appointment_id uuid not null,
+  note_type text not null default 'evolution',
+  note text not null,
+  is_private boolean not null default false,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, clinic_id),
+  constraint appointment_clinical_notes_appointment_clinic_fk
+    foreign key (appointment_id, clinic_id)
+    references public.appointments(id, clinic_id)
+    on delete cascade,
+  constraint appointment_clinical_notes_note_length_chk
+    check (char_length(trim(note)) >= 3)
+);
+
+create index if not exists appointment_clinical_notes_appointment_idx
+on public.appointment_clinical_notes (clinic_id, appointment_id, created_at desc);
 
 create table if not exists public.quotes (
   id uuid primary key default gen_random_uuid(),
@@ -498,6 +699,9 @@ create table if not exists public.vaccinations (
 
 create index if not exists vaccinations_clinic_due_idx
 on public.vaccinations (clinic_id, status, next_due_date);
+
+create index if not exists vaccinations_clinic_pet_status_idx
+on public.vaccinations (clinic_id, pet_id, status, next_due_date);
 
 create table if not exists public.loyalty_rules (
   id uuid primary key default gen_random_uuid(),
@@ -645,7 +849,7 @@ begin
   where code = 'ADMIN';
 
   if v_admin_role_id is null then
-    raise exception 'ADMIN role not found';
+    raise exception 'Perfil ADMIN nÃ£o encontrado';
   end if;
 
   insert into public.clinic_memberships (
@@ -698,7 +902,7 @@ begin
   for update;
 
   if not found then
-    raise exception 'Catalog item not found for clinic';
+    raise exception 'Item de catÃ¡logo nÃ£o encontrado para a clÃ­nica';
   end if;
 
   if v_kind <> 'product' then
@@ -718,7 +922,7 @@ begin
   end;
 
   if (v_current_stock + v_delta) < 0 then
-    raise exception 'Insufficient stock for movement';
+    raise exception 'Estoque insuficiente para a movimentaÃ§Ã£o';
   end if;
 
   update public.catalog_items
@@ -809,6 +1013,185 @@ begin
 end;
 $$;
 
+create or replace function public.audit_appointment_clinical_notes_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.audit_events (
+      clinic_id,
+      actor_user_id,
+      event_type,
+      entity_type,
+      entity_id,
+      payload
+    )
+    values (
+      new.clinic_id,
+      coalesce(auth.uid(), new.created_by),
+      'clinical_note.created',
+      'appointment_clinical_note',
+      new.id,
+      jsonb_build_object(
+        'appointment_id', new.appointment_id,
+        'note_type', new.note_type,
+        'is_private', new.is_private
+      )
+    );
+    return new;
+  end if;
+
+  if old.note is distinct from new.note
+     or old.note_type is distinct from new.note_type
+     or old.is_private is distinct from new.is_private then
+    insert into public.audit_events (
+      clinic_id,
+      actor_user_id,
+      event_type,
+      entity_type,
+      entity_id,
+      payload
+    )
+    values (
+      new.clinic_id,
+      coalesce(auth.uid(), new.created_by),
+      'clinical_note.updated',
+      'appointment_clinical_note',
+      new.id,
+      jsonb_build_object(
+        'appointment_id', new.appointment_id,
+        'note_type', new.note_type,
+        'is_private', new.is_private
+      )
+    );
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.audit_vaccinations_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.audit_events (
+      clinic_id,
+      actor_user_id,
+      event_type,
+      entity_type,
+      entity_id,
+      payload
+    )
+    values (
+      new.clinic_id,
+      coalesce(auth.uid(), new.created_by),
+      'vaccination.created',
+      'vaccination',
+      new.id,
+      jsonb_build_object(
+        'status', new.status,
+        'vaccine_name', new.vaccine_name,
+        'pet_id', new.pet_id,
+        'customer_id', new.customer_id
+      )
+    );
+    return new;
+  end if;
+
+  if old.status is distinct from new.status then
+    insert into public.audit_events (
+      clinic_id,
+      actor_user_id,
+      event_type,
+      entity_type,
+      entity_id,
+      payload
+    )
+    values (
+      new.clinic_id,
+      coalesce(auth.uid(), new.created_by),
+      'vaccination.status_changed',
+      'vaccination',
+      new.id,
+      jsonb_build_object(
+        'from_status', old.status,
+        'to_status', new.status,
+        'application_date', new.application_date,
+        'next_due_date', new.next_due_date
+      )
+    );
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.audit_exam_orders_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.audit_events (
+      clinic_id,
+      actor_user_id,
+      event_type,
+      entity_type,
+      entity_id,
+      payload
+    )
+    values (
+      new.clinic_id,
+      coalesce(auth.uid(), new.created_by),
+      'exam.created',
+      'exam_order',
+      new.id,
+      jsonb_build_object(
+        'status', new.status,
+        'exam_name', new.exam_name,
+        'pet_id', new.pet_id,
+        'customer_id', new.customer_id
+      )
+    );
+    return new;
+  end if;
+
+  if old.status is distinct from new.status then
+    insert into public.audit_events (
+      clinic_id,
+      actor_user_id,
+      event_type,
+      entity_type,
+      entity_id,
+      payload
+    )
+    values (
+      new.clinic_id,
+      coalesce(auth.uid(), new.created_by),
+      'exam.status_changed',
+      'exam_order',
+      new.id,
+      jsonb_build_object(
+        'from_status', old.status,
+        'to_status', new.status,
+        'result_date', new.result_date
+      )
+    );
+  end if;
+
+  return new;
+end;
+$$;
+
 create or replace function public.prepare_quote_conversion()
 returns trigger
 language plpgsql
@@ -828,7 +1211,7 @@ begin
   end if;
 
   if new.customer_id is null then
-    raise exception 'Cannot convert quote without customer';
+    raise exception 'NÃ£o Ã© possÃ­vel converter orÃ§amento sem cliente';
   end if;
 
   insert into public.loyalty_accounts (
@@ -888,7 +1271,7 @@ begin
         v_account_id,
         'earn',
         v_points,
-        'Points earned from quote conversion',
+        'Pontos obtidos pela conversÃ£o de orÃ§amento',
         'quote_conversion',
         new.id,
         now() + make_interval(days => v_rules.expiration_days),
@@ -920,11 +1303,11 @@ begin
   for update;
 
   if v_balance is null then
-    raise exception 'Loyalty account not found';
+    raise exception 'Conta de fidelidade nÃ£o encontrada';
   end if;
 
   if new.points_delta < 0 and (v_balance + new.points_delta) < 0 then
-    raise exception 'Insufficient loyalty points';
+    raise exception 'Pontos de fidelidade insuficientes';
   end if;
 
   return new;
@@ -955,7 +1338,7 @@ returns trigger
 language plpgsql
 as $$
 begin
-  raise exception 'Loyalty ledger is immutable';
+  raise exception 'O ledger de fidelidade Ã© imutÃ¡vel';
 end;
 $$;
 
@@ -981,7 +1364,7 @@ declare
   v_redemption_id uuid;
 begin
   if p_points <= 0 then
-    raise exception 'Points to redeem must be greater than zero';
+    raise exception 'Os pontos para resgate devem ser maiores que zero';
   end if;
 
   select *
@@ -991,15 +1374,15 @@ begin
   for update;
 
   if not found then
-    raise exception 'Quote not found';
+    raise exception 'OrÃ§amento nÃ£o encontrado';
   end if;
 
   if v_quote.customer_id is null then
-    raise exception 'Quote has no customer';
+    raise exception 'O orÃ§amento nÃ£o possui cliente';
   end if;
 
   if auth.uid() is null then
-    raise exception 'Authentication required for loyalty redemption';
+    raise exception 'AutenticaÃ§Ã£o obrigatÃ³ria para resgate de fidelidade';
   end if;
 
   select exists (
@@ -1017,7 +1400,7 @@ begin
   into v_can_redeem;
 
   if not v_can_redeem then
-    raise exception 'Permission denied for loyalty redemption';
+    raise exception 'PermissÃ£o negada para resgate de fidelidade';
   end if;
 
   select *
@@ -1028,7 +1411,7 @@ begin
   limit 1;
 
   if not found then
-    raise exception 'Loyalty rule not configured for clinic';
+    raise exception 'Regra de fidelidade nÃ£o configurada para a clÃ­nica';
   end if;
 
   insert into public.loyalty_accounts (
@@ -1051,7 +1434,7 @@ begin
   for update;
 
   if v_account.points_balance < p_points then
-    raise exception 'Insufficient loyalty balance';
+    raise exception 'Saldo de fidelidade insuficiente';
   end if;
 
   v_max_discount := round((v_quote.subtotal * v_rule.redeem_percent_cap) / 100.0, 2);
@@ -1094,7 +1477,7 @@ begin
     v_account.id,
     'redeem',
     -v_points_to_use,
-    coalesce(p_reason, 'Points redeemed on quote'),
+    coalesce(p_reason, 'Pontos resgatados no orÃ§amento'),
     'quote_redemption',
     v_quote.id,
     auth.uid()
@@ -1140,7 +1523,7 @@ declare
   v_expire_points integer;
 begin
   if auth.uid() is not null and auth.role() <> 'service_role' then
-    raise exception 'Only service role can run point expiration';
+    raise exception 'Apenas o service role pode executar a expiraÃ§Ã£o de pontos';
   end if;
 
   for v_row in
@@ -1177,7 +1560,7 @@ begin
         v_row.loyalty_account_id,
         'expire',
         -v_expire_points,
-        'Automatic points expiration',
+        'ExpiraÃ§Ã£o automÃ¡tica de pontos',
         'loyalty_expiration_job',
         null
       );
@@ -1209,10 +1592,10 @@ declare
 begin
   insert into public.roles (code, name, description)
   values
-    ('ADMIN', 'Admin', 'Full clinic access'),
-    ('RECEPCAO', 'Recepcao', 'Agenda, clientes e orcamentos'),
-    ('VETERINARIO', 'Veterinario', 'Atendimento clinico e vacinas'),
-    ('BANHO_TOSA', 'Banho/Tosa', 'Agenda e execucao de banho/tosa'),
+    ('ADMIN', 'Administrador', 'Acesso completo Ã  clÃ­nica e ao sistema'),
+    ('RECEPCAO', 'RecepÃ§Ã£o', 'Agenda, clientes e orÃ§amentos'),
+    ('VETERINARIO', 'VeterinÃ¡rio', 'Atendimento clÃ­nico e vacinas'),
+    ('BANHO_TOSA', 'Banho e tosa', 'Agenda e execuÃ§Ã£o de banho e tosa'),
     ('FINANCEIRO', 'Financeiro', 'Comercial, indicadores e financeiro')
   on conflict (code) do update
   set
@@ -1222,29 +1605,31 @@ begin
 
   insert into public.permissions (code, name, description)
   values
-    ('clinic.manage', 'Manage Clinic', 'Manage clinic settings'),
-    ('users.manage', 'Manage Users', 'Invite users and manage memberships'),
-    ('catalog.manage', 'Manage Catalog', 'Manage products and services'),
-    ('packages.manage', 'Manage Packages', 'Manage packages and package items'),
-    ('agenda.read', 'Read Agenda', 'Read appointments'),
-    ('agenda.write', 'Write Agenda', 'Create or edit appointments'),
-    ('appointments.cancel', 'Cancel Appointments', 'Cancel appointments with reason'),
-    ('customers.read', 'Read Customers', 'View customers'),
-    ('customers.write', 'Write Customers', 'Create and update customers'),
-    ('pets.read', 'Read Pets', 'View pets'),
-    ('pets.write', 'Write Pets', 'Create and update pets'),
-    ('quotes.read', 'Read Quotes', 'View quotes'),
-    ('quotes.write', 'Write Quotes', 'Create and update quotes'),
-    ('quotes.convert', 'Convert Quotes', 'Convert quotes'),
-    ('vaccines.read', 'Read Vaccines', 'View vaccinations'),
-    ('vaccines.write', 'Write Vaccines', 'Create and update vaccinations'),
-    ('stock.read', 'Read Stock', 'View stock'),
-    ('stock.manage', 'Manage Stock', 'Manage stock movements'),
-    ('reports.read', 'Read Reports', 'View reports and indicators'),
-    ('audit.read', 'Read Audit', 'View sensitive audit events'),
-    ('loyalty.manage', 'Manage Loyalty', 'Configure loyalty rules and rewards'),
-    ('loyalty.use', 'Use Loyalty', 'Redeem or apply loyalty points'),
-    ('finance.read', 'Read Finance', 'View financial outputs')
+    ('clinic.manage', 'GestÃ£o da clÃ­nica', 'Gerenciar configuraÃ§Ãµes da clÃ­nica'),
+    ('users.manage', 'GestÃ£o de usuÃ¡rios', 'Convidar usuÃ¡rios e gerenciar vÃ­nculos'),
+    ('catalog.manage', 'GestÃ£o de catÃ¡logo', 'Gerenciar produtos e serviÃ§os'),
+    ('packages.manage', 'GestÃ£o de pacotes', 'Gerenciar pacotes e itens de pacote'),
+    ('agenda.read', 'Visualizar agenda', 'Visualizar agendamentos'),
+    ('agenda.write', 'Editar agenda', 'Criar ou editar agendamentos'),
+    ('appointments.cancel', 'Cancelar agendamentos', 'Cancelar agendamentos com motivo'),
+    ('customers.read', 'Visualizar clientes', 'Visualizar clientes'),
+    ('customers.write', 'Editar clientes', 'Criar e atualizar clientes'),
+    ('pets.read', 'Visualizar pets', 'Visualizar pets'),
+    ('pets.write', 'Editar pets', 'Criar e atualizar pets'),
+    ('quotes.read', 'Visualizar orÃ§amentos', 'Visualizar orÃ§amentos'),
+    ('quotes.write', 'Editar orÃ§amentos', 'Criar e atualizar orÃ§amentos'),
+    ('quotes.convert', 'Converter orÃ§amentos', 'Converter orÃ§amentos'),
+    ('vaccines.read', 'Visualizar vacinas', 'Visualizar registros de vacinaÃ§Ã£o'),
+    ('vaccines.write', 'Editar vacinas', 'Criar e atualizar registros de vacinaÃ§Ã£o'),
+    ('exams.read', 'Visualizar exames', 'Visualizar solicitaÃ§Ãµes e status de exames'),
+    ('exams.write', 'Editar exames', 'Criar e atualizar solicitaÃ§Ãµes de exames'),
+    ('stock.read', 'Visualizar estoque', 'Visualizar estoque'),
+    ('stock.manage', 'GestÃ£o de estoque', 'Gerenciar movimentaÃ§Ãµes de estoque'),
+    ('reports.read', 'Visualizar relatÃ³rios', 'Visualizar relatÃ³rios e indicadores'),
+    ('audit.read', 'Visualizar auditoria', 'Visualizar eventos sensÃ­veis de auditoria'),
+    ('loyalty.manage', 'GestÃ£o de fidelidade', 'Configurar regras e recompensas de fidelidade'),
+    ('loyalty.use', 'Utilizar fidelidade', 'Resgatar ou aplicar pontos de fidelidade'),
+    ('finance.read', 'Visualizar financeiro', 'Visualizar dados financeiros')
   on conflict (code) do update
   set
     name = excluded.name,
@@ -1270,6 +1655,8 @@ begin
       ('ADMIN', 'quotes.convert'),
       ('ADMIN', 'vaccines.read'),
       ('ADMIN', 'vaccines.write'),
+      ('ADMIN', 'exams.read'),
+      ('ADMIN', 'exams.write'),
       ('ADMIN', 'stock.read'),
       ('ADMIN', 'stock.manage'),
       ('ADMIN', 'reports.read'),
@@ -1287,6 +1674,8 @@ begin
       ('RECEPCAO', 'quotes.read'),
       ('RECEPCAO', 'quotes.write'),
       ('RECEPCAO', 'quotes.convert'),
+      ('RECEPCAO', 'exams.read'),
+      ('RECEPCAO', 'exams.write'),
       ('RECEPCAO', 'loyalty.use'),
       ('VETERINARIO', 'agenda.read'),
       ('VETERINARIO', 'agenda.write'),
@@ -1295,6 +1684,8 @@ begin
       ('VETERINARIO', 'quotes.read'),
       ('VETERINARIO', 'vaccines.read'),
       ('VETERINARIO', 'vaccines.write'),
+      ('VETERINARIO', 'exams.read'),
+      ('VETERINARIO', 'exams.write'),
       ('BANHO_TOSA', 'agenda.read'),
       ('BANHO_TOSA', 'agenda.write'),
       ('BANHO_TOSA', 'customers.read'),
@@ -1368,7 +1759,7 @@ begin
      and new.status = 'converted'
      and auth.uid() is not null then
     if not public.has_permission(new.clinic_id, 'quotes.convert') then
-      raise exception 'Permission denied for quote conversion';
+      raise exception 'PermissÃ£o negada para conversÃ£o de orÃ§amento';
     end if;
   end if;
   return new;
@@ -1419,6 +1810,21 @@ create trigger trg_appointments_status_update
 after update on public.appointments
 for each row
 execute function public.track_appointment_status();
+
+create trigger trg_appointment_clinical_notes_audit
+after insert or update on public.appointment_clinical_notes
+for each row
+execute function public.audit_appointment_clinical_notes_changes();
+
+create trigger trg_vaccinations_audit
+after insert or update on public.vaccinations
+for each row
+execute function public.audit_vaccinations_changes();
+
+create trigger trg_exam_orders_audit
+after insert or update on public.exam_orders
+for each row
+execute function public.audit_exam_orders_changes();
 
 create trigger trg_loyalty_ledger_guard
 before insert on public.loyalty_ledger
@@ -1490,8 +1896,23 @@ before update on public.package_items
 for each row
 execute function public.set_updated_at();
 
+create trigger trg_customer_packages_updated_at
+before update on public.customer_packages
+for each row
+execute function public.set_updated_at();
+
+create trigger trg_exam_orders_updated_at
+before update on public.exam_orders
+for each row
+execute function public.set_updated_at();
+
 create trigger trg_appointments_updated_at
 before update on public.appointments
+for each row
+execute function public.set_updated_at();
+
+create trigger trg_appointment_clinical_notes_updated_at
+before update on public.appointment_clinical_notes
 for each row
 execute function public.set_updated_at();
 
@@ -1530,8 +1951,1113 @@ before update on public.loyalty_redemptions
 for each row
 execute function public.set_updated_at();
 
+-- Quotes module completion (clinic profile, vaccine item support, share logs)
+alter table public.clinics
+  add column if not exists theme_id text not null default 'oceano',
+  add column if not exists website text,
+  add column if not exists whatsapp_phone text,
+  add column if not exists notification_sender_mode text not null default 'clinic',
+  add column if not exists notification_sender_name text,
+  add column if not exists notification_sender_email text,
+  add column if not exists notification_reply_to_email text,
+  add column if not exists address_street text,
+  add column if not exists address_number text,
+  add column if not exists address_complement text,
+  add column if not exists address_district text,
+  add column if not exists address_city text,
+  add column if not exists address_state text,
+  add column if not exists address_zip text,
+  add column if not exists logo_url text,
+  add column if not exists quote_terms text,
+  add column if not exists quote_footer text,
+  add column if not exists default_quote_validity_days integer not null default 7;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'clinics_default_quote_validity_days_chk'
+      and conrelid = 'public.clinics'::regclass
+  ) then
+    alter table public.clinics
+      add constraint clinics_default_quote_validity_days_chk
+      check (default_quote_validity_days between 1 and 365) not valid;
+  end if;
+end $$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'clinics_theme_id_chk'
+      and conrelid = 'public.clinics'::regclass
+  ) then
+    alter table public.clinics
+      add constraint clinics_theme_id_chk
+      check (theme_id in ('oceano', 'esmeralda', 'terracota', 'grafite', 'lagoa')) not valid;
+  end if;
+end $$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'clinics_notification_sender_mode_chk'
+      and conrelid = 'public.clinics'::regclass
+  ) then
+    alter table public.clinics
+      add constraint clinics_notification_sender_mode_chk
+      check (notification_sender_mode in ('clinic', 'custom')) not valid;
+  end if;
+end $$;
+
+alter table public.quotes
+  add column if not exists title text,
+  add column if not exists expires_at date,
+  add column if not exists sent_at timestamptz,
+  add column if not exists approved_at timestamptz,
+  add column if not exists rejected_at timestamptz,
+  add column if not exists rejection_reason text,
+  add column if not exists context_snapshot jsonb not null default '{}'::jsonb;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'quotes_expires_at_after_created_chk'
+      and conrelid = 'public.quotes'::regclass
+  ) then
+    alter table public.quotes
+      add constraint quotes_expires_at_after_created_chk
+      check (expires_at is null or expires_at >= created_at::date) not valid;
+  end if;
+end $$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'quotes_rejection_reason_when_rejected_chk'
+      and conrelid = 'public.quotes'::regclass
+  ) then
+    alter table public.quotes
+      add constraint quotes_rejection_reason_when_rejected_chk
+      check (status <> 'rejected' or length(btrim(coalesce(rejection_reason, ''))) >= 3) not valid;
+  end if;
+end $$;
+
+create index if not exists quotes_clinic_customer_idx
+  on public.quotes (clinic_id, customer_id, created_at desc);
+
+create or replace function public.build_quote_snapshot_address(
+  p_street text,
+  p_number text,
+  p_complement text,
+  p_district text,
+  p_city text,
+  p_state text,
+  p_zip text
+)
+returns text
+language sql
+immutable
+as $$
+  select coalesce(
+    nullif(
+      concat_ws(
+        ', ',
+        nullif(btrim(p_street), ''),
+        nullif(btrim(p_number), ''),
+        nullif(btrim(p_complement), ''),
+        nullif(btrim(p_district), ''),
+        nullif(btrim(p_city), ''),
+        nullif(btrim(p_state), ''),
+        nullif(btrim(p_zip), '')
+      ),
+      ''
+    ),
+    '-'
+  );
+$$;
+
+create or replace function public.build_quote_context_snapshot(
+  p_clinic_id uuid,
+  p_customer_id uuid,
+  p_pet_id uuid
+)
+returns jsonb
+language plpgsql
+as $$
+declare
+  v_clinic public.clinics%rowtype;
+  v_customer public.customers%rowtype;
+  v_pet public.pets%rowtype;
+begin
+  select *
+  into v_clinic
+  from public.clinics
+  where id = p_clinic_id;
+
+  if not found then
+    raise exception 'Clinica nao encontrada para snapshot do orcamento';
+  end if;
+
+  select *
+  into v_customer
+  from public.customers
+  where id = p_customer_id
+    and clinic_id = p_clinic_id;
+
+  if not found then
+    raise exception 'Cliente nao encontrado para snapshot do orcamento';
+  end if;
+
+  if p_pet_id is not null then
+    select *
+    into v_pet
+    from public.pets
+    where id = p_pet_id
+      and clinic_id = p_clinic_id;
+
+    if not found then
+      raise exception 'Pet nao encontrado para snapshot do orcamento';
+    end if;
+  end if;
+
+  return jsonb_strip_nulls(
+    jsonb_build_object(
+      'clinic',
+      jsonb_build_object(
+        'name', v_clinic.name,
+        'legalName', v_clinic.legal_name,
+        'taxId', v_clinic.tax_id,
+        'email', v_clinic.email,
+        'phone', v_clinic.phone,
+        'whatsappPhone', v_clinic.whatsapp_phone,
+        'website', v_clinic.website,
+        'address', public.build_quote_snapshot_address(
+          v_clinic.address_street,
+          v_clinic.address_number,
+          v_clinic.address_complement,
+          v_clinic.address_district,
+          v_clinic.address_city,
+          v_clinic.address_state,
+          v_clinic.address_zip
+        ),
+        'quoteTerms', v_clinic.quote_terms,
+        'quoteFooter', v_clinic.quote_footer
+      ),
+      'customer',
+      jsonb_build_object(
+        'fullName', v_customer.full_name,
+        'document', v_customer.document,
+        'email', v_customer.email,
+        'phone', v_customer.phone
+      ),
+      'pet',
+      case
+        when p_pet_id is null then null
+        else jsonb_build_object(
+          'name', v_pet.name,
+          'species', v_pet.species
+        )
+      end
+    )
+  );
+end;
+$$;
+
+create or replace function public.capture_quote_context_snapshot()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.context_snapshot := public.build_quote_context_snapshot(
+    new.clinic_id,
+    new.customer_id,
+    new.pet_id
+  );
+  return new;
+end;
+$$;
+
+update public.quotes q
+set context_snapshot = public.build_quote_context_snapshot(q.clinic_id, q.customer_id, q.pet_id)
+where q.context_snapshot = '{}'::jsonb;
+
+create or replace function public.prevent_quote_context_mutation()
+returns trigger
+language plpgsql
+as $$
+begin
+  if old.customer_id is distinct from new.customer_id
+     or old.pet_id is distinct from new.pet_id then
+    raise exception 'Cliente e pet do orcamento ficam congelados apos a criacao do rascunho';
+  end if;
+
+  if old.context_snapshot is distinct from new.context_snapshot then
+    raise exception 'Snapshot do orcamento nao pode ser alterado manualmente';
+  end if;
+
+  return new;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_enum
+    where enumtypid = 'public.quote_item_type'::regtype
+      and enumlabel = 'vaccine'
+  ) then
+    alter type public.quote_item_type add value 'vaccine';
+  end if;
+end $$;
+
+alter table public.quote_items
+  add column if not exists vaccination_id uuid;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'quote_items_vaccination_clinic_fk'
+      and conrelid = 'public.quote_items'::regclass
+  ) then
+    alter table public.quote_items
+      add constraint quote_items_vaccination_clinic_fk
+      foreign key (vaccination_id, clinic_id)
+      references public.vaccinations (id, clinic_id)
+      on delete restrict;
+  end if;
+end $$;
+
+do $$
+declare
+  v_constraint_name text;
+begin
+  for v_constraint_name in
+    select c.conname
+    from pg_constraint c
+    where c.conrelid = 'public.quote_items'::regclass
+      and c.contype = 'c'
+      and pg_get_constraintdef(c.oid) ilike '%item_type%'
+      and pg_get_constraintdef(c.oid) ilike '%catalog_item_id%'
+      and pg_get_constraintdef(c.oid) ilike '%package_id%'
+  loop
+    execute format('alter table public.quote_items drop constraint %I', v_constraint_name);
+  end loop;
+end $$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'quote_items_type_fk_consistency_chk'
+      and conrelid = 'public.quote_items'::regclass
+  ) then
+    alter table public.quote_items
+      add constraint quote_items_type_fk_consistency_chk
+      check (
+        (
+          item_type in ('product', 'service')
+          and catalog_item_id is not null
+          and package_id is null
+          and vaccination_id is null
+        )
+        or (
+          item_type = 'package'
+          and package_id is not null
+          and catalog_item_id is null
+          and vaccination_id is null
+        )
+        or (
+          item_type::text = 'vaccine'
+          and vaccination_id is not null
+          and catalog_item_id is null
+          and package_id is null
+        )
+        or (
+          item_type = 'reward'
+          and catalog_item_id is null
+          and package_id is null
+          and vaccination_id is null
+        )
+      );
+  end if;
+end $$;
+
+create index if not exists quote_items_quote_vaccination_idx
+  on public.quote_items (clinic_id, quote_id, vaccination_id)
+  where vaccination_id is not null;
+
+do $$
+begin
+  create type public.quote_share_channel as enum ('whatsapp', 'email');
+exception
+  when duplicate_object then null;
+end $$;
+
+create table if not exists public.quote_shares (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  quote_id uuid not null,
+  channel public.quote_share_channel not null,
+  recipient text not null,
+  message text,
+  delivery_status text not null default 'sent',
+  sent_by uuid not null references auth.users(id),
+  sent_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  constraint quote_shares_quote_clinic_fk
+    foreign key (quote_id, clinic_id)
+    references public.quotes(id, clinic_id)
+    on delete cascade,
+  constraint quote_shares_recipient_not_blank_chk
+    check (length(btrim(recipient)) >= 3),
+  constraint quote_shares_delivery_status_chk
+    check (delivery_status in ('queued', 'sent', 'failed'))
+);
+
+create index if not exists quote_shares_quote_idx
+  on public.quote_shares (clinic_id, quote_id, sent_at desc);
+
+create or replace function public.track_quote_status_metadata()
+returns trigger
+language plpgsql
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.status in ('sent', 'approved', 'rejected', 'converted') then
+      new.sent_at = coalesce(new.sent_at, now());
+    end if;
+
+    if new.status in ('approved', 'converted') then
+      new.approved_at = coalesce(new.approved_at, now());
+      new.rejected_at = null;
+      new.rejection_reason = null;
+    elsif new.status = 'rejected' then
+      new.rejected_at = coalesce(new.rejected_at, now());
+      if length(btrim(coalesce(new.rejection_reason, ''))) < 3 then
+        raise exception 'Informe o motivo da rejeicao com pelo menos 3 caracteres';
+      end if;
+      new.approved_at = null;
+    else
+      new.rejected_at = null;
+      new.rejection_reason = null;
+      if new.status = 'draft' then
+        new.sent_at = null;
+        new.approved_at = null;
+      end if;
+    end if;
+
+    return new;
+  end if;
+
+  if old.status is distinct from new.status then
+    if new.status = 'draft' then
+      new.sent_at = null;
+      new.approved_at = null;
+      new.rejected_at = null;
+      new.rejection_reason = null;
+      return new;
+    end if;
+
+    if new.status in ('sent', 'approved', 'rejected', 'converted') then
+      new.sent_at = coalesce(new.sent_at, now());
+    end if;
+
+    if new.status in ('approved', 'converted') then
+      new.approved_at = coalesce(new.approved_at, now());
+      new.rejected_at = null;
+      new.rejection_reason = null;
+    elsif new.status = 'rejected' then
+      new.rejected_at = coalesce(new.rejected_at, now());
+      if length(btrim(coalesce(new.rejection_reason, ''))) < 3 then
+        raise exception 'Informe o motivo da rejeicao com pelo menos 3 caracteres';
+      end if;
+      new.approved_at = null;
+    else
+      new.approved_at = null;
+      new.rejected_at = null;
+      new.rejection_reason = null;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.sync_quote_total_on_discount_update()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.total := greatest(
+    coalesce(new.subtotal, 0) - coalesce(new.discount_total, 0) - coalesce(new.loyalty_discount, 0),
+    0
+  );
+  return new;
+end;
+$$;
+
+create or replace function public.validate_quote_item_context()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_catalog_kind public.catalog_item_kind;
+  v_catalog_name text;
+  v_package_name text;
+  v_vaccine_name text;
+  v_vaccine_dose text;
+  v_quote_customer_id uuid;
+  v_quote_pet_id uuid;
+  v_vaccine_customer_id uuid;
+  v_vaccine_pet_id uuid;
+begin
+  if new.item_type in ('product', 'service') then
+    select kind, name
+    into v_catalog_kind, v_catalog_name
+    from public.catalog_items
+    where id = new.catalog_item_id
+      and clinic_id = new.clinic_id;
+
+    if not found then
+      raise exception 'Item de catalogo nao encontrado para o orcamento';
+    end if;
+
+    if (new.item_type = 'product' and v_catalog_kind <> 'product')
+       or (new.item_type = 'service' and v_catalog_kind <> 'service') then
+      raise exception 'Tipo do item diverge do tipo do catalogo';
+    end if;
+
+    if length(btrim(coalesce(new.description, ''))) = 0 then
+      new.description := v_catalog_name;
+    end if;
+  elsif new.item_type = 'package' then
+    select name
+    into v_package_name
+    from public.packages
+    where id = new.package_id
+      and clinic_id = new.clinic_id;
+
+    if not found then
+      raise exception 'Pacote nao encontrado para o orcamento';
+    end if;
+
+    if length(btrim(coalesce(new.description, ''))) = 0 then
+      new.description := v_package_name;
+    end if;
+  elsif new.item_type::text = 'vaccine' then
+    select q.customer_id, q.pet_id
+    into v_quote_customer_id, v_quote_pet_id
+    from public.quotes q
+    where q.id = new.quote_id
+      and q.clinic_id = new.clinic_id;
+
+    if not found then
+      raise exception 'Orcamento nao encontrado';
+    end if;
+
+    select v.vaccine_name, v.dose, v.customer_id, v.pet_id
+    into v_vaccine_name, v_vaccine_dose, v_vaccine_customer_id, v_vaccine_pet_id
+    from public.vaccinations v
+    where v.id = new.vaccination_id
+      and v.clinic_id = new.clinic_id;
+
+    if not found then
+      raise exception 'Vacina nao encontrada para o orcamento';
+    end if;
+
+    if v_vaccine_customer_id is distinct from v_quote_customer_id then
+      raise exception 'Vacina selecionada pertence a outro cliente';
+    end if;
+
+    if v_quote_pet_id is not null and v_vaccine_pet_id is distinct from v_quote_pet_id then
+      raise exception 'Vacina selecionada pertence a outro pet';
+    end if;
+
+    if length(btrim(coalesce(new.description, ''))) = 0 then
+      new.description :=
+        'Vacina: '
+        || v_vaccine_name
+        || case when v_vaccine_dose is not null and btrim(v_vaccine_dose) <> '' then ' - ' || v_vaccine_dose else '' end;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_quotes_track_status_metadata on public.quotes;
+create trigger trg_quotes_track_status_metadata
+before insert or update of status, rejection_reason on public.quotes
+for each row
+execute function public.track_quote_status_metadata();
+
+drop trigger if exists trg_quotes_capture_context_snapshot on public.quotes;
+create trigger trg_quotes_capture_context_snapshot
+before insert on public.quotes
+for each row
+execute function public.capture_quote_context_snapshot();
+
+drop trigger if exists trg_quotes_lock_context_snapshot on public.quotes;
+create trigger trg_quotes_lock_context_snapshot
+before update of customer_id, pet_id, context_snapshot on public.quotes
+for each row
+execute function public.prevent_quote_context_mutation();
+
+drop trigger if exists trg_quotes_sync_total_on_discount on public.quotes;
+create trigger trg_quotes_sync_total_on_discount
+before insert or update of subtotal, discount_total, loyalty_discount on public.quotes
+for each row
+execute function public.sync_quote_total_on_discount_update();
+
+drop trigger if exists trg_quote_items_validate_context on public.quote_items;
+create trigger trg_quote_items_validate_context
+before insert or update of item_type, catalog_item_id, package_id, vaccination_id, quote_id, description on public.quote_items
+for each row
+execute function public.validate_quote_item_context();
+
+create index if not exists audit_events_clinic_entity_idx
+on public.audit_events (clinic_id, entity_type, entity_id, created_at desc);
+
+create index if not exists audit_events_clinic_actor_idx
+on public.audit_events (clinic_id, actor_user_id, created_at desc);
+
+create or replace function public.mask_audit_recipient(p_value text)
+returns text
+language plpgsql
+immutable
+as $$
+declare
+  v_value text := btrim(coalesce(p_value, ''));
+  v_at_pos integer;
+begin
+  if v_value = '' then
+    return null;
+  end if;
+
+  if position('@' in v_value) > 1 then
+    v_at_pos := position('@' in v_value);
+    return left(v_value, 2) || repeat('*', greatest(v_at_pos - 3, 1)) || substring(v_value from v_at_pos);
+  end if;
+
+  v_value := regexp_replace(v_value, '\D', '', 'g');
+  if length(v_value) >= 4 then
+    return repeat('*', greatest(length(v_value) - 4, 1)) || right(v_value, 4);
+  end if;
+
+  return repeat('*', greatest(length(v_value), 1));
+end;
+$$;
+
+create or replace function public.audit_business_events()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_row jsonb := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  v_old jsonb := case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) else '{}'::jsonb end;
+  v_new jsonb := case when tg_op in ('UPDATE', 'INSERT') then to_jsonb(new) else '{}'::jsonb end;
+  v_clinic_id uuid;
+  v_actor uuid := auth.uid();
+  v_entity_id uuid;
+  v_event_type text;
+  v_changed_fields text[];
+  v_payload jsonb := '{}'::jsonb;
+begin
+  if v_row is null then
+    return coalesce(new, old);
+  end if;
+
+  v_clinic_id := nullif(v_row->>'clinic_id', '')::uuid;
+  if v_clinic_id is null then
+    return coalesce(new, old);
+  end if;
+
+  v_entity_id := nullif(v_row->>'id', '')::uuid;
+
+  if v_actor is null and (v_row->>'updated_by') ~* '^[0-9a-f-]{36}$' then
+    v_actor := (v_row->>'updated_by')::uuid;
+  end if;
+  if v_actor is null and (v_row->>'created_by') ~* '^[0-9a-f-]{36}$' then
+    v_actor := (v_row->>'created_by')::uuid;
+  end if;
+  if v_actor is null and (v_row->>'sent_by') ~* '^[0-9a-f-]{36}$' then
+    v_actor := (v_row->>'sent_by')::uuid;
+  end if;
+  if v_actor is null and (v_row->>'invited_by') ~* '^[0-9a-f-]{36}$' then
+    v_actor := (v_row->>'invited_by')::uuid;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    select coalesce(array_agg(diff.key order by diff.key), '{}'::text[])
+    into v_changed_fields
+    from (
+      select n.key
+      from jsonb_each(v_new) as n
+      where n.key not in ('updated_at')
+        and coalesce(v_old->n.key, 'null'::jsonb) is distinct from n.value
+    ) as diff;
+  else
+    v_changed_fields := '{}'::text[];
+  end if;
+
+  if tg_table_name = 'quotes' then
+    if tg_op = 'INSERT' then
+      v_event_type := 'quote.created';
+    elsif tg_op = 'DELETE' then
+      v_event_type := 'quote.deleted';
+    elsif old.status is distinct from new.status then
+      v_event_type := 'quote.status_changed';
+    else
+      v_event_type := 'quote.updated';
+    end if;
+
+    v_payload := jsonb_strip_nulls(
+      jsonb_build_object(
+        'quote_number', coalesce(v_new->>'quote_number', v_old->>'quote_number'),
+        'status_from', case when tg_op = 'UPDATE' then old.status::text else null end,
+        'status_to', case when tg_op = 'UPDATE' then new.status::text else null end,
+        'total', coalesce(v_new->'total', v_old->'total'),
+        'customer_id', coalesce(v_new->>'customer_id', v_old->>'customer_id'),
+        'pet_id', coalesce(v_new->>'pet_id', v_old->>'pet_id'),
+        'changed_fields', to_jsonb(v_changed_fields)
+      )
+    );
+  elsif tg_table_name = 'quote_items' then
+    if tg_op = 'INSERT' then
+      v_event_type := 'quote_item.created';
+    elsif tg_op = 'DELETE' then
+      v_event_type := 'quote_item.deleted';
+    else
+      v_event_type := 'quote_item.updated';
+    end if;
+
+    v_payload := jsonb_strip_nulls(
+      jsonb_build_object(
+        'quote_id', coalesce(v_new->>'quote_id', v_old->>'quote_id'),
+        'item_type', coalesce(v_new->>'item_type', v_old->>'item_type'),
+        'quantity', coalesce(v_new->'quantity', v_old->'quantity'),
+        'unit_price', coalesce(v_new->'unit_price', v_old->'unit_price'),
+        'item_discount', coalesce(v_new->'item_discount', v_old->'item_discount'),
+        'line_total', coalesce(v_new->'line_total', v_old->'line_total'),
+        'changed_fields', to_jsonb(v_changed_fields)
+      )
+    );
+  elsif tg_table_name = 'quote_shares' then
+    if tg_op = 'INSERT' then
+      v_event_type := 'quote_share.created';
+    elsif tg_op = 'DELETE' then
+      v_event_type := 'quote_share.deleted';
+    else
+      v_event_type := 'quote_share.updated';
+    end if;
+
+    v_payload := jsonb_strip_nulls(
+      jsonb_build_object(
+        'quote_id', coalesce(v_new->>'quote_id', v_old->>'quote_id'),
+        'channel', coalesce(v_new->>'channel', v_old->>'channel'),
+        'delivery_status', coalesce(v_new->>'delivery_status', v_old->>'delivery_status'),
+        'recipient_masked', public.mask_audit_recipient(coalesce(v_new->>'recipient', v_old->>'recipient')),
+        'changed_fields', to_jsonb(v_changed_fields)
+      )
+    );
+  elsif tg_table_name = 'clinic_memberships' then
+    if tg_op = 'INSERT' then
+      v_event_type := 'membership.created';
+    elsif tg_op = 'DELETE' then
+      v_event_type := 'membership.deleted';
+    elsif old.status is distinct from new.status then
+      v_event_type := 'membership.status_changed';
+    elsif old.role_id is distinct from new.role_id then
+      v_event_type := 'membership.role_changed';
+    else
+      v_event_type := 'membership.updated';
+    end if;
+
+    v_payload := jsonb_strip_nulls(
+      jsonb_build_object(
+        'target_user_id', coalesce(v_new->>'user_id', v_old->>'user_id'),
+        'status_from', case when tg_op = 'UPDATE' then old.status::text else null end,
+        'status_to', case when tg_op = 'UPDATE' then new.status::text else null end,
+        'role_from', case when tg_op = 'UPDATE' then old.role_id::text else null end,
+        'role_to', case when tg_op = 'UPDATE' then new.role_id::text else null end,
+        'changed_fields', to_jsonb(v_changed_fields)
+      )
+    );
+  elsif tg_table_name = 'catalog_items' then
+    if tg_op = 'INSERT' then
+      v_event_type := 'catalog_item.created';
+    elsif tg_op = 'DELETE' then
+      v_event_type := 'catalog_item.deleted';
+    elsif old.is_active is distinct from new.is_active then
+      v_event_type := 'catalog_item.status_changed';
+    else
+      v_event_type := 'catalog_item.updated';
+    end if;
+
+    v_payload := jsonb_strip_nulls(
+      jsonb_build_object(
+        'name', coalesce(v_new->>'name', v_old->>'name'),
+        'kind', coalesce(v_new->>'kind', v_old->>'kind'),
+        'is_active', coalesce(v_new->'is_active', v_old->'is_active'),
+        'sale_price', coalesce(v_new->'sale_price', v_old->'sale_price'),
+        'current_stock', coalesce(v_new->'current_stock', v_old->'current_stock'),
+        'changed_fields', to_jsonb(v_changed_fields)
+      )
+    );
+  else
+    return coalesce(new, old);
+  end if;
+
+  insert into public.audit_events (
+    clinic_id,
+    actor_user_id,
+    event_type,
+    entity_type,
+    entity_id,
+    payload
+  )
+  values (
+    v_clinic_id,
+    v_actor,
+    v_event_type,
+    tg_table_name,
+    v_entity_id,
+    v_payload
+  );
+
+  return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists trg_quotes_audit_business on public.quotes;
+create trigger trg_quotes_audit_business
+after insert or update or delete on public.quotes
+for each row
+execute function public.audit_business_events();
+
+drop trigger if exists trg_quote_items_audit_business on public.quote_items;
+create trigger trg_quote_items_audit_business
+after insert or update or delete on public.quote_items
+for each row
+execute function public.audit_business_events();
+
+drop trigger if exists trg_quote_shares_audit_business on public.quote_shares;
+create trigger trg_quote_shares_audit_business
+after insert or update or delete on public.quote_shares
+for each row
+execute function public.audit_business_events();
+
+drop trigger if exists trg_memberships_audit_business on public.clinic_memberships;
+create trigger trg_memberships_audit_business
+after insert or update or delete on public.clinic_memberships
+for each row
+execute function public.audit_business_events();
+
+drop trigger if exists trg_catalog_items_audit_business on public.catalog_items;
+create trigger trg_catalog_items_audit_business
+after insert or update or delete on public.catalog_items
+for each row
+execute function public.audit_business_events();
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    execute 'revoke insert, update, delete on public.audit_events from authenticated';
+  end if;
+
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    execute 'revoke insert, update, delete on public.audit_events from anon';
+  end if;
+end $$;
+
 select public.seed_default_roles_permissions();
 
 drop function public.seed_default_roles_permissions();
 
 commit;
+
+create table if not exists public.notification_templates (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  name text not null,
+  trigger_key text not null,
+  channel text not null check (channel in ('email', 'whatsapp')),
+  subject text,
+  body text not null,
+  is_active boolean not null default true,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (clinic_id, trigger_key, channel)
+);
+
+create index if not exists notification_templates_clinic_idx
+  on public.notification_templates (clinic_id, channel, is_active);
+
+create table if not exists public.notification_jobs (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  template_id uuid references public.notification_templates(id) on delete set null,
+  channel text not null check (channel in ('email', 'whatsapp')),
+  recipient text not null,
+  subject text,
+  body text not null,
+  entity_type text,
+  entity_id uuid,
+  payload jsonb not null default '{}'::jsonb,
+  status text not null default 'queued' check (status in ('queued', 'processing', 'sent', 'failed')),
+  scheduled_for timestamptz not null default now(),
+  sent_at timestamptz,
+  last_error text,
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists notification_jobs_clinic_status_idx
+  on public.notification_jobs (clinic_id, status, scheduled_for);
+
+create table if not exists public.notification_deliveries (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  job_id uuid not null references public.notification_jobs(id) on delete cascade,
+  provider text not null,
+  external_id text,
+  status text not null default 'queued' check (status in ('queued', 'sent', 'failed')),
+  response_payload jsonb not null default '{}'::jsonb,
+  attempted_at timestamptz not null default now(),
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notification_deliveries_job_idx
+  on public.notification_deliveries (clinic_id, job_id, attempted_at desc);
+
+create or replace function public.get_clinic_invitation_context(p_token uuid)
+returns table (
+  clinic_id uuid,
+  clinic_name text,
+  email text,
+  role_name text,
+  role_code text,
+  status public.invitation_status,
+  expires_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  return query
+  select
+    invitation.clinic_id,
+    clinic.name,
+    invitation.email,
+    role.name,
+    role.code,
+    invitation.status,
+    invitation.expires_at
+  from public.clinic_invitations invitation
+  join public.clinics clinic on clinic.id = invitation.clinic_id
+  join public.roles role on role.id = invitation.role_id
+  where invitation.token = p_token;
+end;
+$$;
+
+create or replace function public.accept_clinic_invitation(p_token uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_invitation public.clinic_invitations%rowtype;
+  v_membership_id uuid;
+  v_user_email text;
+begin
+  if auth.uid() is null then
+    raise exception 'Autenticação obrigatória para aceitar convites';
+  end if;
+
+  select email
+  into v_user_email
+  from auth.users
+  where id = auth.uid();
+
+  if v_user_email is null then
+    raise exception 'Usuário autenticado sem e-mail';
+  end if;
+
+  select *
+  into v_invitation
+  from public.clinic_invitations
+  where token = p_token
+  for update;
+
+  if not found then
+    raise exception 'Convite não encontrado';
+  end if;
+
+  if v_invitation.status <> 'pending' then
+    raise exception 'Convite não está disponível';
+  end if;
+
+  if v_invitation.expires_at <= now() then
+    update public.clinic_invitations
+      set status = 'expired', updated_at = now()
+      where id = v_invitation.id;
+    raise exception 'Convite expirado';
+  end if;
+
+  if lower(v_invitation.email) <> lower(v_user_email) then
+    raise exception 'Convite pertence a outro e-mail';
+  end if;
+
+  insert into public.clinic_memberships (
+    clinic_id,
+    user_id,
+    role_id,
+    status,
+    invited_email,
+    invited_by,
+    activated_at,
+    revoked_at,
+    created_by
+  )
+  values (
+    v_invitation.clinic_id,
+    auth.uid(),
+    v_invitation.role_id,
+    'active',
+    v_user_email,
+    v_invitation.created_by,
+    now(),
+    null,
+    coalesce(v_invitation.created_by, auth.uid())
+  )
+  on conflict (clinic_id, user_id) do update
+    set role_id = excluded.role_id,
+        status = 'active',
+        invited_email = excluded.invited_email,
+        invited_by = excluded.invited_by,
+        activated_at = now(),
+        revoked_at = null,
+        updated_at = now()
+  returning id into v_membership_id;
+
+  update public.clinic_invitations
+  set status = 'accepted',
+      accepted_by = auth.uid(),
+      accepted_at = now(),
+      updated_at = now()
+  where id = v_invitation.id;
+
+  return v_membership_id;
+end;
+$$;
+
+grant execute on function public.get_clinic_invitation_context(uuid) to anon, authenticated;
+grant execute on function public.accept_clinic_invitation(uuid) to authenticated;
+
+create or replace function public.enqueue_pending_membership_from_signup()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_clinic_id uuid;
+  v_requested_role_code text;
+  v_role_id uuid;
+begin
+  if coalesce(new.raw_user_meta_data ->> 'legacy_signup', 'false') <> 'true' then
+    return new;
+  end if;
+
+  select id
+  into v_clinic_id
+  from public.clinics
+  where is_active = true
+  order by created_at asc
+  limit 1;
+
+  if v_clinic_id is null then
+    return new;
+  end if;
+
+  v_requested_role_code := upper(
+    coalesce(new.raw_user_meta_data ->> 'requested_role', 'FUNCIONARIO')
+  );
+
+  if v_requested_role_code not in ('ESTAGIARIO', 'FUNCIONARIO') then
+    v_requested_role_code := 'FUNCIONARIO';
+  end if;
+
+  select id
+  into v_role_id
+  from public.roles
+  where code = v_requested_role_code
+  limit 1;
+
+  if v_role_id is null then
+    select id
+    into v_role_id
+    from public.roles
+    where code = 'FUNCIONARIO'
+    limit 1;
+  end if;
+
+  if v_role_id is null then
+    raise exception 'Role FUNCIONARIO não configurada';
+  end if;
+
+  insert into public.clinic_memberships (
+    clinic_id,
+    user_id,
+    role_id,
+    status,
+    invited_email,
+    invited_by,
+    activated_at,
+    revoked_at,
+    created_by
+  )
+  values (
+    v_clinic_id,
+    new.id,
+    v_role_id,
+    'invited',
+    new.email,
+    null,
+    null,
+    null,
+    new.id
+  )
+  on conflict (clinic_id, user_id) do update
+  set
+    role_id = excluded.role_id,
+    status = 'invited',
+    invited_email = excluded.invited_email,
+    invited_by = null,
+    activated_at = null,
+    revoked_at = null,
+    updated_at = now();
+
+  return new;
+end;
+$$;

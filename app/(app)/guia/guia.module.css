@@ -1,0 +1,401 @@
+.page {
+  display: grid;
+  gap: 22px;
+}
+
+
+.chapterIndexGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.chapterIndexCard {
+  display: grid;
+  gap: 14px;
+  min-height: 188px;
+  padding: 18px;
+  border: 1px solid var(--chapter-border, var(--color-border));
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at top right, var(--chapter-soft, rgba(18, 95, 200, 0.1)), transparent 38%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  box-shadow: 0 14px 24px rgba(12, 44, 88, 0.08);
+  text-decoration: none;
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.chapterIndexCard:hover {
+  transform: translateY(-2px);
+  border-color: var(--chapter-accent, var(--color-primary));
+  box-shadow: 0 18px 30px rgba(12, 44, 88, 0.12);
+}
+
+.chapterIndexHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chapterChipNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(18, 95, 200, 0.1);
+  color: var(--chapter-accent, #0f4f98);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.chapterIndexArrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--chapter-accent, var(--color-primary));
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chapterIndexMain {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.chapterIndexIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--chapter-soft, rgba(18, 95, 200, 0.12));
+  color: var(--chapter-accent, var(--color-primary));
+}
+
+.chapterIndexTitle {
+  margin: 0 0 6px;
+  font-size: 18px;
+  line-height: 1.18;
+  color: var(--color-primary-strong);
+}
+
+.chapterIndexText {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.chapterIndexMeta {
+  display: grid;
+  gap: 8px;
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.chapterIndexMeta span:first-child {
+  color: var(--chapter-accent, var(--color-primary));
+  font-weight: 800;
+}
+
+.section {
+  display: grid;
+  gap: 16px;
+  scroll-margin-top: 20px;
+}
+
+.chapterShell {
+  overflow: hidden;
+  border-color: var(--chapter-border, var(--color-border));
+  background:
+    radial-gradient(circle at top right, var(--chapter-soft, rgba(18, 95, 200, 0.1)), transparent 34%),
+    linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  box-shadow: 0 18px 28px rgba(12, 44, 88, 0.08);
+}
+
+.chapterShellBody {
+  display: grid;
+  gap: 18px;
+}
+
+.chapterHero {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.95fr);
+  align-items: start;
+}
+
+.chapterHeroCopy {
+  display: grid;
+  gap: 14px;
+}
+
+.chapterHeroTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.chapterPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(18, 95, 200, 0.1);
+  color: var(--chapter-accent, var(--color-primary));
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.chapterTitleRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.chapterIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--chapter-soft, rgba(18, 95, 200, 0.12));
+  color: var(--chapter-accent, var(--color-primary));
+}
+
+.sectionCopy {
+  display: grid;
+  gap: 6px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.05;
+  color: #123f78;
+}
+
+.sectionDescription {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.65;
+}
+
+.chapterAside {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid rgba(18, 95, 200, 0.12);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(239, 246, 255, 0.96) 100%);
+}
+
+.chapterAsideLabel {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--chapter-accent, var(--color-primary));
+}
+
+.chapterAsideText {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--color-text);
+}
+
+.chapterOverviewGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.chapterPanel {
+  display: grid;
+  gap: 8px;
+  min-height: 100%;
+  padding: 16px;
+  border: 1px solid rgba(18, 95, 200, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.chapterPanelLabel {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--chapter-accent, var(--color-primary));
+}
+
+.chapterPanelValue {
+  margin: 0;
+  color: var(--color-text);
+  line-height: 1.65;
+}
+
+.flowPanel {
+  grid-column: span 1;
+}
+
+.flowList {
+  counter-reset: flow;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.flowList li {
+  position: relative;
+  padding-left: 40px;
+  color: var(--color-text);
+  line-height: 1.58;
+}
+
+.flowList li::before {
+  counter-increment: flow;
+  content: counter(flow);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--chapter-soft, rgba(18, 95, 200, 0.12));
+  color: var(--chapter-accent, var(--color-primary));
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.moduleGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  align-items: stretch;
+}
+
+.moduleCard {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  overflow: hidden;
+  border-color: var(--chapter-border, var(--color-border));
+  background:
+    linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  box-shadow: 0 16px 28px rgba(12, 44, 88, 0.08);
+}
+
+.moduleHeader {
+  align-items: flex-start;
+}
+
+.moduleIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 14px;
+  background: var(--chapter-soft, rgba(18, 95, 200, 0.12));
+  color: var(--chapter-accent, var(--color-primary));
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.moduleCardBody {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 100%;
+}
+
+.moduleBlock {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 100%;
+  padding: 14px;
+  border: 1px solid rgba(18, 95, 200, 0.1);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 250, 255, 0.98) 100%);
+}
+
+.blockTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--chapter-accent, #124a92);
+}
+
+.blockText {
+  margin: 0;
+  color: var(--color-text);
+  line-height: 1.65;
+}
+
+.list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 7px;
+  color: var(--color-text);
+  line-height: 1.58;
+}
+
+@media (max-width: 1080px) {
+  .chapterHero,
+  .chapterOverviewGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .page {
+    gap: 18px;
+  }
+
+  .chapterIndexGrid,
+  .moduleGrid,
+  .moduleCardBody {
+    grid-template-columns: 1fr;
+  }
+
+  .chapterIndexCard,
+  .chapterAside,
+  .chapterPanel,
+  .moduleBlock {
+    border-radius: 16px;
+  }
+
+  .sectionTitle {
+    font-size: 24px;
+  }
+}

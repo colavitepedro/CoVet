@@ -1,0 +1,1116 @@
+"use client";
+
+import { CircleHelp, RefreshCw } from "lucide-react";
+import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { PageHeader } from "@/components/layout/page-header";
+import {
+  AutocompleteSelect,
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CollapsibleCardSection,
+  DataTable,
+  Input,
+  Select,
+  Tooltip,
+  Tabs
+} from "@/components/ui";
+import { searchCatalogItemOptions, searchPackageOptions } from "@/lib/fk-autocomplete";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import styles from "./catalogo.module.css";
+
+type TabKey = "catalogo" | "pacotes" | "fidelidade";
+type CatalogKind = "product" | "service";
+type RewardType = "discount" | "service" | "voucher";
+
+interface CatalogItemRow {
+  id: string;
+  kind: CatalogKind;
+  sku: string | null;
+  name: string;
+  sale_price: number | string | null;
+  track_stock: boolean;
+  current_stock: number | string | null;
+  unit: string;
+  is_active: boolean;
+}
+
+interface PackageRow {
+  id: string;
+  code: string | null;
+  name: string;
+  validity_days: number | null;
+  fixed_points_bonus: number | null;
+  total_price: number | string | null;
+  is_active: boolean;
+}
+
+interface PackageItemRow {
+  id: string;
+  package_id: string;
+  catalog_item_id: string;
+  quantity: number | string;
+  unit_price: number | string;
+}
+
+interface LoyaltyRuleRow {
+  id: string;
+  points_factor: number | string;
+  package_multiplier: number | string;
+  redeem_percent_cap: number | string;
+  redeem_value_per_point: number | string;
+  expiration_days: number;
+  is_active: boolean;
+}
+
+interface LoyaltyRewardRow {
+  id: string;
+  name: string;
+  reward_type: RewardType;
+  points_cost: number;
+  discount_value: number | string | null;
+  is_active: boolean;
+}
+
+interface PackageTableRow extends PackageRow {
+  items_count: number;
+}
+
+interface CatalogoPanelProps {
+  clinicId: string;
+  clinicName: string;
+  currentUserId: string;
+  canManageCatalog: boolean;
+  canManagePackages: boolean;
+  canManageLoyalty: boolean;
+  canManageStock: boolean;
+  canReadStock: boolean;
+}
+
+function toNumber(value: number | string | null | undefined) {
+  if (typeof value === "number") return value;
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return 0;
+}
+
+function parseDecimal(value: string) {
+  const normalized = value.replace(",", ".").trim();
+  if (!normalized) return null;
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed)) return null;
+  return parsed;
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+  }).format(value);
+}
+
+function kindLabel(kind: CatalogKind) {
+  return kind === "product" ? "Produto" : "Serviço";
+}
+
+function rewardTypeLabel(type: RewardType) {
+  if (type === "discount") return "Desconto";
+  if (type === "service") return "Serviço";
+  return "Voucher";
+}
+
+function isDuplicateKeyError(error: unknown) {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { code?: string };
+  return candidate.code === "23505";
+}
+
+interface HelpFieldProps {
+  id: string;
+  label: string;
+  helpText: string;
+  children: ReactNode;
+}
+
+function HelpField({ id, label, helpText, children }: HelpFieldProps) {
+  return (
+    <div className={styles.helpField}>
+      <div className={styles.helpLabelRow}>
+        <label htmlFor={id} className={styles.helpLabel}>
+          {label}
+        </label>
+        <Tooltip content={helpText}>
+          <button type="button" className={styles.helpButton} aria-label={`Ajuda: ${label}`}>
+            <CircleHelp size={13} />
+          </button>
+        </Tooltip>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function CatalogoPanel({
+  clinicId,
+  clinicName,
+  currentUserId,
+  canManageCatalog,
+  canManagePackages,
+  canManageLoyalty,
+  canManageStock,
+  canReadStock
+}: CatalogoPanelProps) {
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const [tab, setTab] = useState<TabKey>("catalogo");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [processingCatalogId, setProcessingCatalogId] = useState<string | null>(null);
+  const [processingPackageId, setProcessingPackageId] = useState<string | null>(null);
+  const [processingRewardId, setProcessingRewardId] = useState<string | null>(null);
+
+  const [catalogItems, setCatalogItems] = useState<CatalogItemRow[]>([]);
+  const [packages, setPackages] = useState<PackageRow[]>([]);
+  const [packageItems, setPackageItems] = useState<PackageItemRow[]>([]);
+  const [loyaltyRule, setLoyaltyRule] = useState<LoyaltyRuleRow | null>(null);
+  const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyRewardRow[]>([]);
+
+  const [itemName, setItemName] = useState("");
+  const [itemKind, setItemKind] = useState<CatalogKind>("product");
+  const [itemSku, setItemSku] = useState("");
+  const [itemSalePrice, setItemSalePrice] = useState("");
+  const [itemTrackStock, setItemTrackStock] = useState(true);
+  const [itemInitialStock, setItemInitialStock] = useState("");
+  const [itemUnit, setItemUnit] = useState("un");
+  const [editingCatalogItemId, setEditingCatalogItemId] = useState<string | null>(null);
+
+  const [packageName, setPackageName] = useState("");
+  const [packageCode, setPackageCode] = useState("");
+  const [packageValidityDays, setPackageValidityDays] = useState("");
+  const [packageBonus, setPackageBonus] = useState("");
+
+  const [selectedPackageId, setSelectedPackageId] = useState("");
+  const [selectedPackageLabel, setSelectedPackageLabel] = useState("");
+  const [selectedCatalogItemId, setSelectedCatalogItemId] = useState("");
+  const [selectedCatalogItemLabel, setSelectedCatalogItemLabel] = useState("");
+  const [selectedQuantity, setSelectedQuantity] = useState("1");
+  const [selectedUnitPrice, setSelectedUnitPrice] = useState("");
+
+  const [rulePointsFactor, setRulePointsFactor] = useState("1");
+  const [rulePackageMultiplier, setRulePackageMultiplier] = useState("1.2");
+  const [ruleRedeemPercentCap, setRuleRedeemPercentCap] = useState("20");
+  const [ruleRedeemValuePerPoint, setRuleRedeemValuePerPoint] = useState("0.01");
+  const [ruleExpirationDays, setRuleExpirationDays] = useState("365");
+  const [ruleIsActive, setRuleIsActive] = useState(true);
+
+  const [rewardName, setRewardName] = useState("");
+  const [rewardType, setRewardType] = useState<RewardType>("discount");
+  const [rewardPointsCost, setRewardPointsCost] = useState("");
+  const [rewardDiscountValue, setRewardDiscountValue] = useState("");
+
+  function resetCatalogForm() {
+    setEditingCatalogItemId(null);
+    setItemName("");
+    setItemKind("product");
+    setItemSku("");
+    setItemSalePrice("");
+    setItemTrackStock(true);
+    setItemInitialStock("");
+    setItemUnit("un");
+  }
+
+  const loadData = useCallback(
+    async (showRefresh: boolean) => {
+      if (!supabase) {
+        setErrorMessage(
+          "Supabase não configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
+        );
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
+      if (showRefresh) setRefreshing(true);
+      else setLoading(true);
+      setErrorMessage(null);
+
+      const stockAware = canManageStock || canReadStock;
+      const [catalogResult, packagesResult, packageItemsResult, loyaltyRuleResult, loyaltyRewardsResult] =
+        await Promise.all([
+          supabase
+            .from("catalog_items")
+            .select("id, kind, sku, name, sale_price, track_stock, current_stock, unit, is_active")
+            .eq("clinic_id", clinicId)
+            .order("name", { ascending: true }),
+          supabase
+            .from("packages")
+            .select("id, code, name, validity_days, fixed_points_bonus, total_price, is_active")
+            .eq("clinic_id", clinicId)
+            .order("name", { ascending: true }),
+          supabase
+            .from("package_items")
+            .select("id, package_id, catalog_item_id, quantity, unit_price")
+            .eq("clinic_id", clinicId)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("loyalty_rules")
+            .select(
+              "id, points_factor, package_multiplier, redeem_percent_cap, redeem_value_per_point, expiration_days, is_active"
+            )
+            .eq("clinic_id", clinicId)
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from("loyalty_rewards")
+            .select("id, name, reward_type, points_cost, discount_value, is_active")
+            .eq("clinic_id", clinicId)
+            .order("name", { ascending: true })
+        ]);
+
+      if (
+        catalogResult.error ||
+        packagesResult.error ||
+        packageItemsResult.error ||
+        loyaltyRuleResult.error ||
+        loyaltyRewardsResult.error
+      ) {
+        setErrorMessage("Não foi possível carregar dados do módulo.");
+      }
+
+      setCatalogItems((catalogResult.data ?? []) as CatalogItemRow[]);
+      setPackages((packagesResult.data ?? []) as PackageRow[]);
+      setPackageItems((packageItemsResult.data ?? []) as PackageItemRow[]);
+      setLoyaltyRule((loyaltyRuleResult.data ?? null) as LoyaltyRuleRow | null);
+      setLoyaltyRewards((loyaltyRewardsResult.data ?? []) as LoyaltyRewardRow[]);
+
+      if (!stockAware) {
+        // no-op, keeps props used and allows read-only views without stock section.
+      }
+
+      setLoading(false);
+      setRefreshing(false);
+    },
+    [canManageStock, canReadStock, clinicId, supabase]
+  );
+
+  useEffect(() => {
+    void loadData(false);
+  }, [loadData]);
+
+  useEffect(() => {
+    if (!loyaltyRule) return;
+    setRulePointsFactor(String(toNumber(loyaltyRule.points_factor)));
+    setRulePackageMultiplier(String(toNumber(loyaltyRule.package_multiplier)));
+    setRuleRedeemPercentCap(String(toNumber(loyaltyRule.redeem_percent_cap)));
+    setRuleRedeemValuePerPoint(String(toNumber(loyaltyRule.redeem_value_per_point)));
+    setRuleExpirationDays(String(loyaltyRule.expiration_days));
+    setRuleIsActive(Boolean(loyaltyRule.is_active));
+  }, [loyaltyRule]);
+
+  useEffect(() => {
+    if (!selectedCatalogItemId || selectedUnitPrice.trim()) return;
+    const selectedItem = catalogItems.find((item) => item.id === selectedCatalogItemId);
+    if (!selectedItem) return;
+    setSelectedUnitPrice(String(toNumber(selectedItem.sale_price)));
+  }, [catalogItems, selectedCatalogItemId, selectedUnitPrice]);
+
+  const packageRows = useMemo(() => {
+    const countByPackage = packageItems.reduce((acc, item) => {
+      acc.set(item.package_id, (acc.get(item.package_id) ?? 0) + 1);
+      return acc;
+    }, new Map<string, number>());
+
+    return packages.map((pkg) => ({
+      ...pkg,
+      items_count: countByPackage.get(pkg.id) ?? 0
+    }));
+  }, [packageItems, packages]);
+
+  const packageAutocompleteOptions = useMemo(
+    () =>
+      packages.map((pkg) => ({
+        value: pkg.id,
+        label: `${pkg.name}${pkg.code ? ` (${pkg.code})` : ""}`
+      })),
+    [packages]
+  );
+
+  const catalogAutocompleteOptions = useMemo(
+    () =>
+      catalogItems.map((item) => ({
+        value: item.id,
+        label: item.name,
+        description: item.sku ?? undefined
+      })),
+    [catalogItems]
+  );
+
+  const loadPackageOptions = useCallback(
+    async (term: string) => {
+      if (!supabase) return [];
+      return searchPackageOptions(supabase, clinicId, term);
+    },
+    [clinicId, supabase]
+  );
+
+  const loadCatalogItemOptions = useCallback(
+    async (term: string) => {
+      if (!supabase) return [];
+      return searchCatalogItemOptions(supabase, clinicId, term);
+    },
+    [clinicId, supabase]
+  );
+
+  function handleStartEditCatalogItem(item: CatalogItemRow) {
+    if (!canManageCatalog) return;
+    setEditingCatalogItemId(item.id);
+    setItemName(item.name);
+    setItemKind(item.kind);
+    setItemSku(item.sku ?? "");
+    setItemSalePrice(String(toNumber(item.sale_price)));
+    setItemTrackStock(Boolean(item.track_stock));
+    setItemInitialStock(item.track_stock ? String(toNumber(item.current_stock)) : "");
+    setItemUnit(item.unit || "un");
+  }
+
+  async function handleCreateCatalogItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    if (!canManageCatalog || !supabase) return;
+
+    const name = itemName.trim();
+    if (name.length < 2) {
+      setErrorMessage("Informe o nome do item.");
+      return;
+    }
+
+    const sale = parseDecimal(itemSalePrice) ?? 0;
+    const initialStock = parseDecimal(itemInitialStock) ?? 0;
+    const shouldTrackStock = itemKind === "product" && itemTrackStock;
+    if (sale < 0 || initialStock < 0) {
+      setErrorMessage("Preço e estoque inicial devem ser positivos.");
+      return;
+    }
+
+    const payload = {
+      kind: itemKind,
+      sku: itemSku.trim() || null,
+      name,
+      sale_price: sale,
+      track_stock: shouldTrackStock,
+      current_stock: shouldTrackStock ? initialStock : 0,
+      unit: itemUnit.trim() || "un"
+    };
+
+    let error: { message?: string } | null = null;
+    if (editingCatalogItemId) {
+      const result = await supabase
+        .from("catalog_items")
+        .update(payload)
+        .eq("clinic_id", clinicId)
+        .eq("id", editingCatalogItemId);
+      error = result.error;
+    } else {
+      const result = await supabase.from("catalog_items").insert({
+        clinic_id: clinicId,
+        created_by: currentUserId,
+        ...payload
+      });
+      error = result.error;
+    }
+
+    if (error) {
+      setErrorMessage(
+        editingCatalogItemId
+          ? "Não foi possível atualizar item de catálogo."
+          : "Não foi possível criar item de catálogo."
+      );
+      return;
+    }
+
+    const wasEditing = Boolean(editingCatalogItemId);
+    resetCatalogForm();
+    setSuccessMessage(wasEditing ? "Item atualizado com sucesso." : "Item criado com sucesso.");
+    await loadData(true);
+  }
+
+  async function toggleCatalogItemStatus(item: CatalogItemRow) {
+    if (!canManageCatalog || !supabase) return;
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setProcessingCatalogId(item.id);
+
+    const { error } = await supabase
+      .from("catalog_items")
+      .update({ is_active: !item.is_active })
+      .eq("clinic_id", clinicId)
+      .eq("id", item.id);
+
+    setProcessingCatalogId(null);
+
+    if (error) {
+      setErrorMessage("Não foi possível atualizar o status do item.");
+      return;
+    }
+
+    setSuccessMessage(!item.is_active ? "Item reativado." : "Item inativado.");
+    await loadData(true);
+  }
+
+  async function handleCreatePackage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (!canManagePackages || !supabase) return;
+
+    const name = packageName.trim();
+    if (name.length < 2) {
+      setErrorMessage("Informe o nome do pacote.");
+      return;
+    }
+
+    const validity = packageValidityDays.trim() ? Number(packageValidityDays) : null;
+    const bonus = packageBonus.trim() ? Number(packageBonus) : 0;
+
+    if (validity !== null && (!Number.isFinite(validity) || validity <= 0)) {
+      setErrorMessage("Validade do pacote inválida.");
+      return;
+    }
+
+    if (!Number.isFinite(bonus) || bonus < 0) {
+      setErrorMessage("Bônus de pontos inválido.");
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("packages")
+      .insert({
+        clinic_id: clinicId,
+        code: packageCode.trim() || null,
+        name,
+        validity_days: validity,
+        fixed_points_bonus: bonus,
+        total_price: 0,
+        created_by: currentUserId
+      })
+      .select("id")
+      .single();
+
+    if (error) {
+      setErrorMessage("Não foi possível criar pacote.");
+      return;
+    }
+
+    setPackageName("");
+    setPackageCode("");
+    setPackageValidityDays("");
+    setPackageBonus("");
+    setSelectedPackageId(data.id);
+    setSelectedPackageLabel(name);
+    setSuccessMessage("Pacote criado.");
+    await loadData(true);
+  }
+
+  async function togglePackageStatus(pkg: PackageRow) {
+    if (!canManagePackages || !supabase) return;
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setProcessingPackageId(pkg.id);
+
+    const { error } = await supabase
+      .from("packages")
+      .update({ is_active: !pkg.is_active })
+      .eq("clinic_id", clinicId)
+      .eq("id", pkg.id);
+
+    setProcessingPackageId(null);
+
+    if (error) {
+      setErrorMessage("Não foi possível atualizar o status do pacote.");
+      return;
+    }
+
+    setSuccessMessage(!pkg.is_active ? "Pacote reativado." : "Pacote inativado.");
+    await loadData(true);
+  }
+
+  async function handleAddItemToPackage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (!canManagePackages || !supabase) return;
+
+    const quantity = parseDecimal(selectedQuantity);
+    const unitPrice = parseDecimal(selectedUnitPrice);
+    if (!selectedPackageId || !selectedCatalogItemId || quantity === null || unitPrice === null) {
+      setErrorMessage("Preencha pacote, item, quantidade e valor.");
+      return;
+    }
+    if (quantity <= 0 || unitPrice < 0) {
+      setErrorMessage("Quantidade e valor devem ser positivos.");
+      return;
+    }
+
+    const { error } = await supabase.from("package_items").insert({
+      clinic_id: clinicId,
+      package_id: selectedPackageId,
+      catalog_item_id: selectedCatalogItemId,
+      quantity,
+      unit_price: unitPrice,
+      created_by: currentUserId
+    });
+
+    if (error && !isDuplicateKeyError(error)) {
+      setErrorMessage("Não foi possível adicionar item ao pacote.");
+      return;
+    }
+
+    if (error && isDuplicateKeyError(error)) {
+      const { error: updateItemError } = await supabase
+        .from("package_items")
+        .update({
+          quantity,
+          unit_price: unitPrice
+        })
+        .eq("clinic_id", clinicId)
+        .eq("package_id", selectedPackageId)
+        .eq("catalog_item_id", selectedCatalogItemId);
+
+      if (updateItemError) {
+        setErrorMessage("Não foi possível atualizar o item existente no pacote.");
+        return;
+      }
+    }
+
+    const { data, error: packageItemsError } = await supabase
+      .from("package_items")
+      .select("quantity, unit_price")
+      .eq("clinic_id", clinicId)
+      .eq("package_id", selectedPackageId);
+
+    if (packageItemsError) {
+      setErrorMessage("Item salvo, mas não foi possível recalcular o total do pacote.");
+      await loadData(true);
+      return;
+    }
+
+    const total = (data ?? []).reduce((sum, row) => {
+      const typed = row as { quantity: number | string; unit_price: number | string };
+      return sum + toNumber(typed.quantity) * toNumber(typed.unit_price);
+    }, 0);
+
+    const { error: updatePackageError } = await supabase
+      .from("packages")
+      .update({ total_price: Number(total.toFixed(2)) })
+      .eq("clinic_id", clinicId)
+      .eq("id", selectedPackageId);
+
+    if (updatePackageError) {
+      setErrorMessage("Item salvo, mas não foi possível atualizar o total do pacote.");
+      await loadData(true);
+      return;
+    }
+
+    setSelectedCatalogItemId("");
+    setSelectedCatalogItemLabel("");
+    setSelectedQuantity("1");
+    setSelectedUnitPrice("");
+    setSuccessMessage(error ? "Item do pacote atualizado." : "Item incluído no pacote.");
+    await loadData(true);
+  }
+
+  async function handleSaveLoyaltyRule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (!canManageLoyalty || !supabase) return;
+
+    const payload = {
+      points_factor: parseDecimal(rulePointsFactor) ?? 1,
+      package_multiplier: parseDecimal(rulePackageMultiplier) ?? 1.2,
+      redeem_percent_cap: parseDecimal(ruleRedeemPercentCap) ?? 20,
+      redeem_value_per_point: parseDecimal(ruleRedeemValuePerPoint) ?? 0.01,
+      expiration_days: Number(ruleExpirationDays) || 365,
+      is_active: ruleIsActive
+    };
+
+    const result = loyaltyRule?.id
+      ? await supabase.from("loyalty_rules").update(payload).eq("clinic_id", clinicId).eq("id", loyaltyRule.id)
+      : await supabase.from("loyalty_rules").insert({ ...payload, clinic_id: clinicId, created_by: currentUserId });
+
+    if (result.error) {
+      setErrorMessage("Não foi possível salvar regra de fidelidade.");
+      return;
+    }
+
+    setSuccessMessage("Regra de fidelidade salva.");
+    await loadData(true);
+  }
+
+  async function handleCreateReward(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (!canManageLoyalty || !supabase) return;
+
+    const name = rewardName.trim();
+    const pointsCost = Number(rewardPointsCost);
+    const discountValue = parseDecimal(rewardDiscountValue) ?? 0;
+
+    if (name.length < 2) {
+      setErrorMessage("Informe o nome da recompensa.");
+      return;
+    }
+
+    if (!Number.isFinite(pointsCost) || pointsCost <= 0) {
+      setErrorMessage("Custo em pontos inválido.");
+      return;
+    }
+
+    if (discountValue < 0) {
+      setErrorMessage("Valor de desconto inválido.");
+      return;
+    }
+
+    const { error } = await supabase.from("loyalty_rewards").insert({
+      clinic_id: clinicId,
+      name,
+      reward_type: rewardType,
+      points_cost: pointsCost,
+      discount_value: discountValue,
+      created_by: currentUserId
+    });
+
+    if (error) {
+      setErrorMessage("Não foi possível criar recompensa.");
+      return;
+    }
+
+    setRewardName("");
+    setRewardPointsCost("");
+    setRewardDiscountValue("");
+    setSuccessMessage("Recompensa criada.");
+    await loadData(true);
+  }
+
+  async function toggleRewardStatus(reward: LoyaltyRewardRow) {
+    if (!canManageLoyalty || !supabase) return;
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setProcessingRewardId(reward.id);
+
+    const { error } = await supabase
+      .from("loyalty_rewards")
+      .update({ is_active: !reward.is_active })
+      .eq("clinic_id", clinicId)
+      .eq("id", reward.id);
+
+    setProcessingRewardId(null);
+
+    if (error) {
+      setErrorMessage("Não foi possível atualizar o status da recompensa.");
+      return;
+    }
+
+    setSuccessMessage(!reward.is_active ? "Recompensa reativada." : "Recompensa inativada.");
+    await loadData(true);
+  }
+
+  return (
+    <div className={styles.page}>
+      <PageHeader
+        breadcrumbs={["CoVet", "Cadastros", "Produtos e Serviços"]}
+        title="Produtos e Serviços"
+        description={`Gestão de catálogo, pacotes e fidelidade da ${clinicName}.`}
+        actions={
+          <Button type="button" variant="secondary" onClick={() => void loadData(true)} disabled={loading || refreshing}>
+            <RefreshCw size={15} className={refreshing ? styles.spin : undefined} /> Atualizar
+          </Button>
+        }
+      />
+
+      {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
+      {successMessage ? <p className={styles.success}>{successMessage}</p> : null}
+
+      <Tabs
+        value={tab}
+        onChange={(value) => setTab(value as TabKey)}
+        options={[
+          { value: "catalogo", label: "Catálogo" },
+          { value: "pacotes", label: "Pacotes" },
+          { value: "fidelidade", label: "Fidelidade" }
+        ]}
+      />
+
+      {tab === "catalogo" ? (
+        <CollapsibleCardSection
+            title={editingCatalogItemId ? "Editar item de catálogo" : "Catálogo"}
+            description={
+              editingCatalogItemId
+                ? "Atualize produto/serviço selecionado."
+                : "Cadastro de produtos e serviços."
+            }
+            storageKey="catalogo.base"
+        >
+            <form className={styles.formGrid} onSubmit={handleCreateCatalogItem}>
+              <Select
+                id="item-kind"
+                label="Tipo"
+                helpText="Produto controla venda e estoque. Serviço é apenas item de cobrança."
+                value={itemKind}
+                onChange={(e) => setItemKind(e.target.value as CatalogKind)}
+                options={[
+                  { value: "product", label: "Produto" },
+                  { value: "service", label: "Serviço" }
+                ]}
+              />
+              <Input
+                id="item-name"
+                label="Nome"
+                helpText="Nome comercial que aparecerá em orçamentos e buscas."
+                value={itemName}
+                onChange={(e) => setItemName(e.target.value)}
+                required
+              />
+              <Input
+                id="item-sku"
+                label="SKU"
+                helpText="Código interno opcional para controle rápido de catálogo/estoque."
+                value={itemSku}
+                onChange={(e) => setItemSku(e.target.value)}
+              />
+              <Input
+                id="item-sale"
+                label="Preço de venda (R$)"
+                helpText="Valor final cobrado do cliente por unidade."
+                value={itemSalePrice}
+                onChange={(e) => setItemSalePrice(e.target.value)}
+              />
+              <Input
+                id="item-unit"
+                label="Unidade"
+                helpText="Ex.: un, dose, caixa, sessão."
+                value={itemUnit}
+                onChange={(e) => setItemUnit(e.target.value)}
+              />
+              <Input
+                id="item-stock"
+                label={editingCatalogItemId ? "Estoque atual" : "Estoque inicial"}
+                helpText={
+                  editingCatalogItemId
+                    ? "Quantidade atual disponível (apenas para produto com estoque controlado)."
+                    : "Quantidade disponível no momento do cadastro (apenas para produto com estoque controlado)."
+                }
+                value={itemInitialStock}
+                onChange={(e) => setItemInitialStock(e.target.value)}
+                disabled={itemKind === "service" || !itemTrackStock}
+              />
+              <label className={styles.checkboxRow}>
+                <input
+                  type="checkbox"
+                  checked={itemTrackStock}
+                  onChange={(e) => setItemTrackStock(e.target.checked)}
+                  disabled={itemKind === "service"}
+                />
+                Controlar estoque
+              </label>
+              <div className={styles.formActions}>
+                <Button type="submit" disabled={!canManageCatalog}>
+                  {editingCatalogItemId ? "Salvar alterações" : "Criar item"}
+                </Button>
+                {editingCatalogItemId ? (
+                  <Button type="button" variant="secondary" onClick={resetCatalogForm}>
+                    Cancelar edição
+                  </Button>
+                ) : null}
+              </div>
+            </form>
+            <DataTable
+              data={catalogItems}
+              totalLabel={`${catalogItems.length} item(ns)`}
+              emptyMessage={loading ? "Carregando..." : "Nenhum item."}
+              columns={[
+                {
+                  key: "name",
+                  header: "Item",
+                  render: (row) => `${row.name}${row.sku ? ` (${row.sku})` : ""}`
+                },
+                {
+                  key: "kind",
+                  header: "Tipo",
+                  render: (row) => (
+                    <Badge variant={row.kind === "product" ? "blue" : "orange"}>
+                      {kindLabel(row.kind)}
+                    </Badge>
+                  )
+                },
+                {
+                  key: "sale_price",
+                  header: "Venda",
+                  render: (row) => formatCurrency(toNumber(row.sale_price))
+                },
+                {
+                  key: "current_stock",
+                  header: "Estoque",
+                  render: (row) =>
+                    row.track_stock ? `${toNumber(row.current_stock)} ${row.unit}` : "Não controlado"
+                },
+                {
+                  key: "is_active",
+                  header: "Status",
+                  render: (row) => (
+                    <Badge variant={row.is_active ? "green" : "red"}>
+                      {row.is_active ? "Ativo" : "Inativo"}
+                    </Badge>
+                  )
+                },
+                {
+                  key: "id",
+                  header: "Ações",
+                  render: (row) => (
+                    <div className={styles.formActions}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => handleStartEditCatalogItem(row)}
+                        disabled={!canManageCatalog || processingCatalogId === row.id}
+                      >
+                        Editar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={row.is_active ? "danger" : "secondary"}
+                        onClick={() => void toggleCatalogItemStatus(row)}
+                        disabled={!canManageCatalog || processingCatalogId === row.id}
+                      >
+                        {row.is_active ? "Inativar" : "Reativar"}
+                      </Button>
+                    </div>
+                  )
+                }
+              ]}
+            />
+        </CollapsibleCardSection>
+      ) : null}
+
+      {tab === "pacotes" ? (
+        <CollapsibleCardSection
+          title="Pacotes"
+          description="Composição comercial de pacotes."
+          storageKey="catalogo.pacotes"
+        >
+            <form className={styles.formGrid} onSubmit={handleCreatePackage}>
+              <Input id="package-name" label="Nome do pacote" helpText="Nome que identifica o combo para venda e gestão interna." value={packageName} onChange={(e) => setPackageName(e.target.value)} required />
+              <Input id="package-code" label="Código" helpText="Código opcional único para busca e integração." value={packageCode} onChange={(e) => setPackageCode(e.target.value)} />
+              <Input id="package-validity" label="Validade (dias)" helpText="Prazo de uso após a contratação do pacote. Deixe vazio para sem vencimento." value={packageValidityDays} onChange={(e) => setPackageValidityDays(e.target.value)} />
+              <Input id="package-bonus" label="Bônus de pontos" helpText="Pontos extras de fidelidade concedidos ao vender o pacote." value={packageBonus} onChange={(e) => setPackageBonus(e.target.value)} />
+              <div className={styles.formActions}><Button type="submit" disabled={!canManagePackages}>Criar pacote</Button></div>
+            </form>
+            <form className={styles.formGrid} onSubmit={handleAddItemToPackage}>
+                            <AutocompleteSelect id="package-item-package" label="Pacote" helpText="Pacote que receberá o item selecionado abaixo." value={selectedPackageId} selectedLabel={selectedPackageLabel} onSelectedLabelChange={setSelectedPackageLabel} onChange={setSelectedPackageId} options={packageAutocompleteOptions} onSearch={loadPackageOptions} placeholder="Digite o nome do pacote" required />
+                            <AutocompleteSelect id="package-item-catalog" label="Item de catálogo" helpText="Produto ou serviço que compõe este pacote." value={selectedCatalogItemId} selectedLabel={selectedCatalogItemLabel} onSelectedLabelChange={setSelectedCatalogItemLabel} onChange={setSelectedCatalogItemId} options={catalogAutocompleteOptions} onSearch={loadCatalogItemOptions} placeholder="Digite o item do catálogo" required />
+              <Input id="package-item-quantity" label="Quantidade" helpText="Quantidade incluída deste item dentro do pacote." value={selectedQuantity} onChange={(e) => setSelectedQuantity(e.target.value)} />
+              <Input id="package-item-unit-price" label="Preço unitário (R$)" helpText="Preço unitário aplicado no cálculo do total do pacote." value={selectedUnitPrice} onChange={(e) => setSelectedUnitPrice(e.target.value)} />
+              <div className={styles.formActions}><Button type="submit" disabled={!canManagePackages}>Adicionar item</Button></div>
+            </form>
+            <DataTable data={packageRows} totalLabel={`${packageRows.length} pacote(s)`} emptyMessage={loading ? "Carregando..." : "Nenhum pacote."} columns={[
+              { key: "name", header: "Pacote", render: (row) => `${row.name}${row.code ? ` (${row.code})` : ""}` },
+              { key: "items_count", header: "Itens" },
+              { key: "fixed_points_bonus", header: "Bônus", render: (row) => String(row.fixed_points_bonus ?? 0) },
+              { key: "total_price", header: "Total", render: (row) => formatCurrency(toNumber(row.total_price)) },
+              { key: "is_active", header: "Status", render: (row) => <Badge variant={row.is_active ? "green" : "red"}>{row.is_active ? "Ativo" : "Inativo"}</Badge> },
+              {
+                key: "id",
+                header: "Ações",
+                render: (row) => (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={row.is_active ? "danger" : "secondary"}
+                    onClick={() => void togglePackageStatus(row)}
+                    disabled={!canManagePackages || processingPackageId === row.id}
+                  >
+                    {row.is_active ? "Inativar" : "Reativar"}
+                  </Button>
+                )
+              }
+            ]} />
+        </CollapsibleCardSection>
+      ) : null}
+
+      {tab === "fidelidade" ? (
+        <CollapsibleCardSection
+          title="Fidelidade"
+          description="Configuração de regra e recompensas."
+          storageKey="catalogo.fidelidade"
+        >
+            <form className={styles.formGrid} onSubmit={handleSaveLoyaltyRule}>
+              <HelpField
+                id="rule-points-factor"
+                label="Fator de pontos"
+                helpText="Define quantos pontos o cliente ganha por R$ 1,00 em itens comuns. Ex.: 1 = 1 ponto por real."
+              >
+                <Input
+                  id="rule-points-factor"
+                  value={rulePointsFactor}
+                  onChange={(e) => setRulePointsFactor(e.target.value)}
+                />
+              </HelpField>
+              <HelpField
+                id="rule-package-multiplier"
+                label="Multiplicador para pacotes"
+                helpText="Aplica bônus de acúmulo para venda em pacote. Ex.: 1.2 gera 20% mais pontos no pacote."
+              >
+                <Input
+                  id="rule-package-multiplier"
+                  value={rulePackageMultiplier}
+                  onChange={(e) => setRulePackageMultiplier(e.target.value)}
+                />
+              </HelpField>
+              <HelpField
+                id="rule-redeem-cap"
+                label="Limite de resgate (%)"
+                helpText="Percentual máximo do valor do orçamento que pode ser abatido com pontos."
+              >
+                <Input
+                  id="rule-redeem-cap"
+                  value={ruleRedeemPercentCap}
+                  onChange={(e) => setRuleRedeemPercentCap(e.target.value)}
+                />
+              </HelpField>
+              <HelpField
+                id="rule-value-per-point"
+                label="Valor por ponto (R$)"
+                helpText="Quanto cada ponto vale no desconto. Ex.: 0,01 significa 100 pontos para descontar R$ 1,00."
+              >
+                <Input
+                  id="rule-value-per-point"
+                  value={ruleRedeemValuePerPoint}
+                  onChange={(e) => setRuleRedeemValuePerPoint(e.target.value)}
+                />
+              </HelpField>
+              <HelpField
+                id="rule-expiration-days"
+                label="Expiração (dias)"
+                helpText="Quantidade de dias para expirar pontos de entrada após o crédito."
+              >
+                <Input
+                  id="rule-expiration-days"
+                  value={ruleExpirationDays}
+                  onChange={(e) => setRuleExpirationDays(e.target.value)}
+                />
+              </HelpField>
+              <div className={styles.helpField}>
+                <div className={styles.helpLabelRow}>
+                  <span className={styles.helpLabel}>Regra ativa</span>
+                  <Tooltip content="Quando desativada, a clínica mantém o histórico, mas não aplica esta regra em novos acúmulos e resgates.">
+                    <button type="button" className={styles.helpButton} aria-label="Ajuda: Regra ativa">
+                      <CircleHelp size={13} />
+                    </button>
+                  </Tooltip>
+                </div>
+                <label className={styles.checkboxRow}>
+                  <input
+                    id="rule-is-active"
+                    type="checkbox"
+                    checked={ruleIsActive}
+                    onChange={(e) => setRuleIsActive(e.target.checked)}
+                  />
+                  Regra ativa
+                </label>
+              </div>
+              <div className={styles.formActions}><Button type="submit" disabled={!canManageLoyalty}>Salvar regra</Button></div>
+            </form>
+            <form className={styles.formGrid} onSubmit={handleCreateReward}>
+              <HelpField
+                id="reward-name"
+                label="Nome da recompensa"
+                helpText="Nome interno para a equipe identificar o benefício na hora do resgate."
+              >
+                <Input
+                  id="reward-name"
+                  value={rewardName}
+                  onChange={(e) => setRewardName(e.target.value)}
+                  required
+                />
+              </HelpField>
+              <HelpField
+                id="reward-type"
+                label="Tipo"
+                helpText="Desconto: abate valor em dinheiro. Serviço: libera um serviço. Voucher: cria crédito/benefício específico."
+              >
+                <Select
+                  id="reward-type"
+                  value={rewardType}
+                  onChange={(e) => setRewardType(e.target.value as RewardType)}
+                  options={[
+                    { value: "discount", label: "Desconto" },
+                    { value: "service", label: "Serviço" },
+                    { value: "voucher", label: "Voucher" }
+                  ]}
+                />
+              </HelpField>
+              <HelpField
+                id="reward-points"
+                label="Pontos"
+                helpText="Quantidade de pontos necessária para resgatar esta recompensa."
+              >
+                <Input
+                  id="reward-points"
+                  value={rewardPointsCost}
+                  onChange={(e) => setRewardPointsCost(e.target.value)}
+                  required
+                />
+              </HelpField>
+              <HelpField
+                id="reward-discount-value"
+                label="Valor de desconto (R$)"
+                helpText="Use para tipo Desconto. Para Serviço ou Voucher, pode deixar 0."
+              >
+                <Input
+                  id="reward-discount-value"
+                  value={rewardDiscountValue}
+                  onChange={(e) => setRewardDiscountValue(e.target.value)}
+                />
+              </HelpField>
+              <div className={styles.formActions}><Button type="submit" disabled={!canManageLoyalty}>Criar recompensa</Button></div>
+            </form>
+            <DataTable data={loyaltyRewards} totalLabel={`${loyaltyRewards.length} recompensa(s)`} emptyMessage={loading ? "Carregando..." : "Nenhuma recompensa."} columns={[
+              { key: "name", header: "Recompensa" },
+              { key: "reward_type", header: "Tipo", render: (row) => rewardTypeLabel(row.reward_type) },
+              { key: "points_cost", header: "Pontos" },
+              { key: "discount_value", header: "Valor", render: (row) => formatCurrency(toNumber(row.discount_value)) },
+              { key: "is_active", header: "Status", render: (row) => <Badge variant={row.is_active ? "green" : "red"}>{row.is_active ? "Ativo" : "Inativo"}</Badge> },
+              {
+                key: "id",
+                header: "Ações",
+                render: (row) => (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={row.is_active ? "danger" : "secondary"}
+                    onClick={() => void toggleRewardStatus(row)}
+                    disabled={!canManageLoyalty || processingRewardId === row.id}
+                  >
+                    {row.is_active ? "Inativar" : "Reativar"}
+                  </Button>
+                )
+              }
+            ]} />
+        </CollapsibleCardSection>
+      ) : null}
+    </div>
+  );
+}
+
+
+

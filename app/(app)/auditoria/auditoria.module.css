@@ -1,0 +1,110 @@
+.page {
+  display: grid;
+  gap: 16px;
+}
+
+.filters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.eventCell,
+.contextCell,
+.summaryCell {
+  display: grid;
+  gap: 8px;
+}
+
+.contextCell strong {
+  font-size: 14px;
+  color: var(--color-primary-strong);
+}
+
+.codeHint,
+.muted,
+.actorValue,
+.dateValue {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.summaryText {
+  margin: 0;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.detailChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.detailChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(18, 95, 200, 0.08);
+  border: 1px solid rgba(18, 95, 200, 0.14);
+  color: var(--color-text);
+  font-size: 12px;
+}
+
+.payloadDetails {
+  display: grid;
+  gap: 8px;
+}
+
+.payloadSummary {
+  cursor: pointer;
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.payload {
+  margin: 0;
+  max-width: 420px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(10, 22, 40, 0.04);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+}
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(190, 50, 50, 0.12);
+  color: #9b1c1c;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .filters {
+    grid-template-columns: 1fr;
+  }
+
+  .payload {
+    max-width: 100%;
+  }
+}

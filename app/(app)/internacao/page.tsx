@@ -1,12 +1,15 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+﻿import { requireAppPageContext } from "@/lib/app-context";
+import { InternacaoPanel } from "./internacao-panel";
 
-export default function InternacaoPage() {
+export default async function InternacaoPage() {
+  const context = await requireAppPageContext(["agenda.read", "agenda.write"]);
+
   return (
-    <PagePlaceholder
-      breadcrumbs={["CoVet", "Opera\u00e7\u00e3o", "Interna\u00e7\u00e3o"]}
-      title="Interna\u00e7\u00e3o"
-      description="Animais internados, procedimentos por per\u00edodo e acompanhamento cl\u00ednico."
-      ctaLabel="Nova interna\u00e7\u00e3o"
+    <InternacaoPanel
+      clinicId={context.activeMembership.clinicId}
+      clinicName={context.activeMembership.clinicName}
+      currentUserId={context.userId}
+      canWriteAgenda={context.hasPermission("agenda.write")}
     />
   );
 }

@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { CheckCircle2, RefreshCw, ShieldAlert, UserCheck, UserX } from "lucide-react";
+import { CheckCircle2, Palette, RefreshCw, ShieldAlert, UserCheck, UserX } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import {
@@ -9,11 +9,24 @@ import {
   Card,
   CardBody,
   CardHeader,
+  CollapsibleCardSection,
   DataTable,
   Input,
-  Select
+  Select,
+  Textarea
 } from "@/components/ui";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import {
+  DEFAULT_THEME_ID,
+  THEME_OPTIONS,
+  ThemeId,
+  applyTheme,
+  getThemeOption,
+  initializeTheme,
+  resolveThemeId,
+  saveThemeToStorage
+} from "@/lib/theme";
+import { isMissingColumnError } from "@/lib/supabase-errors";
 import styles from "./configuracoes.module.css";
 
 type MembershipStatus = "invited" | "active" | "revoked";
@@ -45,7 +58,11 @@ interface MembershipRow {
 interface UsersAdminPanelProps {
   clinicId: string;
   clinicName: string;
+  initialThemeId: string;
   currentUserId: string;
+  permissions: string[];
+  canManageUsers: boolean;
+  canManageClinic: boolean;
 }
 
 interface MembershipUpdatePayload {
@@ -54,6 +71,69 @@ interface MembershipUpdatePayload {
   activated_at?: string | null;
   revoked_at?: string | null;
 }
+
+interface ClinicSettingsRow {
+  name: string | null;
+  theme_id: string | null;
+  legal_name: string | null;
+  tax_id: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  whatsapp_phone: string | null;
+  notification_sender_mode: string | null;
+  notification_sender_name: string | null;
+  notification_sender_email: string | null;
+  notification_reply_to_email: string | null;
+  address_street: string | null;
+  address_number: string | null;
+  address_complement: string | null;
+  address_district: string | null;
+  address_city: string | null;
+  address_state: string | null;
+  address_zip: string | null;
+  logo_url: string | null;
+  quote_terms: string | null;
+  quote_footer: string | null;
+  default_quote_validity_days: number | null;
+}
+
+interface ClinicFormState {
+  name: string;
+  legalName: string;
+  taxId: string;
+  email: string;
+  phone: string;
+  website: string;
+  whatsappPhone: string;
+  notificationSenderMode: "clinic" | "custom";
+  notificationSenderName: string;
+  notificationSenderEmail: string;
+  notificationReplyToEmail: string;
+  addressStreet: string;
+  addressNumber: string;
+  addressComplement: string;
+  addressDistrict: string;
+  addressCity: string;
+  addressState: string;
+  addressZip: string;
+  logoUrl: string;
+  quoteTerms: string;
+  quoteFooter: string;
+  defaultQuoteValidityDays: string;
+}
+
+const OPTIONAL_NOTIFICATION_SENDER_COLUMNS = [
+  "notification_sender_mode",
+  "notification_sender_name",
+  "notification_sender_email",
+  "notification_reply_to_email"
+] as const;
+
+const CLINIC_BASE_SELECT =
+  "name, theme_id, legal_name, tax_id, email, phone, website, whatsapp_phone, address_street, address_number, address_complement, address_district, address_city, address_state, address_zip, logo_url, quote_terms, quote_footer, default_quote_validity_days";
+
+const CLINIC_NOTIFICATION_SENDER_SELECT = OPTIONAL_NOTIFICATION_SENDER_COLUMNS.join(", ");
 
 function firstRelationItem<T>(value: SupabaseRelation<T>) {
   if (!value) return null;
@@ -95,7 +175,7 @@ function displayEmail(row: MembershipRow) {
   if (row.invited_email) {
     return row.invited_email;
   }
-  return `usuario-${row.user_id.slice(0, 8)}@nao-informado.local`;
+  return `usuario-${row.user_id.slice(0, 8)}@sem-email.local`;
 }
 
 function sortRolesByPriority(roles: RoleRow[]) {
@@ -111,16 +191,110 @@ function sortRolesByPriority(roles: RoleRow[]) {
   });
 }
 
+function createDefaultClinicForm(name: string): ClinicFormState {
+  return {
+    name,
+    legalName: "",
+    taxId: "",
+    email: "",
+    phone: "",
+    website: "",
+    whatsappPhone: "",
+    notificationSenderMode: "clinic",
+    notificationSenderName: "",
+    notificationSenderEmail: "",
+    notificationReplyToEmail: "",
+    addressStreet: "",
+    addressNumber: "",
+    addressComplement: "",
+    addressDistrict: "",
+    addressCity: "",
+    addressState: "",
+    addressZip: "",
+    logoUrl: "",
+    quoteTerms: "",
+    quoteFooter: "",
+    defaultQuoteValidityDays: "7"
+  };
+}
+
+function mapClinicRowToForm(row: ClinicSettingsRow, fallbackName: string): ClinicFormState {
+  return {
+    name: row.name ?? fallbackName,
+    legalName: row.legal_name ?? "",
+    taxId: row.tax_id ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    website: row.website ?? "",
+    whatsappPhone: row.whatsapp_phone ?? "",
+    notificationSenderMode: row.notification_sender_mode === "custom" ? "custom" : "clinic",
+    notificationSenderName: row.notification_sender_name ?? "",
+    notificationSenderEmail: row.notification_sender_email ?? "",
+    notificationReplyToEmail: row.notification_reply_to_email ?? "",
+    addressStreet: row.address_street ?? "",
+    addressNumber: row.address_number ?? "",
+    addressComplement: row.address_complement ?? "",
+    addressDistrict: row.address_district ?? "",
+    addressCity: row.address_city ?? "",
+    addressState: row.address_state ?? "",
+    addressZip: row.address_zip ?? "",
+    logoUrl: row.logo_url ?? "",
+    quoteTerms: row.quote_terms ?? "",
+    quoteFooter: row.quote_footer ?? "",
+    defaultQuoteValidityDays: String(row.default_quote_validity_days ?? 7)
+  };
+}
+
+function toNullableString(value: string) {
+  const normalized = value.trim();
+  return normalized.length > 0 ? normalized : null;
+}
+
+function withDefaultNotificationSenderFields(
+  row: Partial<ClinicSettingsRow> | null | undefined
+): ClinicSettingsRow {
+  return {
+    name: row?.name ?? null,
+    theme_id: row?.theme_id ?? null,
+    legal_name: row?.legal_name ?? null,
+    tax_id: row?.tax_id ?? null,
+    email: row?.email ?? null,
+    phone: row?.phone ?? null,
+    website: row?.website ?? null,
+    whatsapp_phone: row?.whatsapp_phone ?? null,
+    notification_sender_mode: row?.notification_sender_mode ?? null,
+    notification_sender_name: row?.notification_sender_name ?? null,
+    notification_sender_email: row?.notification_sender_email ?? null,
+    notification_reply_to_email: row?.notification_reply_to_email ?? null,
+    address_street: row?.address_street ?? null,
+    address_number: row?.address_number ?? null,
+    address_complement: row?.address_complement ?? null,
+    address_district: row?.address_district ?? null,
+    address_city: row?.address_city ?? null,
+    address_state: row?.address_state ?? null,
+    address_zip: row?.address_zip ?? null,
+    logo_url: row?.logo_url ?? null,
+    quote_terms: row?.quote_terms ?? null,
+    quote_footer: row?.quote_footer ?? null,
+    default_quote_validity_days: row?.default_quote_validity_days ?? null
+  };
+}
+
 export function UsersAdminPanel({
   clinicId,
   clinicName,
-  currentUserId
+  initialThemeId,
+  currentUserId,
+  permissions: _permissions,
+  canManageUsers,
+  canManageClinic
 }: UsersAdminPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [memberships, setMemberships] = useState<MembershipRow[]>([]);
   const [selectedRoles, setSelectedRoles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
@@ -130,60 +304,157 @@ export function UsersAdminPanel({
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordFeedback, setPasswordFeedback] = useState<string | null>(null);
+  const [clinicForm, setClinicForm] = useState<ClinicFormState>(() =>
+    createDefaultClinicForm(clinicName)
+  );
+  const [clinicSaving, setClinicSaving] = useState(false);
+  const [clinicSenderFieldsAvailable, setClinicSenderFieldsAvailable] = useState(true);
+  const [selectedThemeId, setSelectedThemeId] = useState<ThemeId>(DEFAULT_THEME_ID);
+  const [themeSaving, setThemeSaving] = useState(false);
+  const [themeFeedback, setThemeFeedback] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    if (!supabase) {
-      setErrorMessage(
-        "Supabase n\u00e3o configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
-      );
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    setErrorMessage(null);
-
-    const [rolesResult, membershipsResult] = await Promise.all([
-      supabase
-        .from("roles")
-        .select("id, code, name")
-        .in("code", ["ADMIN", "FUNCIONARIO", "ESTAGIARIO"]),
-      supabase
-        .from("clinic_memberships")
-        .select(
-          "id, user_id, role_id, status, invited_email, created_at, activated_at, revoked_at, roles(code, name)"
-        )
-        .eq("clinic_id", clinicId)
-        .order("created_at", { ascending: false })
-    ]);
-
-    if (rolesResult.error || membershipsResult.error) {
-      setErrorMessage(
-        "Falha ao carregar usu\u00e1rios/perfis. Verifique se seu usu\u00e1rio possui permiss\u00e3o users.manage."
-      );
-      setLoading(false);
-      return;
-    }
-
-    const loadedRoles = sortRolesByPriority((rolesResult.data ?? []) as RoleRow[]);
-    const loadedMemberships = (membershipsResult.data ?? []) as MembershipRow[];
-
-    setRoles(loadedRoles);
-    setMemberships(loadedMemberships);
-    setSelectedRoles((prev) => {
-      const next = { ...prev };
-      for (const membership of loadedMemberships) {
-        next[membership.id] = prev[membership.id] ?? membership.role_id;
+  const loadData = useCallback(
+    async (showRefreshState: boolean) => {
+      if (!supabase) {
+        setErrorMessage("Integracao de dados nao configurada. Verifique as variaveis de ambiente.");
+        setLoading(false);
+        setRefreshing(false);
+        return;
       }
-      return next;
-    });
 
-    setLoading(false);
-  }, [clinicId, supabase]);
+      if (showRefreshState) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
+      setErrorMessage(null);
+
+      const errors: string[] = [];
+
+      if (canManageUsers) {
+        const [rolesResult, membershipsResult] = await Promise.all([
+          supabase
+            .from("roles")
+            .select("id, code, name")
+            .in("code", ["ADMIN", "FUNCIONARIO", "ESTAGIARIO"]),
+          supabase
+            .from("clinic_memberships")
+            .select(
+              "id, user_id, role_id, status, invited_email, created_at, activated_at, revoked_at, roles(code, name)"
+            )
+            .eq("clinic_id", clinicId)
+            .order("created_at", { ascending: false })
+        ]);
+
+        if (rolesResult.error || membershipsResult.error) {
+          errors.push("Falha ao carregar usuários/perfis.");
+        } else {
+          const loadedRoles = sortRolesByPriority((rolesResult.data ?? []) as RoleRow[]);
+          const loadedMemberships = (membershipsResult.data ?? []) as MembershipRow[];
+
+          setRoles(loadedRoles);
+          setMemberships(loadedMemberships);
+          setSelectedRoles((prev) => {
+            const next = { ...prev };
+            for (const membership of loadedMemberships) {
+              next[membership.id] = prev[membership.id] ?? membership.role_id;
+            }
+            return next;
+          });
+        }
+      } else {
+        setRoles([]);
+        setMemberships([]);
+      }
+
+      if (canManageClinic) {
+        const { data: clinicDataWithSender, error: clinicErrorWithSender } = await supabase
+          .from("clinics")
+          .select(`${CLINIC_BASE_SELECT}, ${CLINIC_NOTIFICATION_SENDER_SELECT}`)
+          .eq("id", clinicId)
+          .maybeSingle();
+
+        let senderFieldsAvailable = true;
+        let clinicData: ClinicSettingsRow | null = null;
+
+        if (
+          clinicErrorWithSender &&
+          isMissingColumnError(clinicErrorWithSender, [...OPTIONAL_NOTIFICATION_SENDER_COLUMNS])
+        ) {
+          senderFieldsAvailable = false;
+
+          const { data: clinicDataBase, error: clinicBaseError } = await supabase
+            .from("clinics")
+            .select(CLINIC_BASE_SELECT)
+            .eq("id", clinicId)
+            .maybeSingle();
+
+          if (clinicBaseError) {
+            errors.push("Falha ao carregar configurações da clínica.");
+          } else if (clinicDataBase) {
+            clinicData = withDefaultNotificationSenderFields(
+              clinicDataBase as Partial<ClinicSettingsRow>
+            );
+          }
+        } else if (clinicErrorWithSender) {
+          errors.push("Falha ao carregar configurações da clínica.");
+        } else if (clinicDataWithSender) {
+          clinicData = withDefaultNotificationSenderFields(
+            clinicDataWithSender as Partial<ClinicSettingsRow>
+          );
+        }
+
+        setClinicSenderFieldsAvailable(senderFieldsAvailable);
+
+        if (clinicData) {
+          const mappedClinic = mapClinicRowToForm(clinicData, clinicName);
+          if (!senderFieldsAvailable) {
+            mappedClinic.notificationSenderMode = "clinic";
+            mappedClinic.notificationSenderName = "";
+            mappedClinic.notificationSenderEmail = "";
+            mappedClinic.notificationReplyToEmail = "";
+          }
+          setClinicForm(mappedClinic);
+          const appliedTheme = applyTheme(clinicData.theme_id ?? DEFAULT_THEME_ID);
+          saveThemeToStorage(appliedTheme);
+          setSelectedThemeId(appliedTheme);
+        }
+      } else {
+        setClinicForm(createDefaultClinicForm(clinicName));
+        setClinicSenderFieldsAvailable(false);
+      }
+
+      if (errors.length > 0) {
+        setErrorMessage(errors.join(" "));
+      }
+
+      setLoading(false);
+      setRefreshing(false);
+    },
+    [canManageClinic, canManageUsers, clinicId, clinicName, supabase]
+  );
 
   useEffect(() => {
-    void loadData();
+    void loadData(false);
   }, [loadData]);
+
+  useEffect(() => {
+    const fallbackTheme = initializeTheme();
+    const appliedTheme = applyTheme(initialThemeId ?? fallbackTheme);
+    saveThemeToStorage(appliedTheme);
+    setSelectedThemeId(appliedTheme);
+  }, [initialThemeId]);
+
+  const activeThemeOption = useMemo(
+    () => getThemeOption(selectedThemeId),
+    [selectedThemeId]
+  );
+
+  const themeSelectOptions = useMemo(
+    () => THEME_OPTIONS.map((themeOption) => ({ value: themeOption.id, label: themeOption.label })),
+    []
+  );
 
   const roleOptions = useMemo(
     () => roles.map((role) => ({ value: role.id, label: role.name })),
@@ -205,12 +476,54 @@ export function UsersAdminPanel({
     [memberships]
   );
 
+  async function handleSelectTheme(themeId: ThemeId) {
+    if (!canManageClinic) {
+      setErrorMessage("Sem permissao clinic.manage para alterar a identidade visual.");
+      return;
+    }
+
+    if (!supabase) {
+      setErrorMessage("Integracao de dados nao configurada. Verifique as variaveis de ambiente.");
+      return;
+    }
+
+    setThemeFeedback(null);
+    setErrorMessage(null);
+    setThemeSaving(true);
+
+    const previousThemeId = selectedThemeId;
+    const appliedTheme = applyTheme(themeId);
+    saveThemeToStorage(appliedTheme);
+    setSelectedThemeId(appliedTheme);
+
+    const { error } = await supabase
+      .from("clinics")
+      .update({ theme_id: appliedTheme })
+      .eq("id", clinicId);
+
+    setThemeSaving(false);
+
+    if (error) {
+      const restoredTheme = applyTheme(previousThemeId);
+      saveThemeToStorage(restoredTheme);
+      setSelectedThemeId(restoredTheme);
+      setErrorMessage("Nao foi possivel salvar o tema da clinica.");
+      return;
+    }
+
+    setThemeFeedback(`Tema ${getThemeOption(appliedTheme).label} salvo e sincronizado.`);
+  }
+
+  function handleResetTheme() {
+    void handleSelectTheme(DEFAULT_THEME_ID);
+  }
+
   async function updateMembership(
     membershipId: string,
     payload: MembershipUpdatePayload,
     successMessage: string
   ) {
-    if (!supabase) return;
+    if (!canManageUsers || !supabase) return;
 
     setProcessingId(membershipId);
     setErrorMessage(null);
@@ -225,12 +538,12 @@ export function UsersAdminPanel({
     setProcessingId(null);
 
     if (error) {
-      setErrorMessage("N\u00e3o foi poss\u00edvel atualizar o usu\u00e1rio. Tente novamente.");
+      setErrorMessage("Não foi possível atualizar o usuário. Tente novamente.");
       return;
     }
 
     setFeedbackMessage(successMessage);
-    await loadData();
+    await loadData(true);
   }
 
   function getSelectedRoleId(membership: MembershipRow) {
@@ -250,7 +563,7 @@ export function UsersAdminPanel({
         activated_at: new Date().toISOString(),
         revoked_at: null
       },
-      "Usu\u00e1rio aprovado com sucesso."
+      "Usuário aprovado com sucesso."
     );
   }
 
@@ -260,9 +573,7 @@ export function UsersAdminPanel({
     setPasswordFeedback(null);
 
     if (!supabase) {
-      setPasswordError(
-        "Supabase n\u00e3o configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
-      );
+      setPasswordError("Integração de dados não configurada. Verifique as variáveis de ambiente.");
       return;
     }
 
@@ -272,7 +583,7 @@ export function UsersAdminPanel({
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError("A confirma\u00e7\u00e3o da senha n\u00e3o confere.");
+      setPasswordError("A confirmação da senha não confere.");
       return;
     }
 
@@ -285,7 +596,7 @@ export function UsersAdminPanel({
 
     if (userError || !user?.email) {
       setPasswordLoading(false);
-      setPasswordError("N\u00e3o foi poss\u00edvel validar o usu\u00e1rio autenticado.");
+      setPasswordError("Não foi possível validar o usuário autenticado.");
       return;
     }
 
@@ -296,7 +607,7 @@ export function UsersAdminPanel({
 
     if (checkPasswordError) {
       setPasswordLoading(false);
-      setPasswordError("A senha atual informada est\u00e1 incorreta.");
+      setPasswordError("A senha atual informada esta incorreta.");
       return;
     }
 
@@ -307,7 +618,7 @@ export function UsersAdminPanel({
     setPasswordLoading(false);
 
     if (updateError) {
-      setPasswordError("N\u00e3o foi poss\u00edvel alterar a senha. Tente novamente.");
+      setPasswordError("Não foi possível alterar a senha. Tente novamente.");
       return;
     }
 
@@ -351,15 +662,109 @@ export function UsersAdminPanel({
     );
   }
 
+  async function handleSaveClinic(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setFeedbackMessage(null);
+
+    if (!canManageClinic) {
+      setErrorMessage("Sem permissão clinic.manage para alterar dados da clínica.");
+      return;
+    }
+
+    if (!supabase) {
+      setErrorMessage("Integracao de dados nao configurada. Verifique as variaveis de ambiente.");
+      return;
+    }
+
+    const normalizedName = clinicForm.name.trim();
+    if (normalizedName.length < 3) {
+      setErrorMessage("Informe o nome da clínica com pelo menos 3 caracteres.");
+      return;
+    }
+
+    const validityDays = Number(clinicForm.defaultQuoteValidityDays);
+    if (!Number.isInteger(validityDays) || validityDays < 1 || validityDays > 365) {
+      setErrorMessage("Validade padrão deve ser um inteiro entre 1 e 365 dias.");
+      return;
+    }
+
+    const clinicEmail = toNullableString(clinicForm.email);
+    const senderEmail = toNullableString(clinicForm.notificationSenderEmail);
+    const replyToEmail = toNullableString(clinicForm.notificationReplyToEmail);
+
+    if (clinicSenderFieldsAvailable && clinicForm.notificationSenderMode === "clinic" && !clinicEmail) {
+      setErrorMessage(
+        "Para usar o e-mail comercial como remetente, preencha o e-mail comercial da clínica."
+      );
+      return;
+    }
+
+    if (clinicSenderFieldsAvailable && clinicForm.notificationSenderMode === "custom" && !senderEmail) {
+      setErrorMessage("Informe o e-mail do remetente personalizado.");
+      return;
+    }
+
+    setClinicSaving(true);
+
+    const clinicPayload: Record<string, string | number | null> = {
+      name: normalizedName,
+      legal_name: toNullableString(clinicForm.legalName),
+      tax_id: toNullableString(clinicForm.taxId),
+      email: clinicEmail,
+      phone: toNullableString(clinicForm.phone),
+      website: toNullableString(clinicForm.website),
+      whatsapp_phone: toNullableString(clinicForm.whatsappPhone),
+      address_street: toNullableString(clinicForm.addressStreet),
+      address_number: toNullableString(clinicForm.addressNumber),
+      address_complement: toNullableString(clinicForm.addressComplement),
+      address_district: toNullableString(clinicForm.addressDistrict),
+      address_city: toNullableString(clinicForm.addressCity),
+      address_state: toNullableString(clinicForm.addressState),
+      address_zip: toNullableString(clinicForm.addressZip),
+      logo_url: toNullableString(clinicForm.logoUrl),
+      quote_terms: toNullableString(clinicForm.quoteTerms),
+      quote_footer: toNullableString(clinicForm.quoteFooter),
+      default_quote_validity_days: validityDays
+    };
+
+    if (clinicSenderFieldsAvailable) {
+      clinicPayload.notification_sender_mode = clinicForm.notificationSenderMode;
+      clinicPayload.notification_sender_name = toNullableString(clinicForm.notificationSenderName);
+      clinicPayload.notification_sender_email = senderEmail;
+      clinicPayload.notification_reply_to_email = replyToEmail;
+    }
+
+    const { error } = await supabase
+      .from("clinics")
+      .update(clinicPayload)
+      .eq("id", clinicId);
+
+    setClinicSaving(false);
+
+    if (error) {
+      setErrorMessage("Não foi possível salvar os dados da clínica.");
+      return;
+    }
+
+    setFeedbackMessage("Dados da clínica salvos com sucesso.");
+    await loadData(true);
+  }
+
   return (
     <div className={styles.page}>
       <PageHeader
-        breadcrumbs={["CoVet", "Configura\u00e7\u00f5es", "Usu\u00e1rios"]}
-        title="Gest\u00e3o de usu\u00e1rios e aprova\u00e7\u00f5es"
-        description={`Controle de acesso da equipe da ${clinicName}.`}
+        breadcrumbs={["CoVet", "Configurações", "Sistema"]}
+        title="Configurações do sistema"
+        description={`Ajustes de usuários, segurança e dados comerciais da ${clinicName}.`}
         actions={
-          <Button type="button" variant="secondary" onClick={() => void loadData()} disabled={loading}>
-            <RefreshCw size={15} className={loading ? styles.spin : undefined} /> Atualizar
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void loadData(true)}
+            disabled={loading || refreshing}
+          >
+            <RefreshCw size={15} className={refreshing ? styles.spin : undefined} /> Atualizar
           </Button>
         }
       />
@@ -368,33 +773,381 @@ export function UsersAdminPanel({
       {feedbackMessage ? <p className={styles.success}>{feedbackMessage}</p> : null}
       {passwordError ? <p className={styles.error}>{passwordError}</p> : null}
       {passwordFeedback ? <p className={styles.success}>{passwordFeedback}</p> : null}
+      {themeFeedback ? <p className={styles.success}>{themeFeedback}</p> : null}
 
-      <section className={styles.kpiGrid}>
-        <article className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>
-            <ShieldAlert size={16} /> Pendentes
-          </p>
-          <p className={styles.kpiValue}>{pendingMemberships.length}</p>
-        </article>
-        <article className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>
-            <UserCheck size={16} /> Ativos
-          </p>
-          <p className={styles.kpiValue}>{activeMemberships.length}</p>
-        </article>
-        <article className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>
-            <UserX size={16} /> Revogados
-          </p>
-          <p className={styles.kpiValue}>{revokedMemberships.length}</p>
-        </article>
-      </section>
+      {canManageUsers ? (
+        <section className={styles.kpiGrid}>
+          <article className={styles.kpiCard}>
+            <p className={styles.kpiLabel}>
+              <ShieldAlert size={16} /> Pendentes
+            </p>
+            <p className={styles.kpiValue}>{pendingMemberships.length}</p>
+          </article>
+          <article className={styles.kpiCard}>
+            <p className={styles.kpiLabel}>
+              <UserCheck size={16} /> Ativos
+            </p>
+            <p className={styles.kpiValue}>{activeMemberships.length}</p>
+          </article>
+          <article className={styles.kpiCard}>
+            <p className={styles.kpiLabel}>
+              <UserX size={16} /> Revogados
+            </p>
+            <p className={styles.kpiValue}>{revokedMemberships.length}</p>
+          </article>
+        </section>
+      ) : null}
+
+      {canManageClinic ? (
+        <Card>
+          <CardHeader
+            title="Perfil da clínica e orçamentos"
+            description="Dados comerciais usados no PDF, WhatsApp e e-mails operacionais da clínica."
+          />
+          <CardBody>
+            <form className={styles.clinicGrid} onSubmit={handleSaveClinic}>
+              <Input
+                id="clinic-name"
+                label="Nome fantasia"
+                value={clinicForm.name}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, name: event.target.value }))
+                }
+                placeholder="Nome público da clínica"
+                required
+              />
+              <Input
+                id="clinic-legal-name"
+                label="Razão social"
+                value={clinicForm.legalName}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, legalName: event.target.value }))
+                }
+                placeholder="Razão social"
+              />
+              <Input
+                id="clinic-tax-id"
+                label="Documento fiscal"
+                mask="cpfCnpj"
+                value={clinicForm.taxId}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, taxId: event.target.value }))
+                }
+                placeholder="000.000.000-00 / 00.000.000/0000-00"
+              />
+              <Input
+                id="clinic-email"
+                type="email"
+                label="E-mail comercial"
+                value={clinicForm.email}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, email: event.target.value }))
+                }
+                placeholder="contato@clinica.com"
+              />
+              <Input
+                id="clinic-phone"
+                type="tel"
+                label="Telefone"
+                mask="phone"
+                value={clinicForm.phone}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, phone: event.target.value }))
+                }
+                placeholder="(00) 00000-0000"
+              />
+              <Input
+                id="clinic-whatsapp"
+                type="tel"
+                label="WhatsApp comercial"
+                mask="phone"
+                value={clinicForm.whatsappPhone}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, whatsappPhone: event.target.value }))
+                }
+                placeholder="(00) 00000-0000"
+              />
+              <Select
+                id="clinic-notification-sender-mode"
+                label="Remetente dos e-mails"
+                value={clinicForm.notificationSenderMode}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({
+                    ...prev,
+                    notificationSenderMode:
+                      event.target.value === "custom" ? "custom" : "clinic"
+                  }))
+                }
+                options={[
+                  {
+                    value: "clinic",
+                    label: "Usar e-mail comercial da clínica"
+                  },
+                  {
+                    value: "custom",
+                    label: "Usar remetente personalizado"
+                  }
+                ]}
+                helpText="Controla o endereço que aparece como remetente nos orçamentos e notificações por e-mail."
+                disabled={!clinicSenderFieldsAvailable}
+              />
+              <Input
+                id="clinic-notification-sender-name"
+                label="Nome exibido no remetente"
+                value={clinicForm.notificationSenderName}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({
+                    ...prev,
+                    notificationSenderName: event.target.value
+                  }))
+                }
+                placeholder="Ex.: CoVet Unidade Centro"
+                helpText="Se ficar vazio, o sistema usa o nome da clínica."
+                disabled={!clinicSenderFieldsAvailable}
+              />
+              <Input
+                id="clinic-notification-sender-email"
+                type="email"
+                label="E-mail do remetente personalizado"
+                value={clinicForm.notificationSenderEmail}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({
+                    ...prev,
+                    notificationSenderEmail: event.target.value
+                  }))
+                }
+                placeholder="financeiro@sua-clinica.com"
+                disabled={
+                  !clinicSenderFieldsAvailable || clinicForm.notificationSenderMode !== "custom"
+                }
+                helpText="Preencha apenas se quiser usar um remetente diferente do e-mail comercial."
+              />
+              <Input
+                id="clinic-notification-reply-to"
+                type="email"
+                label="Responder para"
+                value={clinicForm.notificationReplyToEmail}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({
+                    ...prev,
+                    notificationReplyToEmail: event.target.value
+                  }))
+                }
+                placeholder="contato@sua-clinica.com"
+                helpText="Opcional. Se ficar vazio, o sistema usa o e-mail comercial da clínica."
+                disabled={!clinicSenderFieldsAvailable}
+              />
+              {!clinicSenderFieldsAvailable ? (
+                <p className={`${styles.info} ${styles.fullWidth}`}>
+                  Remetente personalizado ainda nao esta disponivel nesta base. O sistema segue
+                  usando o e-mail comercial da clinica ou o remetente padrao do ambiente.
+                </p>
+              ) : null}
+              <Input
+                id="clinic-website"
+                label="Site"
+                value={clinicForm.website}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, website: event.target.value }))
+                }
+                placeholder="https://sua-clinica.com"
+              />
+              <Input
+                id="clinic-logo"
+                label="URL da logo"
+                value={clinicForm.logoUrl}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, logoUrl: event.target.value }))
+                }
+                placeholder="https://.../logo.png"
+              />
+
+              <Input
+                id="clinic-address-street"
+                label="Rua"
+                value={clinicForm.addressStreet}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, addressStreet: event.target.value }))
+                }
+                placeholder="Logradouro"
+              />
+              <Input
+                id="clinic-address-number"
+                label="Número"
+                value={clinicForm.addressNumber}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, addressNumber: event.target.value }))
+                }
+                placeholder="Número"
+              />
+              <Input
+                id="clinic-address-complement"
+                label="Complemento"
+                value={clinicForm.addressComplement}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, addressComplement: event.target.value }))
+                }
+                placeholder="Sala, bloco, etc."
+              />
+              <Input
+                id="clinic-address-district"
+                label="Bairro"
+                value={clinicForm.addressDistrict}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, addressDistrict: event.target.value }))
+                }
+                placeholder="Bairro"
+              />
+              <Input
+                id="clinic-address-city"
+                label="Cidade"
+                value={clinicForm.addressCity}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, addressCity: event.target.value }))
+                }
+                placeholder="Cidade"
+              />
+              <Input
+                id="clinic-address-state"
+                label="UF"
+                mask="state"
+                value={clinicForm.addressState}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, addressState: event.target.value }))
+                }
+                placeholder="AA"
+              />
+              <Input
+                id="clinic-address-zip"
+                label="CEP"
+                mask="zipCode"
+                value={clinicForm.addressZip}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, addressZip: event.target.value }))
+                }
+                placeholder="00000-000"
+              />
+              <Input
+                id="default-quote-validity"
+                type="number"
+                label="Validade padrão (dias)"
+                value={clinicForm.defaultQuoteValidityDays}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({
+                    ...prev,
+                    defaultQuoteValidityDays: event.target.value
+                  }))
+                }
+                min={1}
+                max={365}
+              />
+              <Textarea
+                id="clinic-quote-terms"
+                label="Termos padrão do orçamento"
+                className={styles.fullWidth}
+                value={clinicForm.quoteTerms}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, quoteTerms: event.target.value }))
+                }
+                placeholder="Termos comerciais, regras de validade e observações."
+                rows={4}
+              />
+              <Textarea
+                id="clinic-quote-footer"
+                label="Rodapé padrão"
+                className={styles.fullWidth}
+                value={clinicForm.quoteFooter}
+                onChange={(event) =>
+                  setClinicForm((prev) => ({ ...prev, quoteFooter: event.target.value }))
+                }
+                placeholder="Mensagem final do PDF."
+                rows={3}
+              />
+              <div className={styles.clinicActions}>
+                <Button type="submit" disabled={clinicSaving || loading}>
+                  {clinicSaving ? "Salvando..." : "Salvar dados da clínica"}
+                </Button>
+              </div>
+            </form>
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {canManageClinic ? (
+        <CollapsibleCardSection
+          title="Tema da interface"
+          description="Controle visual da clínica, recolhido por padrão para manter esta tela mais limpa."
+          storageKey="config.tema-interface"
+          defaultCollapsed
+          className={styles.themeSection}
+          bodyClassName={styles.themeSectionBody}
+          actions={
+            <div className={styles.themeSummary}>
+              <span className={styles.themeSummarySwatches} aria-hidden>
+                {activeThemeOption.swatches.map((color) => (
+                  <span
+                    key={`theme-summary-${color}`}
+                    className={styles.themeSummarySwatch}
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+              </span>
+              <span className={styles.themeSummaryText}>{activeThemeOption.label}</span>
+            </div>
+          }
+        >
+          <div className={styles.themeCompactPanel}>
+            <div className={styles.themeMeta}>
+              <p className={styles.themeMetaLabel}>
+                <Palette size={13} /> Tema ativo
+              </p>
+              <p className={styles.themeMetaText}>{activeThemeOption.description}</p>
+            </div>
+
+            <div className={styles.themeCompactGrid}>
+              <Select
+                id="clinic-theme"
+                label="Paleta da clínica"
+                value={selectedThemeId}
+                onChange={(event) => void handleSelectTheme(resolveThemeId(event.target.value))}
+                options={themeSelectOptions}
+                disabled={themeSaving || !canManageClinic}
+              />
+
+              <div className={styles.themePreviewCard}>
+                <span className={styles.themePreviewLabel}>Pré-visualização</span>
+                <div className={styles.themePreviewMain}>
+                  <span className={styles.themeSummarySwatches} aria-hidden>
+                    {activeThemeOption.swatches.map((color) => (
+                      <span
+                        key={`theme-preview-${color}`}
+                        className={styles.themePreviewSwatch}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </span>
+                  <span className={styles.themePreviewText}>{activeThemeOption.label}</span>
+                </div>
+              </div>
+
+              <div className={styles.themeActionsCompact}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleResetTheme}
+                  disabled={selectedThemeId === DEFAULT_THEME_ID || themeSaving || !canManageClinic}
+                >
+                  {themeSaving ? "Salvando..." : "Restaurar padrão"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </CollapsibleCardSection>
+      ) : null}
 
       <Card>
-        <CardHeader
-          title="Trocar senha"
-          description="Altere sua senha de acesso ao sistema."
-        />
+        <CardHeader title="Trocar senha" description="Altere sua senha de acesso ao sistema." />
         <CardBody>
           <form className={styles.passwordGrid} onSubmit={handleChangePassword}>
             <Input
@@ -435,231 +1188,221 @@ export function UsersAdminPanel({
         </CardBody>
       </Card>
 
-      <Card>
-        <CardHeader
-          title="Solicita\u00e7\u00f5es pendentes"
-          description="Contas criadas por usu\u00e1rios que aguardam libera\u00e7\u00e3o do administrador."
-        />
-        <CardBody>
-          <DataTable
-            data={pendingMemberships}
-            totalLabel={`${pendingMemberships.length} pendente(s)`}
-            emptyMessage={
-              loading
-                ? "Carregando solicita\u00e7\u00f5es..."
-                : "N\u00e3o h\u00e1 usu\u00e1rios pendentes de aprova\u00e7\u00e3o."
-            }
-            columns={[
-              {
-                key: "invited_email",
-                header: "Usu\u00e1rio",
-                render: (row) => displayEmail(row)
-              },
-              {
-                key: "roles",
-                header: "Papel solicitado",
-                render: (row) => {
-                  const role = getRoleData(row);
-                  return role ? (
-                    <Badge variant={roleVariant(role.code)}>{role.name}</Badge>
-                  ) : (
-                    <Badge variant="gray">Sem papel</Badge>
-                  );
+      {canManageUsers ? (
+        <>
+          <CollapsibleCardSection
+            title="Solicitações pendentes"
+            description="Contas aguardando liberação do administrador."
+            storageKey="config.usuarios-pendentes"
+          >
+              <DataTable
+                data={pendingMemberships}
+                totalLabel={`${pendingMemberships.length} pendente(s)`}
+                emptyMessage={
+                  loading ? "Carregando solicitações..." : "Não há usuários pendentes."
                 }
-              },
-              {
-                key: "created_at",
-                header: "Solicitado em",
-                render: (row) => formatDate(row.created_at)
-              },
-              {
-                key: "role_id",
-                header: "Definir papel",
-                render: (row) => (
-                  <Select
-                    id={`pending-role-${row.id}`}
-                    value={getSelectedRoleId(row)}
-                    onChange={(event) =>
-                      setSelectedRoles((prev) => ({
-                        ...prev,
-                        [row.id]: event.target.value
-                      }))
+                columns={[
+                  {
+                    key: "invited_email",
+                    header: "Usuário",
+                    render: (row) => displayEmail(row)
+                  },
+                  {
+                    key: "roles",
+                    header: "Papel solicitado",
+                    render: (row) => {
+                      const role = getRoleData(row);
+                      return role ? (
+                        <Badge variant={roleVariant(role.code)}>{role.name}</Badge>
+                      ) : (
+                        <Badge variant="gray">Sem papel</Badge>
+                      );
                     }
-                    options={roleOptions}
-                  />
-                )
-              },
-              {
-                key: "status",
-                header: "A\u00e7\u00f5es",
-                render: (row) => (
-                  <div className={styles.actionsInline}>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => void approveMembership(row)}
-                      disabled={processingId === row.id || loading}
-                    >
-                      <CheckCircle2 size={14} /> Aprovar
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={() => void revokeMembership(row)}
-                      disabled={processingId === row.id || loading}
-                    >
-                      Revogar
-                    </Button>
-                  </div>
-                )
-              }
-            ]}
-          />
-        </CardBody>
-      </Card>
+                  },
+                  {
+                    key: "created_at",
+                    header: "Solicitado em",
+                    render: (row) => formatDate(row.created_at)
+                  },
+                  {
+                    key: "role_id",
+                    header: "Definir papel",
+                    render: (row) => (
+                      <Select
+                        id={`pending-role-${row.id}`}
+                        value={getSelectedRoleId(row)}
+                        onChange={(event) =>
+                          setSelectedRoles((prev) => ({
+                            ...prev,
+                            [row.id]: event.target.value
+                          }))
+                        }
+                        options={roleOptions}
+                      />
+                    )
+                  },
+                  {
+                    key: "status",
+                    header: "Ações",
+                    render: (row) => (
+                      <div className={styles.actionsInline}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => void approveMembership(row)}
+                          disabled={processingId === row.id || loading}
+                        >
+                          <CheckCircle2 size={14} /> Aprovar
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          onClick={() => void revokeMembership(row)}
+                          disabled={processingId === row.id || loading}
+                        >
+                          Revogar
+                        </Button>
+                      </div>
+                    )
+                  }
+                ]}
+              />
+          </CollapsibleCardSection>
 
-      <Card>
-        <CardHeader
-          title="Usu\u00e1rios ativos"
-          description="Equipe que j\u00e1 tem acesso liberado no sistema."
-        />
-        <CardBody>
-          <DataTable
-            data={activeMemberships}
-            totalLabel={`${activeMemberships.length} ativo(s)`}
-            emptyMessage={
-              loading
-                ? "Carregando usu\u00e1rios..."
-                : "Nenhum usu\u00e1rio ativo encontrado."
-            }
-            columns={[
-              {
-                key: "invited_email",
-                header: "Usu\u00e1rio",
-                render: (row) => displayEmail(row)
-              },
-              {
-                key: "status",
-                header: "Status",
-                render: (row) => (
-                  <Badge variant={statusVariant(row.status)}>{statusLabel(row.status)}</Badge>
-                )
-              },
-              {
-                key: "role_id",
-                header: "Papel",
-                render: (row) => (
-                  <Select
-                    id={`active-role-${row.id}`}
-                    value={getSelectedRoleId(row)}
-                    onChange={(event) =>
-                      setSelectedRoles((prev) => ({
-                        ...prev,
-                        [row.id]: event.target.value
-                      }))
-                    }
-                    options={roleOptions}
-                  />
-                )
-              },
-              {
-                key: "activated_at",
-                header: "Ativado em",
-                render: (row) => formatDate(row.activated_at)
-              },
-              {
-                key: "id",
-                header: "A\u00e7\u00f5es",
-                render: (row) => (
-                  <div className={styles.actionsInline}>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void saveRole(row)}
-                      disabled={processingId === row.id || loading}
-                    >
-                      Salvar papel
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={() => void revokeMembership(row)}
-                      disabled={
-                        row.user_id === currentUserId ||
-                        processingId === row.id ||
-                        loading
-                      }
-                    >
-                      Revogar
-                    </Button>
-                  </div>
-                )
-              }
-            ]}
-          />
-        </CardBody>
-      </Card>
+          <CollapsibleCardSection
+            title="Usuários ativos"
+            description="Equipe com acesso liberado no sistema."
+            storageKey="config.usuarios-ativos"
+          >
+              <DataTable
+                data={activeMemberships}
+                totalLabel={`${activeMemberships.length} ativo(s)`}
+                emptyMessage={loading ? "Carregando usuários..." : "Nenhum usuário ativo."}
+                columns={[
+                  {
+                    key: "invited_email",
+                    header: "Usuário",
+                    render: (row) => displayEmail(row)
+                  },
+                  {
+                    key: "status",
+                    header: "Status",
+                    render: (row) => (
+                      <Badge variant={statusVariant(row.status)}>{statusLabel(row.status)}</Badge>
+                    )
+                  },
+                  {
+                    key: "role_id",
+                    header: "Papel",
+                    render: (row) => (
+                      <Select
+                        id={`active-role-${row.id}`}
+                        value={getSelectedRoleId(row)}
+                        onChange={(event) =>
+                          setSelectedRoles((prev) => ({
+                            ...prev,
+                            [row.id]: event.target.value
+                          }))
+                        }
+                        options={roleOptions}
+                      />
+                    )
+                  },
+                  {
+                    key: "activated_at",
+                    header: "Ativado em",
+                    render: (row) => formatDate(row.activated_at)
+                  },
+                  {
+                    key: "id",
+                    header: "Ações",
+                    render: (row) => (
+                      <div className={styles.actionsInline}>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void saveRole(row)}
+                          disabled={processingId === row.id || loading}
+                        >
+                          Salvar papel
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          onClick={() => void revokeMembership(row)}
+                          disabled={
+                            row.user_id === currentUserId || processingId === row.id || loading
+                          }
+                        >
+                          Revogar
+                        </Button>
+                      </div>
+                    )
+                  }
+                ]}
+              />
+          </CollapsibleCardSection>
 
-      <Card>
-        <CardHeader
-          title="Usu\u00e1rios revogados"
-          description="Hist\u00f3rico de contas desativadas que podem ser reabilitadas."
-        />
-        <CardBody>
-          <DataTable
-            data={revokedMemberships}
-            totalLabel={`${revokedMemberships.length} revogado(s)`}
-            emptyMessage={
-              loading
-                ? "Carregando revogados..."
-                : "Nenhum usu\u00e1rio revogado encontrado."
-            }
-            columns={[
-              {
-                key: "invited_email",
-                header: "Usu\u00e1rio",
-                render: (row) => displayEmail(row)
-              },
-              {
-                key: "role_id",
-                header: "Papel",
-                render: (row) => {
-                  const role = getRoleData(row);
-                  return role ? (
-                    <Badge variant={roleVariant(role.code)}>{role.name}</Badge>
-                  ) : (
-                    <Badge variant="gray">Sem papel</Badge>
-                  );
+          <CollapsibleCardSection
+            title="Usuários revogados"
+            description="Histórico de contas desativadas que podem ser reabilitadas."
+            storageKey="config.usuarios-revogados"
+          >
+              <DataTable
+                data={revokedMemberships}
+                totalLabel={`${revokedMemberships.length} revogado(s)`}
+                emptyMessage={
+                  loading ? "Carregando revogados..." : "Nenhum usuário revogado encontrado."
                 }
-              },
-              {
-                key: "revoked_at",
-                header: "Revogado em",
-                render: (row) => formatDate(row.revoked_at)
-              },
-              {
-                key: "status",
-                header: "A\u00e7\u00f5es",
-                render: (row) => (
-                  <div className={styles.actionsInline}>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => void reactivateMembership(row)}
-                      disabled={processingId === row.id || loading}
-                    >
-                      Reativar acesso
-                    </Button>
-                  </div>
-                )
-              }
-            ]}
-          />
-        </CardBody>
-      </Card>
+                columns={[
+                  {
+                    key: "invited_email",
+                    header: "Usuário",
+                    render: (row) => displayEmail(row)
+                  },
+                  {
+                    key: "role_id",
+                    header: "Papel",
+                    render: (row) => {
+                      const role = getRoleData(row);
+                      return role ? (
+                        <Badge variant={roleVariant(role.code)}>{role.name}</Badge>
+                      ) : (
+                        <Badge variant="gray">Sem papel</Badge>
+                      );
+                    }
+                  },
+                  {
+                    key: "revoked_at",
+                    header: "Revogado em",
+                    render: (row) => formatDate(row.revoked_at)
+                  },
+                  {
+                    key: "status",
+                    header: "Ações",
+                    render: (row) => (
+                      <div className={styles.actionsInline}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => void reactivateMembership(row)}
+                          disabled={processingId === row.id || loading}
+                        >
+                          Reativar acesso
+                        </Button>
+                      </div>
+                    )
+                  }
+                ]}
+              />
+          </CollapsibleCardSection>
+        </>
+      ) : null}
     </div>
   );
 }
+
+

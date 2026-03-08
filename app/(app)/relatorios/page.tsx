@@ -1,12 +1,17 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+﻿import { requireAppPageContext } from "@/lib/app-context";
+import { RelatoriosPanel } from "./relatorios-panel";
 
-export default function RelatoriosPage() {
+export default async function RelatoriosPage() {
+  const context = await requireAppPageContext(["reports.read"]);
+
   return (
-    <PagePlaceholder
-      breadcrumbs={["CoVet", "Financeiro", "Relat\u00f3rios"]}
-      title="Relat\u00f3rios"
-      description="Filtros operacionais com exporta\u00e7\u00e3o e impress\u00e3o por per\u00edodo."
-      ctaLabel="Gerar relat\u00f3rio"
+    <RelatoriosPanel
+      clinicId={context.activeMembership.clinicId}
+      clinicName={context.activeMembership.clinicName}
+      canReadAgenda={context.hasAnyPermission(["agenda.read", "agenda.write"])}
+      canReadQuotes={context.hasAnyPermission(["quotes.read", "quotes.write", "quotes.convert"])}
+      canReadStock={context.hasAnyPermission(["stock.read", "stock.manage"])}
+      canReadAudit={context.hasPermission("audit.read")}
     />
   );
 }

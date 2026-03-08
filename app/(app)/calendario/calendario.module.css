@@ -1,0 +1,435 @@
+.page {
+  display: grid;
+  gap: 16px;
+}
+
+.kpiGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.kpiCard {
+  border: 1px solid #d7dce6;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, #ffffff 0%, #f4f7fb 100%);
+  box-shadow: var(--shadow-sm);
+  padding: 14px;
+  display: grid;
+  gap: 6px;
+}
+
+.kpiLabel {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.kpiValue {
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 800;
+  color: #203652;
+}
+
+.monthCard {
+  border-color: #d7dce6;
+  background: linear-gradient(180deg, #f7f9fc 0%, #f3f6fb 100%);
+}
+
+.monthActionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.exportGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pillButton {
+  border-radius: 999px;
+  border-color: #c9d2e0;
+  background: #fdfefe;
+  color: #253a57;
+}
+
+.pillButton:hover {
+  background: #eef3fa;
+  border-color: #b7c3d6;
+}
+
+.exportStamp {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #c9d2e0;
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 0 12px;
+  background: #eef2f7;
+  color: #3a5070;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.monthControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.monthLabel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid #c9d2e0;
+  border-radius: 999px;
+  background: #fdfefe;
+  color: #203652;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.filtersGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 2fr 1fr;
+}
+
+.totalsRow {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.calendarGridWrap {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.weekHeader {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.weekHeader span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  border: 1px solid #c8d2e0;
+  border-radius: 8px;
+  background: #e9eef6;
+  color: #354d6e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dayCell {
+  border: 1px solid #c8d2e0;
+  border-radius: 14px;
+  background: #fbfcfe;
+  min-height: 170px;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.dayCell:hover {
+  transform: translateY(-1px);
+  border-color: #b6c6dd;
+  box-shadow: 0 8px 18px rgba(21, 42, 72, 0.08);
+}
+
+.dayCellSelected {
+  border-color: #3d6fb6;
+  box-shadow: 0 0 0 1px rgba(61, 111, 182, 0.2);
+}
+
+.dayCellMuted {
+  background: #eff3f9;
+  border-style: dashed;
+  opacity: 0.85;
+}
+
+.dayCellToday {
+  border-color: #5b88c8;
+}
+
+.dayTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dayNumberButton {
+  border: none;
+  background: transparent;
+  color: #132b49;
+  font-size: 23px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+}
+
+.dayTopRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dayTotal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #edf2fb;
+  color: #3a567b;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 6px;
+}
+
+.dayAddButton {
+  width: 30px;
+  height: 30px;
+  border: 1px solid #c5cfde;
+  border-radius: 999px;
+  background: #f8fbff;
+  color: #355076;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dayAddButton:hover {
+  background: #e7effb;
+}
+
+.dayContent {
+  display: grid;
+  gap: 6px;
+}
+
+.dayEmptyText {
+  color: #516a8d;
+  font-size: 12px;
+}
+
+.previewItem {
+  border: 1px solid #c7d2e3;
+  border-radius: 10px;
+  background: #f8fafd;
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.previewItem:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 16px rgba(27, 52, 87, 0.08);
+}
+
+.previewappointment {
+  border-color: #bfd3f5;
+  background: #f3f8ff;
+}
+
+.previewvaccine {
+  border-color: #bfe5d0;
+  background: #f1fbf5;
+}
+
+.previewexam {
+  border-color: #ecd2b3;
+  background: #fff8ef;
+}
+
+.previewpackage {
+  border-color: #d5deea;
+  background: #f5f8fd;
+}
+
+.previewTime {
+  color: #2d486b;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.previewTitle {
+  color: #1f3755;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.previewTag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #4c6485;
+}
+
+.moreEvents {
+  color: #4a6487;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dayEvents {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.eventCard {
+  border: 1px solid #dae1ee;
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  border-left-width: 4px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.eventCard:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 16px rgba(27, 52, 87, 0.08);
+}
+
+.eventappointment {
+  border-left-color: #1f6fd8;
+}
+
+.eventvaccine {
+  border-left-color: #0f9e60;
+}
+
+.eventexam {
+  border-left-color: #cf7b12;
+}
+
+.eventpackage {
+  border-left-color: #70829a;
+}
+
+.eventTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eventTop strong {
+  display: block;
+  font-size: 13px;
+}
+
+.eventTop p {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #5b7290;
+}
+
+.eventMeta {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: #4f6786;
+}
+
+.emptyText {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.error {
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  border: 1px solid #f0c4ca;
+  background: #fff5f6;
+  color: #a72736;
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 980px) {
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filtersGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .kpiGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .calendarGridWrap {
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .weekHeader,
+  .calendarGrid {
+    min-width: 820px;
+  }
+
+  .dayCell {
+    min-height: 160px;
+  }
+}

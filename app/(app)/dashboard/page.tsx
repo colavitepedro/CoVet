@@ -1,62 +1,521 @@
 "use client";
 
 import { Download, Plus } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
-  XAxis,
-  YAxis
-} from "recharts";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge, Button, Card, CardBody, CardHeader, Select } from "@/components/ui";
-import {
-  chartData,
-  dashboardKpis,
-  recentRegistrations,
-  upcomingAppointments
-} from "@/data/mocks/dashboard";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./dashboard.module.css";
 
-function toneClass(tone: "blue" | "green" | "orange" | "red") {
+type PeriodFilter = "today" | "week" | "month";
+type SyncState = "carregando" | "sincronizado" | "erro";
+type Tone = "blue" | "green" | "orange" | "red";
+type SupabaseRelation<T> = T | T[] | null;
+
+interface KpiTile {
+  id: string;
+  label: string;
+  value: string;
+  delta: string;
+  tone: Tone;
+}
+
+interface ChartPoint {
+  day: string;
+  atendimentos: number;
+  faturamento: number;
+  key: string;
+}
+
+interface UpcomingAppointment {
+  id: string;
+  petName: string;
+  tutorName: string;
+  time: string;
+  type: string;
+  professional: string;
+}
+
+interface RecentRegistration {
+  id: string;
+  name: string;
+  pet: string;
+  createdAt: string;
+}
+
+interface AppointmentPeriodRow {
+  id: string;
+  status: string;
+  scheduled_start: string;
+}
+
+interface UpcomingAppointmentRow {
+  id: string;
+  appointment_type: string;
+  status: string;
+  scheduled_start: string;
+  professional_id: string | null;
+  pets: SupabaseRelation<{ name: string }>;
+  customers: SupabaseRelation<{ full_name: string }>;
+}
+
+interface QuoteRow {
+  id: string;
+  total: number | string | null;
+  status: string;
+  created_at: string;
+}
+
+interface CustomerRow {
+  id: string;
+  full_name: string;
+  created_at: string;
+}
+
+interface PetRow {
+  customer_id: string;
+  name: string;
+  created_at: string;
+}
+
+const OperationalChart = dynamic(
+  () => import("./operational-chart").then((module) => module.OperationalChart),
+  {
+    ssr: false,
+    loading: () => <div className={styles.chartLoading}>Carregando gráfico...</div>
+  }
+);
+
+const appointmentTypeLabel: Record<string, string> = {
+  consultation: "Consulta",
+  vaccine: "Vacina",
+  exam: "Exame",
+  surgery: "Cirurgia",
+  grooming: "Banho e tosa"
+};
+
+function toneClass(tone: Tone) {
   if (tone === "blue") return styles.toneBlue;
   if (tone === "green") return styles.toneGreen;
   if (tone === "orange") return styles.toneOrange;
   return styles.toneRed;
 }
 
+function firstRelationItem<T>(value: SupabaseRelation<T>) {
+  if (!value) return null;
+  if (Array.isArray(value)) {
+    return value[0] ?? null;
+  }
+  return value;
+}
+
+function toNumber(value: number | string | null | undefined) {
+  if (typeof value === "number") return value;
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return 0;
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+  }).format(value);
+}
+
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short"
+  }).format(date);
+}
+
+function formatHour(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "--:--";
+  return new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}
+
+function startOfDay(value: Date) {
+  const result = new Date(value);
+  result.setHours(0, 0, 0, 0);
+  return result;
+}
+
+function periodStart(period: PeriodFilter, now: Date) {
+  const today = startOfDay(now);
+  if (period === "today") {
+    return today;
+  }
+  if (period === "week") {
+    const start = new Date(today);
+    start.setDate(start.getDate() - 6);
+    return start;
+  }
+  return new Date(today.getFullYear(), today.getMonth(), 1);
+}
+
+function dateKey(value: string) {
+  return value.slice(0, 10);
+}
+
+function buildDayBuckets(start: Date, end: Date) {
+  const formatter = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit"
+  });
+
+  const buckets: ChartPoint[] = [];
+  const cursor = startOfDay(start);
+  const finish = startOfDay(end);
+
+  while (cursor <= finish) {
+    const key = cursor.toISOString().slice(0, 10);
+    buckets.push({
+      key,
+      day: formatter.format(cursor),
+      atendimentos: 0,
+      faturamento: 0
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  return buckets;
+}
+
 export default function DashboardPage() {
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const [period, setPeriod] = useState<PeriodFilter>("today");
+  const [kpis, setKpis] = useState<KpiTile[]>([]);
+  const [chartData, setChartData] = useState<ChartPoint[]>([]);
+  const [upcomingAppointments, setUpcomingAppointments] = useState<UpcomingAppointment[]>([]);
+  const [recentRegistrations, setRecentRegistrations] = useState<RecentRegistration[]>([]);
+  const [pendingToday, setPendingToday] = useState(0);
+  const [overdueVaccinations, setOverdueVaccinations] = useState(0);
+  const [approvedQuotes, setApprovedQuotes] = useState(0);
+  const [syncState, setSyncState] = useState<SyncState>("carregando");
+  const [syncMessage, setSyncMessage] = useState("Carregando painel...");
+
+  useEffect(() => {
+    let alive = true;
+
+    async function loadDashboard() {
+      if (!supabase) {
+        if (!alive) return;
+        setKpis([]);
+        setChartData([]);
+        setUpcomingAppointments([]);
+        setRecentRegistrations([]);
+        setPendingToday(0);
+        setOverdueVaccinations(0);
+        setApprovedQuotes(0);
+        setSyncState("erro");
+        setSyncMessage(
+          "Integração de dados não configurada. Defina as variáveis de ambiente para carregar o painel."
+        );
+        return;
+      }
+
+      setSyncState("carregando");
+      setSyncMessage("Carregando painel...");
+
+      const {
+        data: { user },
+        error: userError
+      } = await supabase.auth.getUser();
+
+      if (!alive) return;
+
+      if (userError || !user) {
+        setSyncState("erro");
+        setSyncMessage("Sessão não encontrada. Faça login para acessar o painel.");
+        return;
+      }
+
+      const { data: membership, error: membershipError } = await supabase
+        .from("clinic_memberships")
+        .select("clinic_id")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .limit(1)
+        .maybeSingle();
+
+      if (!alive) return;
+
+      if (membershipError || !membership?.clinic_id) {
+        setSyncState("erro");
+        setSyncMessage(
+          "Usuário sem vínculo ativo com a clínica. Solicite liberação ao administrador."
+        );
+        return;
+      }
+
+      const clinicId = membership.clinic_id;
+      const now = new Date();
+      const start = periodStart(period, now);
+      const startIso = start.toISOString();
+      const nowIso = now.toISOString();
+      const todayStart = startOfDay(now).toISOString();
+      const tomorrowStart = new Date(startOfDay(now));
+      tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+      const tomorrowIso = tomorrowStart.toISOString();
+
+      const [
+        appointmentsPeriodResult,
+        upcomingResult,
+        quotesResult,
+        customersPeriodResult,
+        recentCustomersResult,
+        overdueVaccinationsResult,
+        todayPendingResult
+      ] = await Promise.all([
+        supabase
+          .from("appointments")
+          .select("id, status, scheduled_start")
+          .eq("clinic_id", clinicId)
+          .gte("scheduled_start", startIso)
+          .lte("scheduled_start", nowIso)
+          .limit(2500),
+        supabase
+          .from("appointments")
+          .select(
+            "id, appointment_type, status, scheduled_start, professional_id, pets!appointments_pet_clinic_fk(name), customers(full_name)"
+          )
+          .eq("clinic_id", clinicId)
+          .gte("scheduled_start", nowIso)
+          .order("scheduled_start", { ascending: true })
+          .limit(6),
+        supabase
+          .from("quotes")
+          .select("id, total, status, created_at")
+          .eq("clinic_id", clinicId)
+          .gte("created_at", startIso)
+          .lte("created_at", nowIso)
+          .limit(2500),
+        supabase
+          .from("customers")
+          .select("id, full_name, created_at")
+          .eq("clinic_id", clinicId)
+          .gte("created_at", startIso)
+          .lte("created_at", nowIso)
+          .limit(2500),
+        supabase
+          .from("customers")
+          .select("id, full_name, created_at")
+          .eq("clinic_id", clinicId)
+          .order("created_at", { ascending: false })
+          .limit(5),
+        supabase
+          .from("vaccinations")
+          .select("id", { count: "exact", head: true })
+          .eq("clinic_id", clinicId)
+          .eq("status", "overdue"),
+        supabase
+          .from("appointments")
+          .select("id", { count: "exact", head: true })
+          .eq("clinic_id", clinicId)
+          .eq("status", "scheduled")
+          .gte("scheduled_start", todayStart)
+          .lt("scheduled_start", tomorrowIso)
+      ]);
+
+      if (!alive) return;
+
+      if (
+        appointmentsPeriodResult.error ||
+        upcomingResult.error ||
+        quotesResult.error ||
+        customersPeriodResult.error ||
+        recentCustomersResult.error ||
+        overdueVaccinationsResult.error ||
+        todayPendingResult.error
+      ) {
+        setSyncState("erro");
+        setSyncMessage("Falha ao carregar os dados do painel.");
+        return;
+      }
+
+      const appointmentsPeriod = (appointmentsPeriodResult.data ?? []) as AppointmentPeriodRow[];
+      const upcomingRows = (upcomingResult.data ?? []) as UpcomingAppointmentRow[];
+      const quotes = (quotesResult.data ?? []) as QuoteRow[];
+      const periodCustomers = (customersPeriodResult.data ?? []) as CustomerRow[];
+      const recentCustomers = (recentCustomersResult.data ?? []) as CustomerRow[];
+
+      const recentCustomerIds = recentCustomers.map((customer) => customer.id);
+      let petsByCustomer = new Map<string, string>();
+
+      if (recentCustomerIds.length > 0) {
+        const { data: petsData, error: petsError } = await supabase
+          .from("pets")
+          .select("customer_id, name, created_at")
+          .eq("clinic_id", clinicId)
+          .in("customer_id", recentCustomerIds)
+          .order("created_at", { ascending: false });
+
+        if (!petsError) {
+          const pets = (petsData ?? []) as PetRow[];
+          petsByCustomer = pets.reduce((map, pet) => {
+            if (!map.has(pet.customer_id)) {
+              map.set(pet.customer_id, pet.name);
+            }
+            return map;
+          }, new Map<string, string>());
+        }
+      }
+
+      const approvedOrConvertedQuotes = quotes.filter(
+        (quote) => quote.status === "approved" || quote.status === "converted"
+      );
+      const openQuotes = quotes.filter(
+        (quote) => quote.status === "draft" || quote.status === "sent"
+      );
+
+      const totalRevenue = approvedOrConvertedQuotes.reduce(
+        (sum, quote) => sum + toNumber(quote.total),
+        0
+      );
+      const openQuotesTotal = openQuotes.reduce((sum, quote) => sum + toNumber(quote.total), 0);
+      const inProgressCount = appointmentsPeriod.filter(
+        (appointment) => appointment.status === "in_progress"
+      ).length;
+      const approvedCount = quotes.filter((quote) => quote.status === "approved").length;
+
+      const periodKpis: KpiTile[] = [
+        {
+          id: "atendimentos",
+          label: "Atendimentos no período",
+          value: String(appointmentsPeriod.length),
+          delta: `${inProgressCount} em andamento`,
+          tone: "blue"
+        },
+        {
+          id: "faturamento",
+          label: "Faturamento aceito",
+          value: formatCurrency(totalRevenue),
+          delta: `${approvedOrConvertedQuotes.length} orçamentos convertidos ou aceitos`,
+          tone: "green"
+        },
+        {
+          id: "novos-clientes",
+          label: "Novos clientes",
+          value: String(periodCustomers.length),
+          delta: "Cadastros no período selecionado",
+          tone: "orange"
+        },
+        {
+          id: "orcamentos-abertos",
+          label: "Orçamentos em aberto",
+          value: String(openQuotes.length),
+          delta: `Total em aberto: ${formatCurrency(openQuotesTotal)}`,
+          tone: "red"
+        }
+      ];
+
+      const buckets = buildDayBuckets(start, now);
+      const chartByDay = new Map<string, ChartPoint>();
+      for (const bucket of buckets) {
+        chartByDay.set(bucket.key, { ...bucket });
+      }
+
+      for (const appointment of appointmentsPeriod) {
+        const key = dateKey(appointment.scheduled_start);
+        const point = chartByDay.get(key);
+        if (!point) continue;
+        point.atendimentos += 1;
+      }
+
+      for (const quote of approvedOrConvertedQuotes) {
+        const key = dateKey(quote.created_at);
+        const point = chartByDay.get(key);
+        if (!point) continue;
+        point.faturamento += toNumber(quote.total);
+      }
+
+      const upcomingList: UpcomingAppointment[] = upcomingRows.map((row) => {
+        const pet = firstRelationItem(row.pets);
+        const customer = firstRelationItem(row.customers);
+        return {
+          id: row.id,
+          petName: pet?.name ?? "Pet não identificado",
+          tutorName: customer?.full_name ?? "Tutor não identificado",
+          time: formatHour(row.scheduled_start),
+          type: appointmentTypeLabel[row.appointment_type] ?? "Atendimento",
+          professional: row.professional_id
+            ? `Profissional ${row.professional_id.slice(0, 8)}`
+            : "Sem profissional"
+        };
+      });
+
+      const recentList: RecentRegistration[] = recentCustomers.map((customer) => ({
+        id: customer.id,
+        name: customer.full_name,
+        pet: petsByCustomer.get(customer.id) ?? "Sem pet vinculado",
+        createdAt: formatDateTime(customer.created_at)
+      }));
+
+      setKpis(periodKpis);
+      setChartData(Array.from(chartByDay.values()));
+      setUpcomingAppointments(upcomingList);
+      setRecentRegistrations(recentList);
+      setPendingToday(todayPendingResult.count ?? 0);
+      setOverdueVaccinations(overdueVaccinationsResult.count ?? 0);
+      setApprovedQuotes(approvedCount);
+      setSyncState("sincronizado");
+      setSyncMessage("Painel atualizado.");
+    }
+
+    void loadDashboard();
+
+    return () => {
+      alive = false;
+    };
+  }, [period, supabase]);
+
   return (
     <div className={styles.grid}>
       <PageHeader
-        breadcrumbs={["CoVet", "Opera\u00e7\u00e3o", "Dashboard"]}
+        breadcrumbs={["CoVet", "Operação", "Dashboard"]}
         title="Painel Operacional"
-        description="Vis\u00e3o consolidada de atendimento, comercial e caixa da unidade."
+        description="Visão consolidada de atendimento, comercial e financeiro da unidade."
         actions={
           <>
             <Select
               id="dashboard-periodo"
+              value={period}
+              onChange={(event) => setPeriod(event.target.value as PeriodFilter)}
               options={[
                 { value: "today", label: "Hoje" },
-                { value: "week", label: "\u00daltimos 7 dias" },
-                { value: "month", label: "M\u00eas atual" }
+                { value: "week", label: "Últimos 7 dias" },
+                { value: "month", label: "Mês atual" }
               ]}
             />
             <Button type="button" variant="secondary">
               <Download size={15} /> Exportar
             </Button>
             <Button type="button">
-              <Plus size={15} /> Novo Agendamento
+              <Plus size={15} /> Novo agendamento
             </Button>
           </>
         }
       />
 
+      {syncState !== "sincronizado" ? (
+        <div className={styles.syncRow}>
+          <Badge variant={syncState === "erro" ? "red" : "gray"}>{syncMessage}</Badge>
+        </div>
+      ) : null}
+
       <section className={styles.kpiGrid}>
-        {dashboardKpis.map((kpi) => (
+        {kpis.map((kpi) => (
           <article key={kpi.id} className={`${styles.kpiTile} ${toneClass(kpi.tone)}`}>
             <p className={styles.kpiLabel}>{kpi.label}</p>
             <p className={styles.kpiValue}>{kpi.value}</p>
@@ -69,71 +528,43 @@ export default function DashboardPage() {
         <Card>
           <CardHeader
             title="Atendimentos e faturamento"
-            description="Comportamento semanal por dia."
+            description="Comportamento diário por período selecionado."
           />
           <CardBody>
             <div className={styles.chartWrap}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData}>
-                  <defs>
-                    <linearGradient id="gradientAtendimento" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="10%" stopColor="#1f6fd8" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#1f6fd8" stopOpacity={0.04} />
-                    </linearGradient>
-                    <linearGradient id="gradientFaturamento" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="10%" stopColor="#0f9e60" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#0f9e60" stopOpacity={0.04} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid stroke="#e5eefc" strokeDasharray="4 4" />
-                  <XAxis dataKey="day" tick={{ fill: "#6781a3", fontSize: 12 }} />
-                  <YAxis tick={{ fill: "#6781a3", fontSize: 12 }} />
-                  <RechartsTooltip />
-                  <Legend />
-                  <Area
-                    type="monotone"
-                    dataKey="atendimentos"
-                    name="Atendimentos"
-                    stroke="#1f6fd8"
-                    fill="url(#gradientAtendimento)"
-                    strokeWidth={2}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="faturamento"
-                    name="Faturamento (R$)"
-                    stroke="#0f9e60"
-                    fill="url(#gradientFaturamento)"
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+              <OperationalChart data={chartData} />
             </div>
           </CardBody>
         </Card>
 
         <Card>
           <CardHeader
-            title="Pr\u00f3ximos agendamentos"
-            description="Fila operacional das pr\u00f3ximas horas."
-            actions={<Badge variant="blue">Hoje</Badge>}
+            title="Próximos agendamentos"
+            description="Fila operacional para os próximos horários."
+            actions={<Badge variant="blue">Agenda</Badge>}
           />
           <CardBody>
             <div className={styles.listStack}>
-              {upcomingAppointments.map((appointment) => (
-                <article key={appointment.id} className={styles.listItem}>
-                  <div className={styles.linePrimary}>
-                    <strong>{appointment.petName}</strong>
-                    <Badge variant="gray">{appointment.time}</Badge>
-                  </div>
-                  <div className={styles.lineSecondary}>
-                    <span>{appointment.tutorName}</span>
-                    <span>|</span>
-                    <span>{appointment.type}</span>
-                  </div>
-                  <div className={styles.lineSecondary}>{appointment.professional}</div>
+              {upcomingAppointments.length === 0 ? (
+                <article className={styles.listItem}>
+                  <div className={styles.lineSecondary}>Nenhum agendamento futuro encontrado.</div>
                 </article>
-              ))}
+              ) : (
+                upcomingAppointments.map((appointment) => (
+                  <article key={appointment.id} className={styles.listItem}>
+                    <div className={styles.linePrimary}>
+                      <strong>{appointment.petName}</strong>
+                      <Badge variant="gray">{appointment.time}</Badge>
+                    </div>
+                    <div className={styles.lineSecondary}>
+                      <span>{appointment.tutorName}</span>
+                      <span>|</span>
+                      <span>{appointment.type}</span>
+                    </div>
+                    <div className={styles.lineSecondary}>{appointment.professional}</div>
+                  </article>
+                ))
+              )}
             </div>
           </CardBody>
         </Card>
@@ -142,54 +573,64 @@ export default function DashboardPage() {
       <section className={styles.contentGrid}>
         <Card>
           <CardHeader
-            title="\u00daltimos cadastros"
-            description="Clientes e pets inclu\u00eddos recentemente."
+            title="Últimos cadastros"
+            description="Clientes cadastrados recentemente."
           />
           <CardBody>
             <div className={styles.listStack}>
-              {recentRegistrations.map((registration) => (
-                <article key={registration.id} className={styles.listItem}>
-                  <div className={styles.linePrimary}>
-                    <strong>{registration.name}</strong>
-                    <span>{registration.createdAt}</span>
+              {recentRegistrations.length === 0 ? (
+                <article className={styles.listItem}>
+                  <div className={styles.lineSecondary}>
+                    Nenhum cadastro recente encontrado.
                   </div>
-                  <div className={styles.lineSecondary}>Pet: {registration.pet}</div>
                 </article>
-              ))}
+              ) : (
+                recentRegistrations.map((registration) => (
+                  <article key={registration.id} className={styles.listItem}>
+                    <div className={styles.linePrimary}>
+                      <strong>{registration.name}</strong>
+                      <span>{registration.createdAt}</span>
+                    </div>
+                    <div className={styles.lineSecondary}>Pet: {registration.pet}</div>
+                  </article>
+                ))
+              )}
             </div>
           </CardBody>
         </Card>
 
         <Card>
           <CardHeader
-            title="Resumo r\u00e1pido"
-            description="Vis\u00e3o de pend\u00eancias para a equipe."
+            title="Resumo operacional"
+            description="Indicadores críticos para ação imediata."
           />
           <CardBody>
             <div className={styles.listStack}>
               <article className={styles.listItem}>
                 <div className={styles.linePrimary}>
-                  <strong>11</strong>
+                  <strong>{pendingToday}</strong>
                   <Badge variant="orange">Aguardando check-in</Badge>
                 </div>
-                <div className={styles.lineSecondary}>Agenda da manh\u00e3 em alta ocupa\u00e7\u00e3o</div>
+                <div className={styles.lineSecondary}>
+                  Agendamentos de hoje ainda não iniciados
+                </div>
               </article>
               <article className={styles.listItem}>
                 <div className={styles.linePrimary}>
-                  <strong>6</strong>
+                  <strong>{overdueVaccinations}</strong>
                   <Badge variant="red">Vacinas atrasadas</Badge>
                 </div>
                 <div className={styles.lineSecondary}>
-                  Clientes aptos para contato de recall
+                  Pacientes com vacinação pendente
                 </div>
               </article>
               <article className={styles.listItem}>
                 <div className={styles.linePrimary}>
-                  <strong>3</strong>
-                  <Badge variant="green">Or\u00e7amentos aprovados</Badge>
+                  <strong>{approvedQuotes}</strong>
+                  <Badge variant="green">Orçamentos aceitos</Badge>
                 </div>
                 <div className={styles.lineSecondary}>
-                  Pendentes de convers\u00e3o para atendimento
+                  Conversões aceitas no período selecionado
                 </div>
               </article>
             </div>
@@ -199,4 +640,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

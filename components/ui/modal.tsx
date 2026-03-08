@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect } from "react";
+import { cn } from "@/lib/cn";
 import { Button } from "./button";
 
 interface ModalProps {
@@ -9,9 +10,19 @@ interface ModalProps {
   children: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
+  panelClassName?: string;
+  bodyClassName?: string;
 }
 
-export function Modal({ open, title, children, onClose, footer }: ModalProps) {
+export function Modal({
+  open,
+  title,
+  children,
+  onClose,
+  footer,
+  panelClassName,
+  bodyClassName
+}: ModalProps) {
   useEffect(() => {
     function onEsc(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -29,14 +40,14 @@ export function Modal({ open, title, children, onClose, footer }: ModalProps) {
 
   return (
     <div className="ui-modal-overlay" role="dialog" aria-modal="true">
-      <div className="ui-modal-panel">
+      <div className={cn("ui-modal-panel", panelClassName)}>
         <div className="ui-modal-header">
           <h3>{title}</h3>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Fechar
           </Button>
         </div>
-        <div className="ui-modal-body">{children}</div>
+        <div className={cn("ui-modal-body", bodyClassName)}>{children}</div>
         {footer ? <div className="ui-modal-footer">{footer}</div> : null}
       </div>
     </div>

@@ -1,12 +1,15 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+﻿import { requireAppPageContext } from "@/lib/app-context";
+import { ClientesPanel } from "./clientes-panel";
 
-export default function ClientesPage() {
+export default async function ClientesPage() {
+  const context = await requireAppPageContext(["customers.read", "customers.write"]);
+
   return (
-    <PagePlaceholder
-      breadcrumbs={["CoVet", "Cadastros", "Clientes e Tutores"]}
-      title="Clientes e Tutores"
-      description="Cadastro unificado de tutores e pets com filtros operacionais."
-      ctaLabel="Novo cliente"
+    <ClientesPanel
+      clinicId={context.activeMembership.clinicId}
+      clinicName={context.activeMembership.clinicName}
+      currentUserId={context.userId}
+      canWriteCustomers={context.hasPermission("customers.write")}
     />
   );
 }

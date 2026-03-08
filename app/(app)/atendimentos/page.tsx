@@ -1,12 +1,17 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+﻿import { requireAppPageContext } from "@/lib/app-context";
+import { AtendimentosPanel } from "./atendimentos-panel";
 
-export default function AtendimentosPage() {
+export default async function AtendimentosPage() {
+  const context = await requireAppPageContext(["agenda.read", "agenda.write"]);
+
   return (
-    <PagePlaceholder
-      breadcrumbs={["CoVet", "Opera\u00e7\u00e3o", "Atendimentos"]}
-      title="Atendimentos e Prontu\u00e1rio"
-      description="Registro cl\u00ednico, evolu\u00e7\u00e3o do paciente e hist\u00f3rico operacional."
-      ctaLabel="Novo atendimento"
+    <AtendimentosPanel
+      clinicId={context.activeMembership.clinicId}
+      clinicName={context.activeMembership.clinicName}
+      currentUserId={context.userId}
+      canWriteAgenda={context.hasPermission("agenda.write")}
+      canReadCustomers={context.hasPermission("customers.read")}
+      canReadPets={context.hasPermission("pets.read")}
     />
   );
 }

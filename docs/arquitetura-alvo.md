@@ -1,132 +1,138 @@
-# Arquitetura Alvo (Vercel + Supabase)
+﻿# Arquitetura-alvo do CoVet
 
-## 1. Resumo executivo
+## 1. Princípios
 
-O CoVet evolui para uma plataforma web multiusuario por clinica, cobrindo:
+- Tenancy real por `clinic_id`.
+- Enforcement de acesso no banco e no app.
+- RBAC com papéis fixos e capabilities centralizadas.
+- Páginas privadas sem lógica duplicada de membership/permissão.
+- Eventos críticos com trilha operacional auditável.
 
-- Operacao diaria: agenda, atendimento, clientes/animais, vacinas, banho/tosa.
-- Comercial: orcamentos, pacotes, catalogo de produtos/servicos.
-- Gestao: relatorios, indicadores, estoque.
-- Operacao assistida: notificacoes e auditoria.
+## 2. Camada de aplicação
 
-Pilares obrigatorios:
+### Front-end
 
-- Multi-tenant por `clinic_id` (tenant = clinica).
-- RBAC com roles e permissoes granulares.
-- Supabase Auth + Postgres + RLS.
-- Front em Vercel (recomendado Next.js + TypeScript).
+- Next.js App Router + TypeScript.
+- Layout privado em `app/(app)/layout.tsx`.
+- `AppShell` com navegação filtrada por capabilities.
+- CSS Modules e componentes reutilizáveis em `components/ui/*`.
 
-## 2. Arquitetura tecnica
+### Shared kernel
 
-## Front-end (Vercel)
+- `lib/app-context.ts`: resolve usuário, memberships ativas, clínica ativa e permissions.
+- `lib/active-clinic.ts`: seleciona/persiste a clínica ativa via cookie `covet-active-clinic`.
+- `lib/permissions.ts`: registro único de capabilities, helpers e agrupamentos para UI.
+- `lib/notifications/providers.ts`: despacho plugável por canal.
 
-- Next.js + TypeScript.
-- Rotas privadas com guards por membership ativo + permissao.
-- Acesso a dados por `@supabase/supabase-js`.
-- Erros monitorados por Sentry (ou equivalente).
+## 3. Acesso e tenancy
 
-## Backend (Supabase)
+### Modelo
 
-- Auth: email/senha + recuperacao.
-- Postgres: modelo relacional normalizado.
-- RLS: isolamento por tenant no banco, nao apenas no app.
-- Funcoes SQL para regras criticas (conversao de orcamento, fidelidade, expiracao).
+- Cada usuário pode pertencer a múltiplas clínicas via `clinic_memberships`.
+- A clínica ativa é escolhida por cookie seguro e validada contra memberships reais.
+- O onboarding principal é por `clinic_invitations`.
 
-## 3. Modelo de tenancy e acesso
+### Fluxo
 
-## Tenancy
+1. Admin cria convite.
+2. Usuário acessa `/login?invite=<token>`.
+3. `accept_clinic_invitation(...)` ativa a membership.
+4. `getAppPageContext()` injeta o contexto padronizado na página.
+5. `requireAppPageContext([...])` aplica o gate por capability.
 
-- Cada registro de negocio tem `clinic_id`.
-- `created_by` permanece para auditoria.
-- Usuario pode pertencer a 1..N clinicas via `clinic_memberships`.
+## 4. RBAC padronizado
 
-## RBAC
-
-Roles base:
+Papéis suportados:
 
 - `ADMIN`
 - `FUNCIONARIO`
 - `ESTAGIARIO`
 
-Permissoes sao mapeadas por `roles`, `permissions`, `role_permissions`.
-Novos usuarios entram como `invited` em `clinic_memberships` e so acessam o app apos aprovacao do `ADMIN`.
+Fonte única de verdade:
 
-## 4. Modulos e entidades principais
+- `permissions`
+- `roles`
+- `role_permissions`
+- `lib/permissions.ts`
 
-## Administracao
+Consumo padronizado:
 
-- `clinics`
-- `clinic_memberships`
-- `clinic_invitations`
-- `roles`, `permissions`, `role_permissions`
+- navegação lateral
+- guardas de rota
+- botões e ações destrutivas
+- matriz de acesso em `/configuracoes`
 
-## Operacao
+## 5. Módulos funcionais
 
-- `customers`, `pets`
-- `appointments`, `appointment_status_history`
-- `vaccinations`
+### Operação
 
-## Comercial e estoque
+- Agenda
+- Atendimentos
+- Internação
+- Vacinas
+- Exames
+- Clientes e pets
 
-- `catalog_items`, `stock_movements`
-- `packages`, `package_items`
-- `quotes`, `quote_items`
+### Comercial e estoque
 
-## Fidelidade
+- Catálogo
+- Pacotes
+- Orçamentos
+- Estoque
+- Caixa / indicadores / relatórios
 
-- `loyalty_rules`
-- `loyalty_accounts`
-- `loyalty_ledger` (imutavel)
-- `loyalty_rewards`
-- `loyalty_redemptions`
+### Governança
 
-## Auditoria
+- Configurações
+- Auditoria
+- Notificações
+- Fidelidade
 
-- `audit_events`
+## 6. Banco e regras críticas
 
-## 5. Regras de negocio estruturais
+### Supabase / Postgres
 
-- Conflito de agenda bloqueado no banco:
-  - Mesmo profissional + horario sobreposto.
-  - Mesmo animal + horario sobreposto.
-- Historico de status de agendamento automatico via trigger.
-- Orcamento recalcula totais automaticamente por itens.
-- Conversao de orcamento pode gerar pontos de fidelidade.
-- Resgate de pontos impede saldo negativo.
-- Expiracao de pontos executada por funcao (para cron/job).
+- RLS por clínica e papel.
+- Funções SQL para regras críticas.
+- Triggers de histórico e consistência.
 
-## 6. Mapa de rotas recomendado
+### Regras implementadas
 
-## Comum
+- convites e aceite por token
+- troca de clínica ativa validada por membership
+- histórico de status de agenda
+- conversão e fidelidade por função SQL
+- expiração de pontos por job/cron
+- fila de notificações e deliveries auditáveis
 
-- `/app/agenda`
-- `/app/agendamentos/:id`
-- `/app/clientes`
-- `/app/clientes/:id`
-- `/app/orcamentos`
-- `/app/orcamentos/:id`
-- `/app/pacotes`
-- `/app/vacinas`
+## 7. Integrações externas
 
-## Admin
+### E-mail
 
-- `/app/admin/clinica`
-- `/app/admin/usuarios`
-- `/app/admin/catalogo`
-- `/app/admin/pacotes`
-- `/app/admin/fidelidade`
-- `/app/admin/relatorios`
-- `/app/admin/auditoria`
+- Provider inicial: `Resend`.
+- Requer `RESEND_API_KEY` e `NOTIFICATIONS_FROM_EMAIL`.
 
-## 7. Seguranca e governanca
+### WhatsApp
 
-- RLS ativada em todas as tabelas de negocio.
-- Politicas exigem membership ativo da clinica.
-- Escrita de tabelas sensiveis exige permissao especifica.
-- Ledger de fidelidade sem `UPDATE/DELETE`.
+- Provider inicial: `Twilio WhatsApp`.
+- Requer `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` e `TWILIO_WHATSAPP_FROM`.
 
-## 8. Observabilidade
+### Dispatch
 
-- Logs de aplicacao no front (Vercel) e backend (Supabase).
-- Tracking de erro (Sentry/Logtail).
-- Auditoria funcional em `audit_events` + `appointment_status_history`.
+- Endpoint: `POST /api/notifications/dispatch`.
+- Segurança por `NOTIFICATIONS_DISPATCH_SECRET` em produção.
+
+## 8. Validação contínua
+
+Scripts locais:
+
+- `npm run lint`
+- `npm run typecheck`
+- `npm run test`
+- `npm run build`
+- `npm run verify`
+
+CI:
+
+- workflow único em `.github/workflows/ci.yml`
+- mesma ordem de validação da execução local

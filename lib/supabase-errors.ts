@@ -1,0 +1,37 @@
+interface SupabaseLikeError {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+  hint?: string | null;
+}
+
+function normalizeErrorText(error: SupabaseLikeError | null | undefined) {
+  return [error?.message, error?.details, error?.hint]
+    .filter((value): value is string => Boolean(value))
+    .join(" ")
+    .toLowerCase();
+}
+
+export function isMissingColumnError(
+  error: SupabaseLikeError | null | undefined,
+  columns?: string[]
+) {
+  if (!error) {
+    return false;
+  }
+
+  if (error.code === "42703") {
+    return true;
+  }
+
+  const haystack = normalizeErrorText(error);
+  if (!haystack.includes("column") || !haystack.includes("does not exist")) {
+    return false;
+  }
+
+  if (!columns || columns.length === 0) {
+    return true;
+  }
+
+  return columns.some((column) => haystack.includes(column.toLowerCase()));
+}

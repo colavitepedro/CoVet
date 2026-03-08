@@ -8,8 +8,8 @@
   left: 0;
   right: 0;
   height: var(--topbar-height);
-  background: linear-gradient(90deg, #0f5bc7 0%, #0b4ea9 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(90deg, var(--brand-topbar-start) 0%, var(--brand-topbar-end) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
   color: #fff;
   z-index: 50;
   display: flex;
@@ -23,11 +23,12 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
+  min-width: 0;
 }
 
 .menuButton {
-  border: none;
-  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
   color: inherit;
   height: 36px;
   width: 36px;
@@ -35,12 +36,58 @@
   display: grid;
   place-items: center;
   cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.menuButton:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.clinicStack {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 
 .clinicName {
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.clinicSwitcherWrap {
+  display: grid;
+  gap: 4px;
+}
+
+.clinicSwitcherLabel {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #cfe1fb;
+}
+
+.clinicSwitcherField {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.clinicSwitcher {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  height: 30px;
+  border-radius: 9px;
+  padding: 0 10px;
+  min-width: 220px;
+  max-width: 320px;
+}
+
+.clinicSwitcher option {
+  color: #0f223f;
 }
 
 .rolePill {
@@ -79,9 +126,9 @@
 .searchInput {
   width: 100%;
   height: 38px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
   color: #fff;
   padding: 0 12px 0 34px;
 }
@@ -97,8 +144,8 @@
 }
 
 .topbarIcon {
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
   color: #fff;
   height: 36px;
   width: 36px;
@@ -106,11 +153,17 @@
   display: grid;
   place-items: center;
   cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.topbarIcon:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .avatarButton {
   border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   color: #fff;
   height: 36px;
   border-radius: 10px;
@@ -121,6 +174,12 @@
   align-items: center;
   gap: 8px;
   cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.avatarButton:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.4);
 }
 
 .sidebar {
@@ -129,7 +188,11 @@
   left: 0;
   bottom: 0;
   width: var(--sidebar-width);
-  background: #0f2646;
+  background: linear-gradient(
+    180deg,
+    var(--brand-sidebar-start) 0%,
+    var(--brand-sidebar-end) 100%
+  );
   color: #e4efff;
   padding: 14px 10px;
   overflow-y: auto;
@@ -164,17 +227,25 @@
   color: #d6e6fc;
   font-size: 13px;
   font-weight: 600;
+  border: 1px solid transparent;
+  transition: background 0.18s ease, border-color 0.18s ease;
 }
 
 .menuLink:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.12);
   color: #fff;
 }
 
 .menuLinkActive {
-  background: linear-gradient(180deg, #1d6bd8 0%, #1659b3 100%);
+  background: linear-gradient(
+    180deg,
+    var(--brand-menu-active-start) 0%,
+    var(--brand-menu-active-end) 100%
+  );
   color: #fff;
-  box-shadow: inset 0 0 0 1px rgba(188, 216, 255, 0.28);
+  border-color: rgba(194, 219, 255, 0.3);
+  box-shadow: 0 5px 12px var(--theme-primary-shadow);
 }
 
 .menuTextHidden {
@@ -182,19 +253,32 @@
 }
 
 .main {
-  padding-top: calc(var(--topbar-height) + 18px);
-  padding-left: calc(var(--sidebar-width) + 18px);
-  padding-right: 18px;
-  padding-bottom: 20px;
+  padding-top: calc(var(--topbar-height) + 20px);
+  padding-left: calc(var(--sidebar-width) + 20px);
+  padding-right: 20px;
+  padding-bottom: 24px;
   transition: padding-left 0.2s ease;
 }
 
 .mainCollapsed {
-  padding-left: calc(var(--sidebar-collapsed) + 18px);
+  padding-left: calc(var(--sidebar-collapsed) + 20px);
 }
 
 .mobileBackdrop {
   display: none;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (max-width: 1200px) {
@@ -203,6 +287,10 @@
   }
 
   .rolePill {
+    display: none;
+  }
+
+  .clinicSwitcherWrap {
     display: none;
   }
 }

@@ -1,21 +1,33 @@
 :root {
   color-scheme: light;
-  --color-bg: #f2f6fc;
+  --color-bg: #edf3fa;
   --color-surface: #ffffff;
-  --color-surface-alt: #eef4ff;
-  --color-border: #dbe5f2;
-  --color-border-strong: #b9cadf;
-  --color-text: #1a2a3f;
-  --color-text-muted: #5f738f;
-  --color-primary: #0f5bc7;
-  --color-primary-strong: #0846a0;
+  --color-surface-alt: #f2f7ff;
+  --color-border: #d4e0ef;
+  --color-border-strong: #b2c6dd;
+  --color-text: #14263d;
+  --color-text-muted: #58718f;
+  --color-primary: #125fc8;
+  --color-primary-strong: #0a4da8;
+  --color-primary-hover: #0f56b8;
   --color-primary-soft: #e7f0ff;
+  --theme-primary-shadow: rgba(10, 75, 165, 0.24);
+  --theme-focus-ring: rgba(32, 106, 206, 0.16);
+  --brand-topbar-start: #1458b8;
+  --brand-topbar-end: #0f4b97;
+  --brand-sidebar-start: #0f2b50;
+  --brand-sidebar-end: #0b2342;
+  --brand-menu-active-start: #226fdb;
+  --brand-menu-active-end: #185ebc;
+  --brand-bg-orb-1: rgba(33, 112, 214, 0.16);
+  --brand-bg-orb-2: rgba(62, 151, 255, 0.12);
+  --brand-bg-orb-3: rgba(24, 121, 212, 0.08);
   --color-success: #11834f;
   --color-warning: #b66f08;
   --color-danger: #bc2435;
   --color-info: #1f6ea8;
-  --shadow-sm: 0 2px 6px rgba(10, 31, 68, 0.06);
-  --shadow-md: 0 8px 20px rgba(10, 31, 68, 0.1);
+  --shadow-sm: 0 4px 12px rgba(11, 34, 67, 0.06);
+  --shadow-md: 0 14px 30px rgba(10, 30, 58, 0.12);
   --radius-xs: 6px;
   --radius-sm: 10px;
   --radius-md: 14px;
@@ -48,8 +60,9 @@ body {
   font-family: var(--font-body), "Segoe UI", sans-serif;
   color: var(--color-text);
   background:
-    radial-gradient(circle at 15% -20%, rgba(27, 110, 233, 0.15), transparent 40%),
-    radial-gradient(circle at 100% 0%, rgba(57, 149, 255, 0.12), transparent 30%),
+    radial-gradient(circle at 15% -20%, var(--brand-bg-orb-1), transparent 42%),
+    radial-gradient(circle at 100% 0%, var(--brand-bg-orb-2), transparent 34%),
+    radial-gradient(circle at 95% 90%, var(--brand-bg-orb-3), transparent 30%),
     var(--color-bg);
 }
 
@@ -81,7 +94,7 @@ textarea {
 
 :focus-visible {
   outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 @keyframes fadeUp {

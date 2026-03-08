@@ -9,5 +9,6 @@ pnpm-debug.log*
 .env
 .env.local
 .env.*.local
+*.tsbuildinfo
+*.tmp
 supabase/.temp
-supabase/migrations

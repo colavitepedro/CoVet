@@ -1,73 +1,68 @@
-# Backlog Priorizado (P0/P1/P2)
+﻿# Backlog Priorizado (status até P2)
 
-## P0 - Go-live operacional
+## P0 — Base operacional fechada
 
-1. Multi-tenant + memberships + RLS base
-- Criar fluxo de login e selecao de clinica.
-- Bloquear acesso sem membership ativo.
-- Aplicar RLS por `clinic_id` em todas as tabelas de negocio.
+### Entregue
 
-2. Agenda core
-- CRUD completo por tipo (consulta, vacina, exame, cirurgia, banho/tosa).
-- Cancelamento com motivo.
-- Validacao de conflito profissional/animal.
-- Historico de status automatico.
+- Convites por clínica com aceite no login.
+- Seleção e troca de clínica ativa no `AppShell`.
+- Loader central de acesso/capabilities em `lib/app-context.ts`.
+- RBAC padronizado com papéis fixos `ADMIN`, `FUNCIONARIO` e `ESTAGIARIO`.
+- Agenda, clientes, pets, catálogo, orçamentos e configurações usando contexto centralizado.
+- Estoque operacional em `/estoque` com posição, alertas e movimentações.
+- Administração de usuários e matriz de permissões em `/configuracoes`.
 
-3. Orcamentos
-- Itens (produto/servico/pacote).
-- Descontos por item e geral sem total negativo.
-- Status workflow: draft -> sent -> approved/rejected -> converted.
+### Critérios atendidos
 
-4. Admin minimo
-- Clinica (dados e horarios).
-- Usuarios (convites, atribuicao de role, revogacao).
-- Catalogo.
-- Pacotes.
+1. Usuário sem membership ativa é redirecionado para aprovação/login.
+2. Usuário multi-clínica alterna contexto sem trocar credenciais.
+3. Navegação e ações respeitam a mesma malha de capabilities.
+4. Admin gera convite e revoga convite pela UI.
 
-## Criterios de aceite P0
+## P1 — Comercial, auditoria e fidelidade
 
-1. Dois usuarios da mesma clinica acessam os mesmos dados conforme role.
-2. Usuario sem membership nao consulta dados da clinica (RLS efetiva).
-3. Agendamento com conflito nao pode ser salvo.
-4. Cancelamento registra motivo e historico.
-5. Totais do orcamento fecham sem negativos.
-6. Admin convida e revoga acesso.
+### Entregue
 
-## P1 - Crescimento comercial
+- Fidelidade com saldo, earn, redeem e expire na base SQL.
+- Resgate operacional de pontos em `/orcamentos` via `redeem_loyalty_points`.
+- Auditoria operacional em `/auditoria` sobre `audit_events`.
+- Relatórios mantidos para agregados; auditoria separada da trilha detalhada.
 
-1. Fidelidade MVP
-- Credito de pontos ao converter orcamento.
-- Resgate em desconto com teto percentual.
-- Ledger imutavel com saldo sempre nao negativo.
+### Critérios atendidos no código
 
-2. Auditoria
-- Eventos sensiveis (mudanca de status, revogacao, ajustes manuais).
+1. Conversão e resgate de fidelidade possuem infraestrutura persistente.
+2. Expiração fica preparada para cron por `expire_loyalty_points()`.
+3. Eventos sensíveis ficam consultáveis por módulo dedicado.
 
-3. Relatorios essenciais
-- Agenda (ocupacao, cancelamentos).
-- Comercial (ticket medio, conversao).
-- Estoque (giro e baixo estoque).
+### Homologação pendente de ambiente
 
-## Criterios de aceite P1
+- executar `supabase db push`
+- validar ledger real com dados de homologação
+- conferir cron de expiração em ambiente conectado
 
-1. Conversao de orcamento gera `earn` no ledger e atualiza saldo.
-2. Resgate gera `redeem`, aplica desconto e nao permite saldo negativo.
-3. Expiracao roda por job/cron e gera `expire` no ledger.
-4. Dashboard mostra indicadores basicos por clinica.
+## P2 — Maturidade e integrações
 
-## P2 - Maturidade
+### Entregue
 
-1. Notificacoes externas
-- WhatsApp/email para lembretes e follow-up.
+- Subsystem de notificações com templates, jobs e deliveries.
+- Providers plugáveis iniciais para `Resend` e `Twilio WhatsApp`.
+- Endpoint de despacho autenticado em `/api/notifications/dispatch`.
+- `quote_shares` mantido como trilha comercial de envio.
+- Mapa real dos módulos documentado em `docs/ui-audit.md`.
 
-2. Vacinas totalmente unificadas
-- Fluxo agenda vacina <-> registro em `vaccinations`.
+### Homologação pendente de ambiente
 
-3. RBAC granular completo
-- Matriz de permissoes por tela/acao com UI dinamica.
+1. Credenciais reais de `Resend`.
+2. Credenciais reais de `Twilio WhatsApp`.
+3. Job externo chamando o dispatch de notificações.
+4. Smoke E2E com lembretes/follow-up em ambiente Supabase real.
 
-## Dependencias tecnicas
+## Checklist operacional final
 
-1. `supabase/schema.sql` aplicado.
-2. `supabase/rls.sql` aplicado.
-3. Cron de expiracao configurado para `public.expire_loyalty_points()`.
+- `npm run lint`
+- `npm run typecheck`
+- `npm run test`
+- `npm run build`
+- `supabase db push`
+- `select * from public.database_integrity_report();`
+- smoke RLS por `ADMIN`, `FUNCIONARIO` e `ESTAGIARIO`

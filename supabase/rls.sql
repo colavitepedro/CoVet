@@ -351,6 +351,48 @@ using (
   and public.has_permission(clinic_id, 'packages.manage')
 );
 
+alter table public.customer_packages enable row level security;
+drop policy if exists customer_packages_select on public.customer_packages;
+drop policy if exists customer_packages_insert on public.customer_packages;
+drop policy if exists customer_packages_update on public.customer_packages;
+drop policy if exists customer_packages_delete on public.customer_packages;
+create policy customer_packages_select
+on public.customer_packages
+for select
+using (
+  public.is_active_member(clinic_id)
+  and (
+    public.has_permission(clinic_id, 'customers.read')
+    or public.has_permission(clinic_id, 'customers.write')
+    or public.has_permission(clinic_id, 'packages.manage')
+  )
+);
+create policy customer_packages_insert
+on public.customer_packages
+for insert
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'packages.manage')
+);
+create policy customer_packages_update
+on public.customer_packages
+for update
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'packages.manage')
+)
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'packages.manage')
+);
+create policy customer_packages_delete
+on public.customer_packages
+for delete
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'packages.manage')
+);
+
 alter table public.appointments enable row level security;
 drop policy if exists appointments_select on public.appointments;
 drop policy if exists appointments_insert on public.appointments;
@@ -403,6 +445,44 @@ create policy appointment_status_history_insert
 on public.appointment_status_history
 for insert
 with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'agenda.write')
+);
+
+alter table public.appointment_clinical_notes enable row level security;
+drop policy if exists appointment_clinical_notes_select on public.appointment_clinical_notes;
+drop policy if exists appointment_clinical_notes_insert on public.appointment_clinical_notes;
+drop policy if exists appointment_clinical_notes_update on public.appointment_clinical_notes;
+drop policy if exists appointment_clinical_notes_delete on public.appointment_clinical_notes;
+create policy appointment_clinical_notes_select
+on public.appointment_clinical_notes
+for select
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'agenda.read')
+);
+create policy appointment_clinical_notes_insert
+on public.appointment_clinical_notes
+for insert
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'agenda.write')
+);
+create policy appointment_clinical_notes_update
+on public.appointment_clinical_notes
+for update
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'agenda.write')
+)
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'agenda.write')
+);
+create policy appointment_clinical_notes_delete
+on public.appointment_clinical_notes
+for delete
+using (
   public.is_active_member(clinic_id)
   and public.has_permission(clinic_id, 'agenda.write')
 );
@@ -468,6 +548,7 @@ using (
   and (
     public.has_permission(clinic_id, 'quotes.read')
     or public.has_permission(clinic_id, 'quotes.write')
+    or public.has_permission(clinic_id, 'quotes.convert')
   )
 );
 create policy quote_items_insert
@@ -490,6 +571,51 @@ with check (
 );
 create policy quote_items_delete
 on public.quote_items
+for delete
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'quotes.write')
+);
+
+alter table public.quote_shares enable row level security;
+drop policy if exists quote_shares_select on public.quote_shares;
+drop policy if exists quote_shares_insert on public.quote_shares;
+drop policy if exists quote_shares_update on public.quote_shares;
+drop policy if exists quote_shares_delete on public.quote_shares;
+create policy quote_shares_select
+on public.quote_shares
+for select
+using (
+  public.is_active_member(clinic_id)
+  and (
+    public.has_permission(clinic_id, 'quotes.read')
+    or public.has_permission(clinic_id, 'quotes.write')
+    or public.has_permission(clinic_id, 'quotes.convert')
+  )
+);
+create policy quote_shares_insert
+on public.quote_shares
+for insert
+with check (
+  public.is_active_member(clinic_id)
+  and (
+    public.has_permission(clinic_id, 'quotes.write')
+    or public.has_permission(clinic_id, 'quotes.convert')
+  )
+);
+create policy quote_shares_update
+on public.quote_shares
+for update
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'quotes.write')
+)
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'quotes.write')
+);
+create policy quote_shares_delete
+on public.quote_shares
 for delete
 using (
   public.is_active_member(clinic_id)
@@ -535,6 +661,47 @@ for delete
 using (
   public.is_active_member(clinic_id)
   and public.has_permission(clinic_id, 'vaccines.write')
+);
+
+alter table public.exam_orders enable row level security;
+drop policy if exists exam_orders_select on public.exam_orders;
+drop policy if exists exam_orders_insert on public.exam_orders;
+drop policy if exists exam_orders_update on public.exam_orders;
+drop policy if exists exam_orders_delete on public.exam_orders;
+create policy exam_orders_select
+on public.exam_orders
+for select
+using (
+  public.is_active_member(clinic_id)
+  and (
+    public.has_permission(clinic_id, 'exams.read')
+    or public.has_permission(clinic_id, 'exams.write')
+  )
+);
+create policy exam_orders_insert
+on public.exam_orders
+for insert
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'exams.write')
+);
+create policy exam_orders_update
+on public.exam_orders
+for update
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'exams.write')
+)
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'exams.write')
+);
+create policy exam_orders_delete
+on public.exam_orders
+for delete
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'exams.write')
 );
 
 alter table public.loyalty_rules enable row level security;
@@ -749,3 +916,75 @@ for insert
 with check (public.is_active_member(clinic_id));
 
 commit;
+
+alter table public.notification_templates enable row level security;
+alter table public.notification_jobs enable row level security;
+alter table public.notification_deliveries enable row level security;
+
+drop policy if exists notification_templates_select on public.notification_templates;
+drop policy if exists notification_templates_manage on public.notification_templates;
+drop policy if exists notification_jobs_select on public.notification_jobs;
+drop policy if exists notification_jobs_insert on public.notification_jobs;
+drop policy if exists notification_jobs_update on public.notification_jobs;
+drop policy if exists notification_deliveries_select on public.notification_deliveries;
+drop policy if exists notification_deliveries_insert on public.notification_deliveries;
+
+create policy notification_templates_select
+on public.notification_templates
+for select
+using (public.is_active_member(clinic_id));
+
+create policy notification_templates_manage
+on public.notification_templates
+for all
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'clinic.manage')
+)
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'clinic.manage')
+);
+
+create policy notification_jobs_select
+on public.notification_jobs
+for select
+using (public.is_active_member(clinic_id));
+
+create policy notification_jobs_insert
+on public.notification_jobs
+for insert
+with check (
+  public.is_active_member(clinic_id)
+  and (
+    public.has_permission(clinic_id, 'clinic.manage')
+    or public.has_permission(clinic_id, 'quotes.write')
+    or public.has_permission(clinic_id, 'quotes.convert')
+    or public.has_permission(clinic_id, 'agenda.write')
+  )
+);
+
+create policy notification_jobs_update
+on public.notification_jobs
+for update
+using (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'clinic.manage')
+)
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'clinic.manage')
+);
+
+create policy notification_deliveries_select
+on public.notification_deliveries
+for select
+using (public.is_active_member(clinic_id));
+
+create policy notification_deliveries_insert
+on public.notification_deliveries
+for insert
+with check (
+  public.is_active_member(clinic_id)
+  and public.has_permission(clinic_id, 'clinic.manage')
+);

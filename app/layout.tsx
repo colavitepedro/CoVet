@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Manrope, Sora } from "next/font/google";
+import { ThemeBootstrap } from "@/components/theme/theme-bootstrap";
 import "./globals.css";
 import "@/components/ui/ui.css";
 
@@ -17,7 +18,7 @@ const sora = Sora({
 
 export const metadata: Metadata = {
   title: "CoVet",
-  description: "Gest\u00e3o operacional para cl\u00ednica veterin\u00e1ria"
+  description: "Gestao operacional para clinica veterinaria"
 };
 
 export default function RootLayout({
@@ -27,7 +28,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className={`${manrope.variable} ${sora.variable}`}>{children}</body>
+      <body className={`${manrope.variable} ${sora.variable}`}>
+        <ThemeBootstrap />
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,12 +1,17 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+﻿import { requireAppPageContext } from "@/lib/app-context";
+import { VacinasPanel } from "./vacinas-panel";
 
-export default function VacinasPage() {
+export default async function VacinasPage() {
+  const context = await requireAppPageContext(["vaccines.read", "vaccines.write"]);
+
   return (
-    <PagePlaceholder
-      breadcrumbs={["CoVet", "Cadastros", "Vacinas"]}
-      title="Vacinas"
-      description="Controle de aplica\u00e7\u00e3o, pend\u00eancias e campanhas de vacina\u00e7\u00e3o."
-      ctaLabel="Novo registro"
+    <VacinasPanel
+      clinicId={context.activeMembership.clinicId}
+      clinicName={context.activeMembership.clinicName}
+      currentUserId={context.userId}
+      canWriteVaccines={context.hasPermission("vaccines.write")}
+      canReadCustomers={context.hasPermission("customers.read")}
+      canReadPets={context.hasPermission("pets.read")}
     />
   );
 }

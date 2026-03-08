@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+﻿import { ReactNode } from "react";
 import { Button } from "./button";
 
 interface Column<T> {
@@ -12,6 +12,7 @@ interface DataTableProps<T extends object> {
   columns: Column<T>[];
   totalLabel?: string;
   emptyMessage?: string;
+  getRowId?: (row: T, index: number) => string;
   page?: number;
   totalPages?: number;
   onPreviousPage?: () => void;
@@ -23,11 +24,14 @@ export function DataTable<T extends object>({
   columns,
   totalLabel = "0 resultados",
   emptyMessage = "Nenhum registro encontrado",
+  getRowId,
   page = 1,
   totalPages = 1,
   onPreviousPage,
   onNextPage
 }: DataTableProps<T>) {
+  const hasPagination = totalPages > 1 || Boolean(onPreviousPage) || Boolean(onNextPage);
+
   return (
     <div className="ui-table-wrap">
       <table className="ui-table">
@@ -45,7 +49,7 @@ export function DataTable<T extends object>({
             </tr>
           ) : (
             data.map((row, rowIndex) => (
-              <tr key={rowIndex}>
+              <tr key={getRowId ? getRowId(row, rowIndex) : rowIndex}>
                 {columns.map((column) => (
                   <td key={String(column.key)}>
                     {column.render ? column.render(row) : String(row[column.key])}
@@ -58,29 +62,31 @@ export function DataTable<T extends object>({
       </table>
       <div className="ui-table-footer">
         <span>{totalLabel}</span>
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={onPreviousPage}
-            disabled={page <= 1}
-          >
-            Anterior
-          </Button>
-          <span>
-            P\u00e1gina {page} de {totalPages}
-          </span>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={onNextPage}
-            disabled={page >= totalPages}
-          >
-            Pr\u00f3xima
-          </Button>
-        </div>
+        {hasPagination ? (
+          <div className="ui-table-pagination">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onPreviousPage}
+              disabled={page <= 1}
+            >
+              Anterior
+            </Button>
+            <span>
+              Página {page} de {totalPages}
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onNextPage}
+              disabled={page >= totalPages}
+            >
+              Próxima
+            </Button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

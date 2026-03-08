@@ -1,0 +1,1205 @@
+"use client";
+
+import { ChevronLeft, ChevronRight, Download, ExternalLink, Printer, RefreshCw } from "lucide-react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { PageHeader } from "@/components/layout/page-header";
+import { Badge, Button, Card, CardBody, CardHeader, CollapsibleCardSection, Input, Select } from "@/components/ui";
+import { exportTablePdf } from "@/lib/pdf-export";
+import { buildCsvContent, buildIcsCalendar } from "@/lib/schedule-export";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import styles from "./calendario.module.css";
+
+type SupabaseRelation<T> = T | T[] | null;
+type CalendarSource = "appointment" | "vaccine" | "exam" | "package";
+type SourceFilter = "todos" | CalendarSource;
+type AppointmentType = "consultation" | "vaccine" | "exam" | "surgery" | "grooming";
+type AppointmentStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
+type VaccinationStatus = "scheduled" | "completed" | "overdue" | "cancelled";
+type ExamStatus = "requested" | "collected" | "processing" | "completed" | "cancelled";
+
+interface CalendarioPanelProps {
+  clinicId: string;
+  clinicName: string;
+  canWriteAgenda: boolean;
+  canReadAgenda: boolean;
+  canReadVaccines: boolean;
+  canReadExams: boolean;
+  canReadPackages: boolean;
+}
+
+interface AppointmentRow {
+  id: string;
+  appointment_type: AppointmentType;
+  status: AppointmentStatus;
+  scheduled_start: string;
+  scheduled_end: string;
+  pets: SupabaseRelation<{ name: string }>;
+  customers: SupabaseRelation<{ full_name: string }>;
+}
+
+interface VaccinationRow {
+  id: string;
+  vaccine_name: string;
+  status: VaccinationStatus;
+  application_date: string | null;
+  next_due_date: string | null;
+  pets: SupabaseRelation<{ name: string }>;
+  customers: SupabaseRelation<{ full_name: string }>;
+}
+
+interface ExamRow {
+  id: string;
+  exam_name: string;
+  status: ExamStatus;
+  requested_date: string;
+  collection_date: string | null;
+  result_due_date: string | null;
+  result_date: string | null;
+  pets: SupabaseRelation<{ name: string }>;
+  customers: SupabaseRelation<{ full_name: string }>;
+}
+
+interface CustomerPackageRow {
+  id: string;
+  status: string;
+  start_date: string;
+  expires_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
+  customers: SupabaseRelation<{ full_name: string }>;
+  packages: SupabaseRelation<{ name: string }>;
+}
+
+interface CalendarEvent {
+  id: string;
+  source: CalendarSource;
+  dateKey: string;
+  date: Date;
+  endDate?: Date | null;
+  title: string;
+  subtitle: string;
+  statusLabel: string;
+  sourceLabel: string;
+  timeLabel: string;
+}
+
+interface DaySummary {
+  total: number;
+  appointment: number;
+  vaccine: number;
+  exam: number;
+  package: number;
+}
+
+interface QueryRange {
+  startDate: string;
+  endDate: string;
+  startIso: string;
+  endIso: string;
+}
+
+function firstRelationItem<T>(value: SupabaseRelation<T>) {
+  if (!value) return null;
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value;
+}
+
+function startOfMonth(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function endOfMonth(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
+}
+
+function addDays(base: Date, amount: number) {
+  const next = new Date(base);
+  next.setDate(next.getDate() + amount);
+  return next;
+}
+
+function toDateOnly(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function toDateKey(date: Date) {
+  return toDateOnly(date);
+}
+
+function fromDateOnly(value: string | null) {
+  if (!value) return null;
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return null;
+  return new Date(year, month - 1, day, 12, 0, 0, 0);
+}
+
+function parseDate(value: string | null) {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed;
+}
+
+function buildQueryRange(month: Date): QueryRange {
+  const queryStart = addDays(startOfMonth(month), -14);
+  const queryEnd = addDays(endOfMonth(month), 14);
+  return {
+    startDate: toDateOnly(queryStart),
+    endDate: toDateOnly(queryEnd),
+    startIso: queryStart.toISOString(),
+    endIso: queryEnd.toISOString()
+  };
+}
+
+function formatDateLabel(value: Date) {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(value);
+}
+
+function formatTimeLabel(value: Date) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(value);
+}
+
+function formatLongDateLabel(value: Date) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  }).format(value);
+}
+
+function monthFileLabel(value: Date) {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  return `${year}-${month}`;
+}
+
+function monthScopedEvents(events: CalendarEvent[], month: Date) {
+  const monthStart = startOfMonth(month);
+  const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+  return events
+    .filter((event) => event.date >= monthStart && event.date < nextMonthStart)
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+}
+
+function toLocalDateTimeQuery(value: Date) {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  const hour = String(value.getHours()).padStart(2, "0");
+  const minute = String(value.getMinutes()).padStart(2, "0");
+  return `${year}-${month}-${day}T${hour}:${minute}`;
+}
+
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function appointmentTypeLabel(type: AppointmentType) {
+  if (type === "consultation") return "Consulta";
+  if (type === "vaccine") return "Vacina";
+  if (type === "exam") return "Exame";
+  if (type === "surgery") return "Cirurgia";
+  return "Banho e tosa";
+}
+
+function appointmentStatusLabel(status: AppointmentStatus) {
+  if (status === "scheduled") return "Agendado";
+  if (status === "in_progress") return "Em atendimento";
+  if (status === "completed") return "Concluído";
+  return "Cancelado";
+}
+
+function vaccinationStatusLabel(status: VaccinationStatus) {
+  if (status === "scheduled") return "Agendada";
+  if (status === "completed") return "Aplicada";
+  if (status === "overdue") return "Atrasada";
+  return "Cancelada";
+}
+
+function examStatusLabel(status: ExamStatus) {
+  if (status === "requested") return "Solicitado";
+  if (status === "collected") return "Coletado";
+  if (status === "processing") return "Em análise";
+  if (status === "completed") return "Concluído";
+  return "Cancelado";
+}
+
+function packageStatusLabel(status: string) {
+  if (status === "active") return "Ativo";
+  if (status === "paused") return "Pausado";
+  if (status === "completed") return "Concluído";
+  if (status === "cancelled") return "Cancelado";
+  return status;
+}
+
+function sourceLabel(source: CalendarSource) {
+  if (source === "appointment") return "Agenda";
+  if (source === "vaccine") return "Vacinas";
+  if (source === "exam") return "Exames";
+  return "Pacotes";
+}
+
+function sourceBadgeVariant(source: CalendarSource): "blue" | "green" | "orange" | "gray" {
+  if (source === "appointment") return "blue";
+  if (source === "vaccine") return "green";
+  if (source === "exam") return "orange";
+  return "gray";
+}
+
+function buildAppointmentEvent(row: AppointmentRow): CalendarEvent | null {
+  const start = parseDate(row.scheduled_start);
+  if (!start) return null;
+
+  const end = parseDate(row.scheduled_end);
+  const pet = firstRelationItem(row.pets)?.name ?? "Pet";
+  const tutor = firstRelationItem(row.customers)?.full_name ?? "Tutor";
+
+  return {
+    id: `appointment-${row.id}`,
+    source: "appointment",
+    dateKey: toDateKey(start),
+    date: start,
+    endDate: end ?? null,
+    title: `${appointmentTypeLabel(row.appointment_type)} - ${pet}`,
+    subtitle: `${tutor}${end ? ` | ${formatTimeLabel(start)} - ${formatTimeLabel(end)}` : ""}`,
+    statusLabel: appointmentStatusLabel(row.status),
+    sourceLabel: sourceLabel("appointment"),
+    timeLabel: formatTimeLabel(start)
+  };
+}
+
+function buildVaccinationEvents(row: VaccinationRow) {
+  const events: CalendarEvent[] = [];
+  const pet = firstRelationItem(row.pets)?.name ?? "Pet";
+  const tutor = firstRelationItem(row.customers)?.full_name ?? "Tutor";
+  const subtitle = `${row.vaccine_name} | ${pet} | ${tutor}`;
+
+  const applicationDate = fromDateOnly(row.application_date);
+  if (applicationDate) {
+    events.push({
+      id: `vaccine-applied-${row.id}`,
+      source: "vaccine",
+      dateKey: toDateKey(applicationDate),
+      date: applicationDate,
+      endDate: null,
+      title: "Aplicação de vacina",
+      subtitle,
+      statusLabel: vaccinationStatusLabel(row.status),
+      sourceLabel: sourceLabel("vaccine"),
+      timeLabel: "--:--"
+    });
+  }
+
+  const dueDate = fromDateOnly(row.next_due_date);
+  if (dueDate) {
+    events.push({
+      id: `vaccine-due-${row.id}`,
+      source: "vaccine",
+      dateKey: toDateKey(dueDate),
+      date: dueDate,
+      endDate: null,
+      title: "Próxima dose de vacina",
+      subtitle,
+      statusLabel: vaccinationStatusLabel(row.status),
+      sourceLabel: sourceLabel("vaccine"),
+      timeLabel: "--:--"
+    });
+  }
+
+  return events;
+}
+
+function buildExamEvents(row: ExamRow) {
+  const events: CalendarEvent[] = [];
+  const pet = firstRelationItem(row.pets)?.name ?? "Pet";
+  const tutor = firstRelationItem(row.customers)?.full_name ?? "Tutor";
+  const subtitle = `${row.exam_name} | ${pet} | ${tutor}`;
+
+  const requested = fromDateOnly(row.requested_date);
+  if (requested) {
+    events.push({
+      id: `exam-requested-${row.id}`,
+      source: "exam",
+      dateKey: toDateKey(requested),
+      date: requested,
+      endDate: null,
+      title: "Exame solicitado",
+      subtitle,
+      statusLabel: examStatusLabel(row.status),
+      sourceLabel: sourceLabel("exam"),
+      timeLabel: "--:--"
+    });
+  }
+
+  const collection = fromDateOnly(row.collection_date);
+  if (collection) {
+    events.push({
+      id: `exam-collected-${row.id}`,
+      source: "exam",
+      dateKey: toDateKey(collection),
+      date: collection,
+      endDate: null,
+      title: "Coleta de exame",
+      subtitle,
+      statusLabel: examStatusLabel(row.status),
+      sourceLabel: sourceLabel("exam"),
+      timeLabel: "--:--"
+    });
+  }
+
+  const resultDue = fromDateOnly(row.result_due_date);
+  if (resultDue) {
+    events.push({
+      id: `exam-due-${row.id}`,
+      source: "exam",
+      dateKey: toDateKey(resultDue),
+      date: resultDue,
+      endDate: null,
+      title: "Previsão de resultado",
+      subtitle,
+      statusLabel: examStatusLabel(row.status),
+      sourceLabel: sourceLabel("exam"),
+      timeLabel: "--:--"
+    });
+  }
+
+  const resultDate = fromDateOnly(row.result_date);
+  if (resultDate) {
+    events.push({
+      id: `exam-result-${row.id}`,
+      source: "exam",
+      dateKey: toDateKey(resultDate),
+      date: resultDate,
+      endDate: null,
+      title: "Resultado liberado",
+      subtitle,
+      statusLabel: examStatusLabel(row.status),
+      sourceLabel: sourceLabel("exam"),
+      timeLabel: "--:--"
+    });
+  }
+
+  return events;
+}
+
+function buildPackageEvents(row: CustomerPackageRow) {
+  const events: CalendarEvent[] = [];
+  const tutor = firstRelationItem(row.customers)?.full_name ?? "Tutor";
+  const packageName = firstRelationItem(row.packages)?.name ?? "Pacote";
+  const subtitle = `${packageName} | ${tutor}`;
+  const statusLabel = packageStatusLabel(row.status);
+
+  const startDate = fromDateOnly(row.start_date);
+  if (startDate) {
+    events.push({
+      id: `package-start-${row.id}`,
+      source: "package",
+      dateKey: toDateKey(startDate),
+      date: startDate,
+      endDate: null,
+      title: "Pacote iniciado",
+      subtitle,
+      statusLabel,
+      sourceLabel: sourceLabel("package"),
+      timeLabel: "--:--"
+    });
+  }
+
+  const expiresAt = fromDateOnly(row.expires_at);
+  if (expiresAt) {
+    events.push({
+      id: `package-expire-${row.id}`,
+      source: "package",
+      dateKey: toDateKey(expiresAt),
+      date: expiresAt,
+      endDate: null,
+      title: "Pacote com expiração",
+      subtitle,
+      statusLabel,
+      sourceLabel: sourceLabel("package"),
+      timeLabel: "--:--"
+    });
+  }
+
+  const completedAt = parseDate(row.completed_at);
+  if (completedAt) {
+    events.push({
+      id: `package-completed-${row.id}`,
+      source: "package",
+      dateKey: toDateKey(completedAt),
+      date: completedAt,
+      endDate: completedAt,
+      title: "Pacote concluído",
+      subtitle,
+      statusLabel,
+      sourceLabel: sourceLabel("package"),
+      timeLabel: formatTimeLabel(completedAt)
+    });
+  }
+
+  const cancelledAt = parseDate(row.cancelled_at);
+  if (cancelledAt) {
+    events.push({
+      id: `package-cancelled-${row.id}`,
+      source: "package",
+      dateKey: toDateKey(cancelledAt),
+      date: cancelledAt,
+      endDate: cancelledAt,
+      title: "Pacote cancelado",
+      subtitle,
+      statusLabel,
+      sourceLabel: sourceLabel("package"),
+      timeLabel: formatTimeLabel(cancelledAt)
+    });
+  }
+
+  return events;
+}
+
+export function CalendarioPanel({
+  clinicId,
+  clinicName,
+  canWriteAgenda,
+  canReadAgenda,
+  canReadVaccines,
+  canReadExams,
+  canReadPackages
+}: CalendarioPanelProps) {
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("todos");
+  const [selectedMonth, setSelectedMonth] = useState(() => startOfMonth(new Date()));
+  const [selectedDateKey, setSelectedDateKey] = useState(() => toDateKey(new Date()));
+  const todayKey = useMemo(() => toDateKey(new Date()), []);
+  const cacheRef = useRef(new Map<string, CalendarEvent[]>());
+  const requestIdRef = useRef(0);
+  const deferredSearchTerm = useDeferredValue(searchTerm);
+
+  const queryRange = useMemo(() => buildQueryRange(selectedMonth), [selectedMonth]);
+  const queryKey = useMemo(
+    () => `${clinicId}:${queryRange.startDate}:${queryRange.endDate}`,
+    [clinicId, queryRange.endDate, queryRange.startDate]
+  );
+
+  const loadData = useCallback(
+    async (showRefreshState: boolean, forceServer = false) => {
+      if (!supabase) {
+        setErrorMessage("Integração de dados indisponível no momento.");
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
+      const requestId = requestIdRef.current + 1;
+      requestIdRef.current = requestId;
+
+      if (!forceServer) {
+        const cached = cacheRef.current.get(queryKey);
+        if (cached) {
+          setEvents(cached);
+          setLoading(false);
+          setRefreshing(false);
+          return;
+        }
+      }
+
+      if (showRefreshState) setRefreshing(true);
+      else setLoading(true);
+      setErrorMessage(null);
+
+      const emptyResult = Promise.resolve({ data: [] as never[], error: null });
+
+      const appointmentsPromise = canReadAgenda
+        ? supabase
+            .from("appointments")
+            .select(
+              "id, appointment_type, status, scheduled_start, scheduled_end, pets!appointments_pet_clinic_fk(name), customers(full_name)"
+            )
+            .eq("clinic_id", clinicId)
+            .gte("scheduled_start", queryRange.startIso)
+            .lte("scheduled_start", queryRange.endIso)
+            .order("scheduled_start", { ascending: true })
+            .limit(1200)
+        : emptyResult;
+
+      const vaccinesPromise = canReadVaccines
+        ? supabase
+            .from("vaccinations")
+            .select(
+              "id, vaccine_name, status, application_date, next_due_date, pets!vaccinations_pet_clinic_fk(name), customers(full_name)"
+            )
+            .eq("clinic_id", clinicId)
+            .or(
+              `and(application_date.gte.${queryRange.startDate},application_date.lte.${queryRange.endDate}),and(next_due_date.gte.${queryRange.startDate},next_due_date.lte.${queryRange.endDate})`
+            )
+            .limit(1200)
+        : emptyResult;
+
+      const examsPromise = canReadExams
+        ? supabase
+            .from("exam_orders")
+            .select(
+              "id, exam_name, status, requested_date, collection_date, result_due_date, result_date, pets!exam_orders_pet_clinic_fk(name), customers(full_name)"
+            )
+            .eq("clinic_id", clinicId)
+            .or(
+              `and(requested_date.gte.${queryRange.startDate},requested_date.lte.${queryRange.endDate}),and(collection_date.gte.${queryRange.startDate},collection_date.lte.${queryRange.endDate}),and(result_due_date.gte.${queryRange.startDate},result_due_date.lte.${queryRange.endDate}),and(result_date.gte.${queryRange.startDate},result_date.lte.${queryRange.endDate})`
+            )
+            .limit(1200)
+        : emptyResult;
+
+      const packagesPromise = canReadPackages
+        ? supabase
+            .from("customer_packages")
+            .select(
+              "id, status, start_date, expires_at, completed_at, cancelled_at, customers(full_name), packages(name)"
+            )
+            .eq("clinic_id", clinicId)
+            .or(
+              `and(start_date.gte.${queryRange.startDate},start_date.lte.${queryRange.endDate}),and(expires_at.gte.${queryRange.startDate},expires_at.lte.${queryRange.endDate}),and(completed_at.gte.${queryRange.startIso},completed_at.lte.${queryRange.endIso}),and(cancelled_at.gte.${queryRange.startIso},cancelled_at.lte.${queryRange.endIso})`
+            )
+            .limit(1200)
+        : emptyResult;
+
+      const [appointmentsResult, vaccinesResult, examsResult, packagesResult] =
+        await Promise.all([appointmentsPromise, vaccinesPromise, examsPromise, packagesPromise]);
+
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
+
+      if (appointmentsResult.error || vaccinesResult.error || examsResult.error || packagesResult.error) {
+        setErrorMessage("Não foi possível carregar os eventos do calendário.");
+      }
+
+      const mergedEvents: CalendarEvent[] = [];
+      (appointmentsResult.data ?? []).forEach((row) => {
+        const event = buildAppointmentEvent(row as AppointmentRow);
+        if (event) mergedEvents.push(event);
+      });
+      (vaccinesResult.data ?? []).forEach((row) => {
+        mergedEvents.push(...buildVaccinationEvents(row as VaccinationRow));
+      });
+      (examsResult.data ?? []).forEach((row) => {
+        mergedEvents.push(...buildExamEvents(row as ExamRow));
+      });
+      (packagesResult.data ?? []).forEach((row) => {
+        mergedEvents.push(...buildPackageEvents(row as CustomerPackageRow));
+      });
+
+      mergedEvents.sort((a, b) => a.date.getTime() - b.date.getTime());
+      cacheRef.current.set(queryKey, mergedEvents);
+      setEvents(mergedEvents);
+      setLoading(false);
+      setRefreshing(false);
+    },
+    [
+      canReadAgenda,
+      canReadExams,
+      canReadPackages,
+      canReadVaccines,
+      clinicId,
+      queryKey,
+      queryRange.endDate,
+      queryRange.endIso,
+      queryRange.startDate,
+      queryRange.startIso,
+      supabase
+    ]
+  );
+
+  useEffect(() => {
+    void loadData(false);
+  }, [loadData]);
+
+  useEffect(() => {
+    cacheRef.current.clear();
+  }, [clinicId, canReadAgenda, canReadExams, canReadPackages, canReadVaccines]);
+  const filteredEvents = useMemo(() => {
+    const normalizedTerm = deferredSearchTerm.trim().toLowerCase();
+    return events.filter((event) => {
+      const sourceMatches = sourceFilter === "todos" || event.source === sourceFilter;
+      if (!sourceMatches) return false;
+      if (!normalizedTerm) return true;
+
+      const haystack = [
+        event.title,
+        event.subtitle,
+        event.sourceLabel,
+        event.statusLabel,
+        event.dateKey
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(normalizedTerm);
+    });
+  }, [deferredSearchTerm, events, sourceFilter]);
+
+  const monthLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat("pt-BR", {
+        month: "long",
+        year: "numeric"
+      }).format(selectedMonth),
+    [selectedMonth]
+  );
+
+  const calendarDays = useMemo(() => {
+    const first = startOfMonth(selectedMonth);
+    const weekdayMondayStart = (first.getDay() + 6) % 7;
+    const gridStart = addDays(first, -weekdayMondayStart);
+    return Array.from({ length: 42 }, (_, index) => addDays(gridStart, index));
+  }, [selectedMonth]);
+
+  const calendarDerived = useMemo(() => {
+    const eventsByDate = new Map<string, CalendarEvent[]>();
+    const eventPreviewByDate = new Map<string, CalendarEvent[]>();
+    const daySummaries = new Map<string, DaySummary>();
+    const sourceTotals = {
+      total: 0,
+      appointment: 0,
+      vaccine: 0,
+      exam: 0,
+      package: 0
+    };
+    const monthStart = startOfMonth(selectedMonth);
+    const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+    const now = new Date();
+    const sevenDays = addDays(now, 7);
+    let monthTotal = 0;
+    let upcoming = 0;
+
+    for (const event of filteredEvents) {
+      const grouped = eventsByDate.get(event.dateKey) ?? [];
+      grouped.push(event);
+      eventsByDate.set(event.dateKey, grouped);
+
+      const summary = daySummaries.get(event.dateKey) ?? {
+        total: 0,
+        appointment: 0,
+        vaccine: 0,
+        exam: 0,
+        package: 0
+      };
+      summary.total += 1;
+      summary[event.source] += 1;
+      daySummaries.set(event.dateKey, summary);
+
+      sourceTotals.total += 1;
+      sourceTotals[event.source] += 1;
+
+      if (event.date >= monthStart && event.date < nextMonthStart) {
+        monthTotal += 1;
+      }
+      if (event.date >= now && event.date < sevenDays) {
+        upcoming += 1;
+      }
+    }
+
+    for (const [key, items] of eventsByDate.entries()) {
+      const sorted = [...items].sort((a, b) => a.date.getTime() - b.date.getTime());
+      eventsByDate.set(key, sorted);
+      eventPreviewByDate.set(key, sorted.slice(0, 2));
+    }
+
+    const selectedDateEvents = [...(eventsByDate.get(selectedDateKey) ?? [])];
+    const selectedDateSummary =
+      daySummaries.get(selectedDateKey) ?? {
+        total: 0,
+        appointment: 0,
+        vaccine: 0,
+        exam: 0,
+        package: 0
+      };
+    const scopedMonthEvents = monthScopedEvents(filteredEvents, selectedMonth);
+
+    return {
+      eventsByDate,
+      eventPreviewByDate,
+      daySummaries,
+      sourceTotals,
+      selectedDateEvents,
+      selectedDateSummary,
+      scopedMonthEvents,
+      kpis: {
+        total: filteredEvents.length,
+        monthTotal,
+        selectedDayTotal: selectedDateEvents.length,
+        upcoming
+      }
+    };
+  }, [filteredEvents, selectedDateKey, selectedMonth]);
+
+  const {
+    eventsByDate,
+    eventPreviewByDate,
+    daySummaries,
+    sourceTotals,
+    selectedDateEvents,
+    selectedDateSummary,
+    scopedMonthEvents,
+    kpis
+  } = calendarDerived;
+
+  function goToPreviousMonth() {
+    const next = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() - 1, 1);
+    setSelectedMonth(next);
+    setSelectedDateKey(toDateKey(next));
+  }
+
+  function goToNextMonth() {
+    const next = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 1);
+    setSelectedMonth(next);
+    setSelectedDateKey(toDateKey(next));
+  }
+
+  function goToToday() {
+    const today = new Date();
+    setSelectedMonth(startOfMonth(today));
+    setSelectedDateKey(toDateKey(today));
+  }
+
+  function openAgendaForDay(dayKey: string) {
+    if (typeof window === "undefined") return;
+    const queryDate = encodeURIComponent(dayKey);
+    window.location.href = `/agenda?data=${queryDate}`;
+  }
+
+  function openCreateForDay(dayKey: string) {
+    if (typeof window === "undefined" || !canWriteAgenda) return;
+
+    const day = fromDateOnly(dayKey) ?? new Date();
+    const start = new Date(day);
+    start.setHours(9, 0, 0, 0);
+
+    if (dayKey === todayKey) {
+      const now = new Date();
+      const roundedNow = new Date(now);
+      roundedNow.setMinutes(Math.ceil(now.getMinutes() / 30) * 30, 0, 0);
+      if (roundedNow.getTime() > start.getTime()) {
+        start.setTime(roundedNow.getTime());
+      }
+    }
+
+    const end = new Date(start.getTime() + 30 * 60 * 1000);
+    const params = new URLSearchParams({
+      data: dayKey,
+      novo: "1",
+      inicio: toLocalDateTimeQuery(start),
+      fim: toLocalDateTimeQuery(end)
+    });
+
+    window.location.href = `/agenda?${params.toString()}`;
+  }
+
+  function buildEventRows(sourceEvents: CalendarEvent[]) {
+    return sourceEvents.map((event) => [
+      formatDateLabel(event.date),
+      event.timeLabel,
+      event.sourceLabel,
+      event.title,
+      event.subtitle,
+      event.statusLabel
+    ]);
+  }
+
+  function buildEventIcs(sourceEvents: CalendarEvent[], calendarName: string) {
+    return buildIcsCalendar(
+      sourceEvents.map((event) => ({
+        uid: event.id,
+        title: event.title,
+        start: event.date,
+        end: event.endDate ?? undefined,
+        description: `${event.subtitle}
+Status: ${event.statusLabel}`,
+        categories: [event.sourceLabel],
+        status: event.statusLabel.toLowerCase().includes("cancel") ? "cancelled" : "confirmed",
+        allDay: event.timeLabel === "--:--"
+      })),
+      { calendarName }
+    );
+  }
+
+  async function exportEventTablePdf(
+    filename: string,
+    title: string,
+    subtitle: string,
+    sourceEvents: CalendarEvent[],
+    emptyMessage: string
+  ) {
+    setErrorMessage(null);
+
+    try {
+      await exportTablePdf({
+        filename,
+        title,
+        subtitle,
+        headers: ["Data", "Hora", "Origem", "Título", "Detalhes", "Status"],
+        rows: buildEventRows(sourceEvents),
+        emptyMessage,
+        orientation: "landscape"
+      });
+    } catch (error) {
+      console.error(error);
+      setErrorMessage("Não foi possível gerar o PDF do calendário.");
+    }
+  }
+
+  function exportMonthToCsv() {
+    setErrorMessage(null);
+    const csv = buildCsvContent(
+      ["Data", "Hora", "Origem", "Título", "Detalhes", "Status"],
+      buildEventRows(scopedMonthEvents)
+    );
+
+    downloadTextFile(
+      `calendario-${monthFileLabel(selectedMonth)}.csv`,
+      csv,
+      "text/csv;charset=utf-8;"
+    );
+  }
+
+  function exportMonthToIcs() {
+    setErrorMessage(null);
+    const ics = buildEventIcs(scopedMonthEvents, `Calendário CoVet - ${clinicName}`);
+
+    downloadTextFile(
+      `calendario-${monthFileLabel(selectedMonth)}.ics`,
+      ics,
+      "text/calendar;charset=utf-8;"
+    );
+  }
+
+  async function exportMonthToPdf() {
+    const generatedAt = new Intl.DateTimeFormat("pt-BR", {
+      dateStyle: "short",
+      timeStyle: "short"
+    }).format(new Date());
+
+    await exportEventTablePdf(
+      `calendario-${monthFileLabel(selectedMonth)}.pdf`,
+      `Calendário mensal - ${monthLabel}`,
+      `Gerado em ${generatedAt} • Eventos: ${scopedMonthEvents.length}`,
+      scopedMonthEvents,
+      "Sem eventos para exportar neste mês/filtro."
+    );
+  }
+
+  function exportSelectedDateToCsv() {
+    setErrorMessage(null);
+    const csv = buildCsvContent(
+      ["Data", "Hora", "Origem", "Título", "Detalhes", "Status"],
+      buildEventRows(selectedDateEvents)
+    );
+
+    downloadTextFile(
+      `calendario-dia-${selectedDateKey}.csv`,
+      csv,
+      "text/csv;charset=utf-8;"
+    );
+  }
+
+  function exportSelectedDateToIcs() {
+    setErrorMessage(null);
+    const ics = buildEventIcs(
+      selectedDateEvents,
+      `Calendário CoVet - ${selectedDateKey}`
+    );
+
+    downloadTextFile(
+      `calendario-dia-${selectedDateKey}.ics`,
+      ics,
+      "text/calendar;charset=utf-8;"
+    );
+  }
+
+  async function exportSelectedDateToPdf() {
+    const generatedAt = new Intl.DateTimeFormat("pt-BR", {
+      dateStyle: "short",
+      timeStyle: "short"
+    }).format(new Date());
+
+    await exportEventTablePdf(
+      `calendario-dia-${selectedDateKey}.pdf`,
+      `Agenda de ${selectedDateLabel}`,
+      `Gerado em ${generatedAt} • Eventos: ${selectedDateEvents.length}`,
+      selectedDateEvents,
+      "Não há eventos para o dia selecionado."
+    );
+  }
+
+  function clearFilters() {
+    setSearchTerm("");
+    setSourceFilter("todos");
+  }
+
+  const todayLabel = useMemo(() => formatLongDateLabel(new Date()), []);
+  const selectedDateLabel = formatDateLabel(fromDateOnly(selectedDateKey) ?? new Date());
+  const exportLabel = monthFileLabel(selectedMonth);
+  const hasActiveFilters = sourceFilter !== "todos" || searchTerm.trim().length > 0;
+
+  return (
+    <div className={styles.page}>
+      <PageHeader
+        breadcrumbs={["CoVet", "Operação", "Calendário"]}
+        title="Agenda Mensal"
+        description={`${todayLabel} • ${clinicName}`}
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void loadData(true, true)}
+            disabled={loading || refreshing}
+          >
+            <RefreshCw size={15} className={refreshing ? styles.spin : undefined} /> Atualizar
+          </Button>
+        }
+      />
+
+      {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
+
+      <section className={styles.kpiGrid}>
+        <article className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>Eventos filtrados</p>
+          <p className={styles.kpiValue}>{kpis.total}</p>
+        </article>
+        <article className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>No mês atual</p>
+          <p className={styles.kpiValue}>{kpis.monthTotal}</p>
+        </article>
+        <article className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>No dia selecionado</p>
+          <p className={styles.kpiValue}>{kpis.selectedDayTotal}</p>
+        </article>
+        <article className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>Próximos 7 dias</p>
+          <p className={styles.kpiValue}>{kpis.upcoming}</p>
+        </article>
+      </section>
+
+      <CollapsibleCardSection
+        className={styles.monthCard}
+          title="Agenda mensal"
+          description={`Exportação ${exportLabel} • Eventos no filtro: ${kpis.total}`}
+          storageKey="calendario.mensal"
+          actions={
+            hasActiveFilters ? (
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={clearFilters}>
+                Limpar filtros
+              </Button>
+            ) : undefined
+          }
+      >
+          <div className={styles.monthActionRow}>
+            <div className={styles.exportGroup}>
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={exportMonthToPdf}>
+                <Printer size={14} /> PDF
+              </Button>
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={exportMonthToCsv}>
+                <Download size={14} /> CSV
+              </Button>
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={exportMonthToIcs}>
+                <Download size={14} /> ICS
+              </Button>
+              <span className={styles.exportStamp}>Exportação: {exportLabel}</span>
+            </div>
+
+            <div className={styles.monthControls}>
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={goToPreviousMonth}>
+                <ChevronLeft size={14} /> Anterior
+              </Button>
+              <strong className={styles.monthLabel}>{monthLabel}</strong>
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={goToNextMonth}>
+                Próximo <ChevronRight size={14} />
+              </Button>
+              <Button type="button" size="sm" className={styles.pillButton} onClick={goToToday}>
+                Hoje
+              </Button>
+            </div>
+          </div>
+
+          <div className={styles.filtersGrid}>
+            <Input
+              id="calendar-search"
+              label="Buscar evento"
+              helpText="Pesquise por pet, tutor, tipo, status ou data."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Ex.: Bob, exame, 15/03"
+            />
+            <Select
+              id="calendar-source"
+              label="Origem"
+              helpText="Filtra o calendário por módulo."
+              value={sourceFilter}
+              onChange={(event) => setSourceFilter(event.target.value as SourceFilter)}
+              options={[
+                { value: "todos", label: "Todos" },
+                { value: "appointment", label: "Agenda" },
+                { value: "vaccine", label: "Vacinas" },
+                { value: "exam", label: "Exames" },
+                { value: "package", label: "Pacotes" }
+              ]}
+            />
+          </div>
+
+          <div className={styles.totalsRow}>
+            <Badge variant="blue">Agenda: {sourceTotals.appointment}</Badge>
+            <Badge variant="green">Vacinas: {sourceTotals.vaccine}</Badge>
+            <Badge variant="orange">Exames: {sourceTotals.exam}</Badge>
+            <Badge variant="gray">Pacotes: {sourceTotals.package}</Badge>
+          </div>
+
+          <div className={styles.calendarGridWrap}>
+            <div className={styles.weekHeader}>
+              {["SEG", "TER", "QUA", "QUI", "SEX", "SAB", "DOM"].map((day) => (
+                <span key={day}>{day}</span>
+              ))}
+            </div>
+
+            <div className={styles.calendarGrid}>
+              {calendarDays.map((day) => {
+                const dayKey = toDateKey(day);
+                const summary =
+                  daySummaries.get(dayKey) ??
+                  ({ total: 0, appointment: 0, vaccine: 0, exam: 0, package: 0 } as DaySummary);
+                const isSelected = dayKey === selectedDateKey;
+                const isCurrentMonth = day.getMonth() === selectedMonth.getMonth();
+                const isToday = dayKey === todayKey;
+                const previews = eventPreviewByDate.get(dayKey) ?? [];
+                const hiddenCount = Math.max(summary.total - previews.length, 0);
+
+                return (
+                  <article
+                    key={dayKey}
+                    className={[
+                      styles.dayCell,
+                      isSelected ? styles.dayCellSelected : "",
+                      !isCurrentMonth ? styles.dayCellMuted : "",
+                      isToday ? styles.dayCellToday : ""
+                    ].join(" ")}
+                  >
+                    <header className={styles.dayTop}>
+                      <button
+                        type="button"
+                        className={styles.dayNumberButton}
+                        onClick={() => setSelectedDateKey(dayKey)}
+                      >
+                        {day.getDate()}
+                      </button>
+
+                      <div className={styles.dayTopRight}>
+                        <span className={styles.dayTotal}>{summary.total}</span>
+                        <button
+                          type="button"
+                          className={styles.dayAddButton}
+                          onClick={() => openCreateForDay(dayKey)}
+                          aria-label={`Novo agendamento em ${dayKey}`}
+                          disabled={!canWriteAgenda}
+                          title={canWriteAgenda ? "Novo agendamento" : "Sem permissão para criar agendamento"}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </header>
+
+                    <div className={styles.dayContent}>
+                      {previews.length === 0 ? (
+                        <span className={styles.dayEmptyText}>
+                          {isCurrentMonth ? "Sem eventos" : "Fora do mês"}
+                        </span>
+                      ) : (
+                        previews.map((preview) => (
+                          <button
+                            key={preview.id}
+                            type="button"
+                            className={`${styles.previewItem} ${styles[`preview${preview.source}`]}`}
+                            onClick={() => setSelectedDateKey(dayKey)}
+                          >
+                            <span className={styles.previewTime}>{preview.timeLabel}</span>
+                            <span className={styles.previewTitle}>{preview.title}</span>
+                            <span className={styles.previewTag}>{preview.sourceLabel}</span>
+                          </button>
+                        ))
+                      )}
+                      {hiddenCount > 0 ? <span className={styles.moreEvents}>+{hiddenCount} evento(s)</span> : null}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+      </CollapsibleCardSection>
+
+      <CollapsibleCardSection
+          title={`Agenda de ${selectedDateLabel}`}
+          description="Eventos detalhados do dia selecionado."
+          storageKey="calendario.dia"
+          actions={
+            <div className={styles.exportGroup}>
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={() => openAgendaForDay(selectedDateKey)}>
+                <ExternalLink size={14} /> Abrir agenda
+              </Button>
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={() => void exportSelectedDateToPdf()}>
+                <Download size={14} /> PDF dia
+              </Button>
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={exportSelectedDateToCsv}>
+                <Download size={14} /> CSV dia
+              </Button>
+              <Button type="button" variant="secondary" size="sm" className={styles.pillButton} onClick={exportSelectedDateToIcs}>
+                <Download size={14} /> ICS dia
+              </Button>
+            </div>
+          }
+      >
+          <div className={styles.totalsRow}>
+            <Badge variant="blue">Agenda: {selectedDateSummary.appointment}</Badge>
+            <Badge variant="green">Vacinas: {selectedDateSummary.vaccine}</Badge>
+            <Badge variant="orange">Exames: {selectedDateSummary.exam}</Badge>
+            <Badge variant="gray">Pacotes: {selectedDateSummary.package}</Badge>
+          </div>
+
+          <div className={styles.dayEvents}>
+            {selectedDateEvents.length === 0 ? (
+              <p className={styles.emptyText}>
+                {loading ? "Carregando eventos..." : "Não há eventos para o dia selecionado."}
+              </p>
+            ) : (
+              selectedDateEvents.map((event) => (
+                <article key={event.id} className={`${styles.eventCard} ${styles[`event${event.source}`]}`}>
+                  <div className={styles.eventTop}>
+                    <div>
+                      <strong>{event.title}</strong>
+                      <p>{event.subtitle}</p>
+                    </div>
+                    <Badge variant={sourceBadgeVariant(event.source)}>{event.sourceLabel}</Badge>
+                  </div>
+                  <div className={styles.eventMeta}>
+                    <span>{event.timeLabel}</span>
+                    <span>{event.statusLabel}</span>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+      </CollapsibleCardSection>
+    </div>
+  );
+}
+
+

@@ -1,12 +1,14 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+﻿import { requireAppPageContext } from "@/lib/app-context";
+import { CaixaPanel } from "./caixa-panel";
 
-export default function CaixaPage() {
+export default async function CaixaPage() {
+  const context = await requireAppPageContext(["finance.read"]);
+
   return (
-    <PagePlaceholder
-      breadcrumbs={["CoVet", "Financeiro", "Caixa"]}
-      title="Caixa e Financeiro"
-      description="Entradas, sa\u00eddas e consolidado di\u00e1rio de opera\u00e7\u00e3o."
-      ctaLabel="Novo lan\u00e7amento"
+    <CaixaPanel
+      clinicId={context.activeMembership.clinicId}
+      clinicName={context.activeMembership.clinicName}
+      canReadQuotes={context.hasAnyPermission(["quotes.read", "quotes.write", "quotes.convert"])}
     />
   );
 }

@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChevronDown, Menu, Search, Zap } from "lucide-react";
+import { Bell, ChevronDown, Loader2, Menu, Search, Zap } from "lucide-react";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Dropdown } from "@/components/ui/dropdown";
+import { applyTheme, saveThemeToStorage } from "@/lib/theme";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import type { ActiveClinicOption } from "@/lib/active-clinic";
 import styles from "./app-shell.module.css";
 import { navGroups } from "./navigation";
 
@@ -16,6 +18,9 @@ interface AppShellProps {
   userEmail: string;
   permissions: string[];
   roleName: string;
+  initialThemeId: string;
+  memberships: ActiveClinicOption[];
+  activeClinicId: string;
 }
 
 function buildInitials(email: string) {
@@ -29,12 +34,16 @@ export function AppShell({
   clinicName,
   userEmail,
   permissions,
-  roleName
+  roleName,
+  initialThemeId,
+  memberships,
+  activeClinicId
 }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [switchingClinic, setSwitchingClinic] = useState(false);
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const initials = useMemo(() => buildInitials(userEmail), [userEmail]);
   const visibleNavGroups = useMemo(
@@ -54,17 +63,30 @@ export function AppShell({
         .filter((group) => group.items.length > 0),
     [permissions]
   );
+  const clinicOptions = useMemo(
+    () =>
+      memberships.map((membership) => ({
+        value: membership.clinicId,
+        label: `${membership.clinicName} · ${membership.roleName}`
+      })),
+    [memberships]
+  );
 
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const appliedTheme = applyTheme(initialThemeId);
+    saveThemeToStorage(appliedTheme);
+  }, [initialThemeId]);
 
   const userMenuItems = useMemo(
     () => [
       { id: "perfil", label: "Meu perfil", onSelect: () => undefined },
       {
         id: "preferencias",
-        label: "Prefer\u00eancias",
+        label: "Preferências",
         onSelect: () => undefined
       },
       {
@@ -81,6 +103,32 @@ export function AppShell({
     ],
     [router, supabase]
   );
+
+  async function handleClinicChange(nextClinicId: string) {
+    if (!nextClinicId || nextClinicId === activeClinicId) return;
+    setSwitchingClinic(true);
+
+    try {
+      const response = await fetch("/api/active-clinic", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ clinicId: nextClinicId })
+      });
+
+      if (!response.ok) {
+        throw new Error("Falha ao alternar clínica");
+      }
+
+      router.refresh();
+    } catch {
+      setSwitchingClinic(false);
+      return;
+    }
+
+    setSwitchingClinic(false);
+  }
 
   function handleToggleMenu() {
     if (typeof window !== "undefined" && window.matchMedia("(max-width: 980px)").matches) {
@@ -102,7 +150,30 @@ export function AppShell({
           >
             <Menu size={18} />
           </button>
-          <span className={styles.clinicName}>{clinicName}</span>
+          <div className={styles.clinicStack}>
+            <span className={styles.clinicName}>{clinicName}</span>
+            {clinicOptions.length > 1 ? (
+              <label className={styles.clinicSwitcherWrap}>
+                <span className={styles.clinicSwitcherLabel}>Clínica ativa</span>
+                <span className={styles.clinicSwitcherField}>
+                  <select
+                    className={styles.clinicSwitcher}
+                    value={activeClinicId}
+                    onChange={(event) => void handleClinicChange(event.target.value)}
+                    disabled={switchingClinic}
+                    aria-label="Selecionar clínica ativa"
+                  >
+                    {clinicOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {switchingClinic ? <Loader2 size={14} className={styles.spin} /> : null}
+                </span>
+              </label>
+            ) : null}
+          </div>
           <span className={styles.rolePill}>{roleName}</span>
         </div>
 
@@ -112,24 +183,16 @@ export function AppShell({
             <input
               id="global-search"
               className={styles.searchInput}
-              placeholder="Buscar cliente, pet, atendimento ou pedido"
+              placeholder="Buscar clientes, pets, atendimentos ou pedidos"
             />
           </label>
         </div>
 
         <div className={styles.topbarRight}>
-          <button
-            type="button"
-            className={styles.topbarIcon}
-            aria-label="Notifica\u00e7\u00f5es"
-          >
+          <button type="button" className={styles.topbarIcon} aria-label="Notificações">
             <Bell size={16} />
           </button>
-          <button
-            type="button"
-            className={styles.topbarIcon}
-            aria-label="Atalhos r\u00e1pidos"
-          >
+          <button type="button" className={styles.topbarIcon} aria-label="Atalhos rápidos">
             <Zap size={16} />
           </button>
           <Dropdown

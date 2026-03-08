@@ -1,12 +1,25 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+﻿import { requireAppPageContext } from "@/lib/app-context";
+import { CatalogoPanel } from "./catalogo-panel";
 
-export default function CatalogoPage() {
+export default async function CatalogoPage() {
+  const context = await requireAppPageContext([
+    "catalog.manage",
+    "packages.manage",
+    "loyalty.manage",
+    "stock.read",
+    "stock.manage"
+  ]);
+
   return (
-    <PagePlaceholder
-      breadcrumbs={["CoVet", "Cadastros", "Produtos e Servi\u00e7os"]}
-      title="Produtos e Servi\u00e7os"
-      description="Cat\u00e1logo comercial para agenda, or\u00e7amentos e consumo interno."
-      ctaLabel="Novo item"
+    <CatalogoPanel
+      clinicId={context.activeMembership.clinicId}
+      clinicName={context.activeMembership.clinicName}
+      currentUserId={context.userId}
+      canManageCatalog={context.hasPermission("catalog.manage")}
+      canManagePackages={context.hasPermission("packages.manage")}
+      canManageLoyalty={context.hasPermission("loyalty.manage")}
+      canManageStock={context.hasPermission("stock.manage")}
+      canReadStock={context.hasAnyPermission(["stock.read", "stock.manage"])}
     />
   );
 }

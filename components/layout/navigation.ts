@@ -1,13 +1,20 @@
 import {
   Activity,
   BarChart3,
+  BookOpen,
+  Boxes,
+  CalendarDays,
   CalendarClock,
+  FileSearch,
   FileText,
   FolderKanban,
   HeartPulse,
   LayoutDashboard,
   Package,
+  PawPrint,
   Pill,
+  ReceiptText,
+  Scissors,
   Settings2,
   Users2,
   Wallet
@@ -28,7 +35,7 @@ export interface NavGroup {
 
 export const navGroups: NavGroup[] = [
   {
-    group: "Opera\u00e7\u00e3o",
+    group: "Operação",
     items: [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       {
@@ -38,13 +45,30 @@ export const navGroups: NavGroup[] = [
         requiredPermissions: ["agenda.read"]
       },
       {
+        label: "Banho e Tosa",
+        href: "/banho-e-tosa",
+        icon: Scissors,
+        requiredPermissions: ["agenda.read"]
+      },
+      {
+        label: "Calendário",
+        href: "/calendario",
+        icon: CalendarDays,
+        requiredPermissions: [
+          "agenda.read",
+          "vaccines.read",
+          "exams.read",
+          "packages.manage"
+        ]
+      },
+      {
         label: "Atendimentos",
         href: "/atendimentos",
         icon: HeartPulse,
         requiredPermissions: ["agenda.read"]
       },
       {
-        label: "Interna\u00e7\u00e3o",
+        label: "Internação",
         href: "/internacao",
         icon: Activity,
         requiredPermissions: ["agenda.read"]
@@ -55,16 +79,28 @@ export const navGroups: NavGroup[] = [
     group: "Cadastros",
     items: [
       {
-        label: "Clientes e Tutores",
+        label: "Clientes",
         href: "/clientes",
         icon: Users2,
         requiredPermissions: ["customers.read", "customers.write"]
       },
       {
-        label: "Produtos e Servi\u00e7os",
+        label: "Pets",
+        href: "/pets",
+        icon: PawPrint,
+        requiredPermissions: ["pets.read", "pets.write"]
+      },
+      {
+        label: "Produtos e Serviços",
         href: "/catalogo",
         icon: Package,
-        requiredPermissions: ["catalog.manage", "stock.read"]
+        requiredPermissions: [
+          "catalog.manage",
+          "packages.manage",
+          "loyalty.manage",
+          "stock.read",
+          "stock.manage"
+        ]
       },
       {
         label: "Vacinas",
@@ -76,7 +112,13 @@ export const navGroups: NavGroup[] = [
         label: "Exames",
         href: "/exames",
         icon: FolderKanban,
-        requiredPermissions: ["agenda.read"]
+        requiredPermissions: ["exams.read", "exams.write"]
+      },
+      {
+        label: "Estoque",
+        href: "/estoque",
+        icon: Boxes,
+        requiredPermissions: ["stock.read", "stock.manage"]
       }
     ]
   },
@@ -84,13 +126,19 @@ export const navGroups: NavGroup[] = [
     group: "Financeiro",
     items: [
       {
+        label: "Orçamentos",
+        href: "/orcamentos",
+        icon: ReceiptText,
+        requiredPermissions: ["quotes.read", "quotes.write", "quotes.convert"]
+      },
+      {
         label: "Caixa",
         href: "/caixa",
         icon: Wallet,
         requiredPermissions: ["finance.read"]
       },
       {
-        label: "Relat\u00f3rios",
+        label: "Relatórios",
         href: "/relatorios",
         icon: FileText,
         requiredPermissions: ["reports.read"]
@@ -98,25 +146,35 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
-    group: "Gest\u00e3o",
+    group: "Gestão",
     items: [
       {
         label: "Indicadores",
         href: "/indicadores",
         icon: BarChart3,
         requiredPermissions: ["reports.read"]
+      },
+      {
+        label: "Auditoria",
+        href: "/auditoria",
+        icon: FileSearch,
+        requiredPermissions: ["audit.read"]
       }
     ]
   },
   {
-    group: "Configura\u00e7\u00f5es",
+    group: "Configurações",
     items: [
       {
         label: "Sistema",
         href: "/configuracoes",
         icon: Settings2,
-        requiredPermissions: ["users.manage"]
+        requiredPermissions: ["users.manage", "clinic.manage"]
       }
     ]
+  },
+  {
+    group: "Ajuda",
+    items: [{ label: "Guia de uso", href: "/guia", icon: BookOpen }]
   }
 ];
