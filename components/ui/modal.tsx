@@ -39,8 +39,17 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div className="ui-modal-overlay" role="dialog" aria-modal="true">
-      <div className={cn("ui-modal-panel", panelClassName)}>
+    <div
+      className="ui-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className={cn("ui-modal-panel", panelClassName)} onMouseDown={(event) => event.stopPropagation()}>
         <div className="ui-modal-header">
           <h3>{title}</h3>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
