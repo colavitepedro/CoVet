@@ -529,6 +529,7 @@ function LoginPageContent() {
                   label="Senha"
                   helpText="Senha da sua conta ativa."
                   type="password"
+                  allowPasswordToggle
                   value={loginPassword}
                   onChange={(event) => setLoginPassword(event.target.value)}
                   placeholder="Sua senha"
@@ -573,6 +574,7 @@ function LoginPageContent() {
                 label="Senha"
                 helpText="Crie uma senha forte para ativar seu acesso."
                 type="password"
+                allowPasswordToggle
                 value={signupPassword}
                 onChange={(event) => setSignupPassword(event.target.value)}
                 placeholder="Crie uma senha forte"
@@ -615,6 +617,7 @@ function LoginPageContent() {
                 id="reset-password"
                 label="Nova senha"
                 type="password"
+                allowPasswordToggle
                 value={resetPassword}
                 onChange={(event) => setResetPassword(event.target.value)}
                 placeholder="Digite a nova senha"
@@ -625,6 +628,7 @@ function LoginPageContent() {
                 id="reset-password-confirmation"
                 label="Confirmar nova senha"
                 type="password"
+                allowPasswordToggle
                 value={resetPasswordConfirmation}
                 onChange={(event) => setResetPasswordConfirmation(event.target.value)}
                 placeholder="Repita a nova senha"

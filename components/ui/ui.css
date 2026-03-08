@@ -84,6 +84,12 @@
   overflow: visible;
 }
 
+.ui-input-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 .ui-autocomplete-wrap {
   position: relative;
   overflow: visible;
@@ -139,6 +145,37 @@
   padding: 0 12px;
   height: 40px;
   font-size: 13px;
+}
+
+.ui-input-with-trailing-action {
+  padding-right: 42px;
+}
+
+.ui-input-trailing-button {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ui-input-trailing-button:hover {
+  color: var(--color-primary-strong);
+}
+
+.ui-input-trailing-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .ui-input::placeholder {
