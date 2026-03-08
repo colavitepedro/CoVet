@@ -58,7 +58,6 @@ function LoginPageFallback() {
       <section className={styles.card}>
         <header className={styles.head}>
           <h1 className={styles.title}>CoVet</h1>
-          <p className={styles.subtitle}>Carregando acesso da clínica...</p>
         </header>
       </section>
     </main>
@@ -441,9 +440,6 @@ function LoginPageContent() {
       <section className={styles.card}>
         <header className={styles.head}>
           <h1 className={styles.title}>CoVet</h1>
-          <p className={styles.subtitle}>
-            Login por clínica com convite seguro, recuperação de senha e aprovação controlada.
-          </p>
         </header>
 
         <div className={styles.body}>
@@ -648,11 +644,6 @@ function LoginPageContent() {
           {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
           {successMessage ? <p className={styles.success}>{successMessage}</p> : null}
 
-          {!inviteToken && mode === "login" ? (
-            <p className={styles.hint}>
-              O cadastro aberto foi descontinuado. Solicite um link de convite ao administrador da clínica.
-            </p>
-          ) : null}
         </div>
       </section>
     </main>
