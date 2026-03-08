@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge, Button, Card, CardBody, CardHeader, Select } from "@/components/ui";
+import { buildCsvContent } from "@/lib/schedule-export";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./dashboard.module.css";
 
@@ -168,6 +169,12 @@ function dateKey(value: string) {
   return value.slice(0, 10);
 }
 
+function periodLabel(period: PeriodFilter) {
+  if (period === "today") return "Hoje";
+  if (period === "week") return "Últimos 7 dias";
+  return "Mês atual";
+}
+
 function buildDayBuckets(start: Date, end: Date) {
   const formatter = new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
@@ -204,6 +211,71 @@ export default function DashboardPage() {
   const [approvedQuotes, setApprovedQuotes] = useState(0);
   const [syncState, setSyncState] = useState<SyncState>("carregando");
   const [syncMessage, setSyncMessage] = useState("Carregando painel...");
+
+  function handleExportDashboard() {
+    if (syncState !== "sincronizado") return;
+
+    const generatedAt = new Date();
+    const rows: string[][] = [
+      ["Resumo", "Período", periodLabel(period), "", "", ""],
+      ["Resumo", "Status da sincronização", syncMessage, "", "", ""],
+      ["Resumo", "Exportado em", formatDateTime(generatedAt.toISOString()), "", "", ""],
+      ["Indicadores", "Agendamentos aguardando check-in", String(pendingToday), "", "", ""],
+      ["Indicadores", "Vacinas atrasadas", String(overdueVaccinations), "", "", ""],
+      ["Indicadores", "Orçamentos aprovados", String(approvedQuotes), "", "", ""]
+    ];
+
+    for (const kpi of kpis) {
+      rows.push(["KPIs", kpi.label, kpi.value, kpi.delta, kpi.tone, ""]);
+    }
+
+    for (const point of chartData) {
+      rows.push([
+        "Atendimentos e faturamento",
+        point.day,
+        String(point.atendimentos),
+        formatCurrency(point.faturamento),
+        "",
+        ""
+      ]);
+    }
+
+    for (const appointment of upcomingAppointments) {
+      rows.push([
+        "Próximos agendamentos",
+        appointment.petName,
+        appointment.tutorName,
+        appointment.time,
+        appointment.type,
+        appointment.professional
+      ]);
+    }
+
+    for (const registration of recentRegistrations) {
+      rows.push([
+        "Últimos cadastros",
+        registration.name,
+        registration.pet,
+        registration.createdAt,
+        "",
+        ""
+      ]);
+    }
+
+    const csv = buildCsvContent(
+      ["Seção", "Item", "Detalhe 1", "Detalhe 2", "Detalhe 3", "Detalhe 4"],
+      rows
+    );
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `painel-operacional-${period}-${generatedAt.toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  }
 
   useEffect(() => {
     let alive = true;
@@ -498,7 +570,12 @@ export default function DashboardPage() {
                 { value: "month", label: "Mês atual" }
               ]}
             />
-            <Button type="button" variant="secondary">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleExportDashboard}
+              disabled={syncState !== "sincronizado"}
+            >
               <Download size={15} /> Exportar
             </Button>
             <Button type="button">
