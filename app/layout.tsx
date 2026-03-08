@@ -18,7 +18,7 @@ const sora = Sora({
 
 export const metadata: Metadata = {
   title: "CoVet",
-  description: "Gestao operacional para clinica veterinaria"
+  description: "Gestão operacional para clínica veterinária"
 };
 
 export default function RootLayout({

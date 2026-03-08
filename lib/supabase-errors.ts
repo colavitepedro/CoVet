@@ -35,3 +35,51 @@ export function isMissingColumnError(
 
   return columns.some((column) => haystack.includes(column.toLowerCase()));
 }
+
+export function isMissingRelationError(
+  error: SupabaseLikeError | null | undefined,
+  relations?: string[]
+) {
+  if (!error) {
+    return false;
+  }
+
+  if (error.code === "42P01") {
+    return true;
+  }
+
+  const haystack = normalizeErrorText(error);
+  if (!haystack.includes("relation") || !haystack.includes("does not exist")) {
+    return false;
+  }
+
+  if (!relations || relations.length === 0) {
+    return true;
+  }
+
+  return relations.some((relation) => haystack.includes(relation.toLowerCase()));
+}
+
+export function isMissingFunctionError(
+  error: SupabaseLikeError | null | undefined,
+  functions?: string[]
+) {
+  if (!error) {
+    return false;
+  }
+
+  if (error.code === "42883") {
+    return true;
+  }
+
+  const haystack = normalizeErrorText(error);
+  if (!haystack.includes("function") || !haystack.includes("does not exist")) {
+    return false;
+  }
+
+  if (!functions || functions.length === 0) {
+    return true;
+  }
+
+  return functions.some((fn) => haystack.includes(fn.toLowerCase()));
+}

@@ -12,6 +12,7 @@ export default async function AuthenticatedLayout({
     <AppShell
       clinicName={context.activeMembership.clinicName}
       userEmail={context.userEmail}
+      userDisplayName={context.userDisplayName}
       permissions={context.permissions}
       roleName={context.activeMembership.roleName}
       initialThemeId={context.activeMembership.themeId}

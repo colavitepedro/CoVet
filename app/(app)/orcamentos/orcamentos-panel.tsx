@@ -273,11 +273,15 @@ interface OrcamentosPanelProps {
   clinicId: string;
   clinicName: string;
   currentUserId: string;
+  currentUserEmail: string;
+  currentUserName: string;
+  currentUserRoleName: string;
   canWriteQuotes: boolean;
   canConvertQuotes: boolean;
   canUseLoyalty: boolean;
   initialQuoteId?: string | null;
   initialPanelMode?: "view" | "edit" | null;
+  initialTab?: QuotesViewTab;
 }
 
 function firstRelationItem<T>(value: SupabaseRelation<T>) {
@@ -537,6 +541,47 @@ function normalizeOptionalValue(value: string | null | undefined) {
   return normalized && normalized.length > 0 ? normalized : null;
 }
 
+function normalizeOptionalDocumentValue(value: string | null | undefined) {
+  const normalized = normalizeOptionalValue(value);
+  return normalized && normalized !== "-" ? normalized : undefined;
+}
+
+function formatPdfQuantity(value: number | string) {
+  const quantity = Math.max(toNumber(value), 0);
+
+  if (Number.isInteger(quantity)) {
+    return String(quantity);
+  }
+
+  return quantity.toLocaleString("pt-BR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3
+  });
+}
+
+function buildQuoteProposalTitle(quote: QuoteRow, context: ResolvedQuoteContext) {
+  const explicitTitle = normalizeOptionalValue(quote.title);
+  if (explicitTitle) {
+    return explicitTitle;
+  }
+
+  if (context.petName !== "-") {
+    return `Proposta comercial para ${context.petName}`;
+  }
+
+  return `Proposta comercial para ${context.customerName}`;
+}
+
+function buildQuoteLeadText(quote: QuoteRow, context: ResolvedQuoteContext) {
+  const parts = [
+    `Documento preparado para ${context.customerName}.`,
+    context.petName !== "-" ? `Pet de referência: ${context.petName}.` : null,
+    quote.expires_at ? `Validade comercial até ${formatDate(quote.expires_at)}.` : null
+  ].filter((value): value is string => Boolean(value));
+
+  return parts.join(" ");
+}
+
 function buildCustomerAddress(clinic: ClinicQuoteSettings | null) {
   if (!clinic) return "-";
   const parts = [
@@ -622,11 +667,15 @@ export function OrcamentosPanel({
   clinicId,
   clinicName,
   currentUserId,
+  currentUserEmail,
+  currentUserName,
+  currentUserRoleName,
   canWriteQuotes,
   canConvertQuotes,
   canUseLoyalty,
   initialQuoteId = null,
-  initialPanelMode = null
+  initialPanelMode = null,
+  initialTab = "consultar"
 }: OrcamentosPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const canShareQuotes = canWriteQuotes || canConvertQuotes;
@@ -655,7 +704,7 @@ export function OrcamentosPanel({
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [activeTab, setActiveTab] = useState<QuotesViewTab>("consultar");
+  const [activeTab, setActiveTab] = useState<QuotesViewTab>(initialTab);
   const [includePdfOnWhatsapp, setIncludePdfOnWhatsapp] = useState(false);
 
   const [quoteTitle, setQuoteTitle] = useState("");
@@ -1238,14 +1287,31 @@ export function OrcamentosPanel({
 
   function buildQuotePdfPayload(quote: QuoteRow, items: QuoteItemRow[]) {
     const context = resolveQuoteSnapshotContext(quote, clinicSettings, clinicName);
+    const responsibleName = normalizeOptionalValue(currentUserName) ?? currentUserEmail;
+    const responsibleRole =
+      normalizeOptionalValue(currentUserRoleName) ?? "Responsável pela emissão";
+    const generatedAt = formatDateTime(new Date().toISOString());
+    const customerSignatureDetail =
+      normalizeOptionalDocumentValue(context.customerDocument) ??
+      normalizeOptionalDocumentValue(context.customerPhone) ??
+      normalizeOptionalDocumentValue(context.customerEmail);
 
     return {
       filename: `orcamento-${quoteNumberLabel(quote).replace("#", "")}.pdf`,
       quoteLabel: quoteNumberLabel(quote),
       clinicName: context.clinicName,
       statusLabel: statusLabel(quote.status),
+      proposalTitle: buildQuoteProposalTitle(quote, context),
+      leadText: buildQuoteLeadText(quote, context),
+      meta: [
+        { label: "Situação", value: statusLabel(quote.status) },
+        { label: "Emissão", value: formatDateTime(quote.created_at) },
+        { label: "Validade", value: formatDate(quote.expires_at) },
+        { label: "PDF gerado em", value: generatedAt },
+        { label: "Gerado por", value: responsibleName }
+      ],
       clinicSection: {
-        title: "Clínica",
+        title: "Clínica emissora",
         lines: [
           context.clinicName,
           context.clinicLegalName,
@@ -1258,13 +1324,14 @@ export function OrcamentosPanel({
         ]
       },
       customerSection: {
-        title: "Cliente",
+        title: "Cliente e atendimento",
         lines: [
           context.customerName,
+          `Pet: ${context.petName}`,
+          `Espécie: ${context.petSpecies}`,
           `Documento: ${context.customerDocument}`,
           `Telefone: ${context.customerPhone}`,
           `E-mail: ${context.customerEmail}`,
-          `Pet: ${context.petName}`,
           `Validade: ${formatDate(quote.expires_at)}`,
           `Emissão: ${formatDateTime(quote.created_at)}`
         ]
@@ -1272,7 +1339,7 @@ export function OrcamentosPanel({
       items: items.map((item) => ({
         description: resolveQuoteItemName(item),
         type: itemTypeLabel(item.item_type),
-        quantity: toNumber(item.quantity).toFixed(3),
+        quantity: formatPdfQuantity(item.quantity),
         unitPrice: formatCurrency(toNumber(item.unit_price)),
         discount: formatCurrency(toNumber(item.item_discount)),
         total: formatCurrency(toNumber(item.line_total))
@@ -1286,9 +1353,23 @@ export function OrcamentosPanel({
         },
         { label: "Total", value: formatCurrency(toNumber(quote.total)), emphasize: true }
       ],
-      terms: context.quoteTerms,
-      notes: quote.notes ?? "-",
-      footer: context.quoteFooter || undefined,
+      signatures: [
+        {
+          label: "Responsável da clínica",
+          name: responsibleName,
+          detail: `${responsibleRole} - ${currentUserEmail}`
+        },
+        {
+          label: "Cliente / responsável",
+          name: context.customerName,
+          detail: customerSignatureDetail ? `Documento ou contato: ${customerSignatureDetail}` : undefined
+        }
+      ],
+      acceptanceNote:
+        "Ao assinar este orçamento, as partes confirmam os itens, valores, condições comerciais e a responsabilidade pelo atendimento descrito neste documento.",
+      terms: normalizeOptionalDocumentValue(context.quoteTerms),
+      notes: normalizeOptionalDocumentValue(quote.notes),
+      footer: normalizeOptionalDocumentValue(context.quoteFooter),
       isDraft: quote.status === "draft"
     };
   }
@@ -1792,14 +1873,14 @@ export function OrcamentosPanel({
 
     let feedback =
       channel === "whatsapp"
-        ? "Orçamento encaminhado para WhatsApp."
-        : "Orçamento encaminhado para e-mail.";
+        ? "Or?amento encaminhado para WhatsApp."
+        : "Or?amento encaminhado para e-mail.";
 
     try {
       if (channel === "whatsapp") {
         const waPhone = normalizeWhatsappPhone(recipient);
         if (waPhone.length < 12) {
-          setErrorMessage("Telefone do cliente inválido para WhatsApp.");
+          setErrorMessage("Telefone do cliente inv?lido para WhatsApp.");
           return;
         }
 
@@ -1837,7 +1918,9 @@ export function OrcamentosPanel({
                 downloadFile(pdfFile);
                 window.open(
                   `https://wa.me/${waPhone}?text=${encodeURIComponent(
-                    `${message}\n\nPDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de enviar.`
+                    `${message}
+
+PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de enviar.`
                   )}`,
                   "_blank",
                   "noopener,noreferrer"
@@ -1848,7 +1931,9 @@ export function OrcamentosPanel({
               downloadFile(pdfFile);
               window.open(
                 `https://wa.me/${waPhone}?text=${encodeURIComponent(
-                  `${message}\n\nPDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de enviar.`
+                  `${message}
+
+PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de enviar.`
                 )}`,
                 "_blank",
                 "noopener,noreferrer"
@@ -1857,28 +1942,37 @@ export function OrcamentosPanel({
             }
           } catch (error) {
             console.error(error);
-            setErrorMessage("Não foi possível preparar o PDF para o WhatsApp.");
+            setErrorMessage("N?o foi poss?vel preparar o PDF para o WhatsApp.");
             return;
           }
         } else {
-          window.open(
-            `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`,
-            "_blank",
-            "noopener,noreferrer"
-          );
-        }
-
-        if (supabase && canShareQuotes) {
-          await supabase.from("quote_shares").insert({
-            clinic_id: clinicId,
-            quote_id: quote.id,
-            channel,
-            recipient,
-            message,
-            sent_by: currentUserId,
-            delivery_status: "sent"
+          const response = await fetch("/api/quotes/share", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              quoteId: quote.id,
+              channel: "whatsapp"
+            })
           });
-          await loadSelectedQuoteDetails();
+
+          const result = (await response.json().catch(() => null)) as
+            | { error?: string; message?: string }
+            | null;
+
+          if (!response.ok) {
+            window.open(
+              `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`,
+              "_blank",
+              "noopener,noreferrer"
+            );
+            feedback =
+              "Envio autom?tico indispon?vel. O WhatsApp Web foi aberto com a mensagem pronta para envio manual.";
+          } else {
+            feedback = result?.message ?? "Or?amento encaminhado para WhatsApp.";
+            await loadSelectedQuoteDetails();
+          }
         }
       } else {
         const response = await fetch("/api/quotes/share", {
@@ -1887,7 +1981,8 @@ export function OrcamentosPanel({
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            quoteId: quote.id
+            quoteId: quote.id,
+            channel: "email"
           })
         });
 
@@ -1896,11 +1991,11 @@ export function OrcamentosPanel({
           | null;
 
         if (!response.ok) {
-          setErrorMessage(result?.error ?? "Não foi possível enviar o orçamento por e-mail.");
+          setErrorMessage(result?.error ?? "N?o foi poss?vel enviar o or?amento por e-mail.");
           return;
         }
 
-        feedback = result?.message ?? "Orçamento encaminhado para e-mail.";
+        feedback = result?.message ?? "Or?amento encaminhado para e-mail.";
         await loadSelectedQuoteDetails();
       }
 
@@ -2675,8 +2770,6 @@ export function OrcamentosPanel({
     </div>
   );
 }
-
-
 
 
 

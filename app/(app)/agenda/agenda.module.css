@@ -363,7 +363,7 @@
 .groomingServiceCard,
 .groomingSummaryCard {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   padding: 16px;
   border-radius: 16px;
   border: 1px solid #d8e3f0;
@@ -409,9 +409,14 @@
 
 .groomingSummaryCard {
   align-content: start;
-  background: linear-gradient(180deg, #173b67 0%, #214a7e 100%);
-  border-color: #173b67;
-  color: #fff;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  border-color: #d8e3f0;
+  color: var(--color-text);
+}
+
+.groomingSummaryTop {
+  display: grid;
+  gap: 4px;
 }
 
 .groomingSummaryLabel {
@@ -419,23 +424,24 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
+  color: #6b7c94;
 }
 
 .groomingSummaryCard strong {
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1.2;
+  color: #17365a;
 }
 
 .groomingSummaryText,
 .groomingSummaryHint {
   font-size: 12px;
   line-height: 1.6;
-  color: rgba(255, 255, 255, 0.76);
+  color: var(--color-text-muted);
 }
 
 .groomingSummaryCard .muted {
-  color: rgba(255, 255, 255, 0.76);
+  color: var(--color-text-muted);
 }
 
 .groomingSummaryList {
@@ -450,16 +456,18 @@
   gap: 12px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.08);
+  background: #f5f8fc;
+  border: 1px solid #e2eaf4;
 }
 
 .groomingSummaryRow span {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.74);
+  color: var(--color-text-muted);
 }
 
 .groomingSummaryRow strong {
   font-size: 13px;
+  color: #17365a;
 }
 
 .groomingSummaryBox {

@@ -11,6 +11,7 @@ import {
   DataTable,
   Input,
   Select,
+  Textarea,
   Tooltip,
   Tabs
 } from "@/components/ui";
@@ -22,7 +23,7 @@ import {
   type CatalogKind,
   type GroomingCatalogKind
 } from "@/lib/catalog";
-import { searchCatalogItemOptions, searchPackageOptions } from "@/lib/fk-autocomplete";
+import { searchCatalogItemOptions, searchCustomerOptions, searchPackageOptions } from "@/lib/fk-autocomplete";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./catalogo.module.css";
 
@@ -79,6 +80,13 @@ interface LoyaltyRewardRow {
   is_active: boolean;
 }
 
+interface LoyaltyAccountPreviewRow {
+  id: string;
+  points_balance: number | string;
+  lifetime_earned: number | string;
+  lifetime_redeemed: number | string;
+}
+
 interface PackageTableRow extends PackageRow {
   items_count: number;
 }
@@ -87,6 +95,7 @@ interface CatalogoPanelProps {
   clinicId: string;
   clinicName: string;
   currentUserId: string;
+  canAdjustLoyalty: boolean;
   canManageCatalog: boolean;
   canManagePackages: boolean;
   canManageLoyalty: boolean;
@@ -108,6 +117,15 @@ function parseDecimal(value: string) {
   if (!normalized) return null;
   const parsed = Number(normalized);
   if (!Number.isFinite(parsed)) return null;
+  return parsed;
+}
+
+function parseInteger(value: string) {
+  const normalized = value.trim();
+  if (!normalized) return null;
+  if (!/^\d+$/.test(normalized)) return null;
+  const parsed = Number(normalized);
+  if (!Number.isSafeInteger(parsed)) return null;
   return parsed;
 }
 
@@ -163,6 +181,7 @@ export function CatalogoPanel({
   clinicId,
   clinicName,
   currentUserId,
+  canAdjustLoyalty,
   canManageCatalog,
   canManagePackages,
   canManageLoyalty,
@@ -218,6 +237,14 @@ export function CatalogoPanel({
   const [rewardType, setRewardType] = useState<RewardType>("discount");
   const [rewardPointsCost, setRewardPointsCost] = useState("");
   const [rewardDiscountValue, setRewardDiscountValue] = useState("");
+
+  const [selectedLoyaltyCustomerId, setSelectedLoyaltyCustomerId] = useState("");
+  const [selectedLoyaltyCustomerLabel, setSelectedLoyaltyCustomerLabel] = useState("");
+  const [manualPointsAmount, setManualPointsAmount] = useState("");
+  const [manualPointsReason, setManualPointsReason] = useState("");
+  const [selectedCustomerLoyalty, setSelectedCustomerLoyalty] = useState<LoyaltyAccountPreviewRow | null>(null);
+  const [loadingSelectedCustomerLoyalty, setLoadingSelectedCustomerLoyalty] = useState(false);
+  const [applyingManualPoints, setApplyingManualPoints] = useState(false);
 
   function resetCatalogForm() {
     setEditingCatalogItemId(null);
@@ -369,6 +396,14 @@ export function CatalogoPanel({
     [clinicId, supabase]
   );
 
+  const loadCustomerOptions = useCallback(
+    async (term: string) => {
+      if (!supabase) return [];
+      return searchCustomerOptions(supabase, clinicId, term);
+    },
+    [clinicId, supabase]
+  );
+
   const loadCatalogItemOptions = useCallback(
     async (term: string) => {
       if (!supabase) return [];
@@ -376,6 +411,43 @@ export function CatalogoPanel({
     },
     [clinicId, supabase]
   );
+
+  const loadSelectedCustomerLoyalty = useCallback(
+    async (customerId: string) => {
+      if (!supabase || !customerId) {
+        setSelectedCustomerLoyalty(null);
+        return;
+      }
+
+      setLoadingSelectedCustomerLoyalty(true);
+      const { data, error } = await supabase
+        .from("loyalty_accounts")
+        .select("id, points_balance, lifetime_earned, lifetime_redeemed")
+        .eq("clinic_id", clinicId)
+        .eq("customer_id", customerId)
+        .maybeSingle();
+
+      if (error) {
+        setSelectedCustomerLoyalty(null);
+        setErrorMessage("Não foi possível carregar o saldo de fidelidade do cliente.");
+      } else {
+        setSelectedCustomerLoyalty((data ?? null) as LoyaltyAccountPreviewRow | null);
+      }
+
+      setLoadingSelectedCustomerLoyalty(false);
+    },
+    [clinicId, supabase]
+  );
+
+  useEffect(() => {
+    if (!selectedLoyaltyCustomerId) {
+      setSelectedCustomerLoyalty(null);
+      setLoadingSelectedCustomerLoyalty(false);
+      return;
+    }
+
+    void loadSelectedCustomerLoyalty(selectedLoyaltyCustomerId);
+  }, [loadSelectedCustomerLoyalty, selectedLoyaltyCustomerId]);
 
   function handleStartEditCatalogItem(item: CatalogItemRow) {
     if (!canManageCatalog) return;
@@ -741,6 +813,44 @@ export function CatalogoPanel({
     await loadData(true);
   }
 
+  async function handleManualLoyaltyCredit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    if (!canAdjustLoyalty || !supabase) return;
+
+    if (!selectedLoyaltyCustomerId) {
+      setErrorMessage("Selecione o cliente que vai receber os pontos.");
+      return;
+    }
+
+    const points = parseInteger(manualPointsAmount);
+    if (points === null || points <= 0) {
+      setErrorMessage("Informe uma quantidade inteira de pontos maior que zero.");
+      return;
+    }
+
+    setApplyingManualPoints(true);
+    const { error } = await supabase.rpc("adjust_loyalty_points", {
+      p_customer_id: selectedLoyaltyCustomerId,
+      p_points: points,
+      p_reason: manualPointsReason.trim() || null
+    });
+
+    setApplyingManualPoints(false);
+
+    if (error) {
+      setErrorMessage("Não foi possível adicionar pontos manualmente.");
+      return;
+    }
+
+    setManualPointsAmount("");
+    setManualPointsReason("");
+    setSuccessMessage(`Crédito manual de ${points} ponto(s) aplicado para ${selectedLoyaltyCustomerLabel || "o cliente selecionado"}.`);
+    await loadSelectedCustomerLoyalty(selectedLoyaltyCustomerId);
+  }
+
   return (
     <div className={styles.page}>
       <PageHeader
@@ -997,9 +1107,18 @@ export function CatalogoPanel({
       {tab === "fidelidade" ? (
         <CollapsibleCardSection
           title="Fidelidade"
-          description="Configuração de regra e recompensas."
+          description="Configuração de regra, recompensas e créditos manuais."
           storageKey="catalogo.fidelidade"
         >
+          <section className={styles.sectionBlock}>
+            <div className={styles.sectionHeader}>
+              <div>
+                <h3 className={styles.sectionTitle}>Regra de acúmulo e resgate</h3>
+                <p className={styles.sectionDescription}>
+                  Define como os pontos são gerados, quanto podem abater e em quanto tempo expiram.
+                </p>
+              </div>
+            </div>
             <form className={styles.formGrid} onSubmit={handleSaveLoyaltyRule}>
               <HelpField
                 id="rule-points-factor"
@@ -1075,8 +1194,21 @@ export function CatalogoPanel({
                   Regra ativa
                 </label>
               </div>
-              <div className={styles.formActions}><Button type="submit" disabled={!canManageLoyalty}>Salvar regra</Button></div>
+              <div className={styles.formActions}>
+                <Button type="submit" disabled={!canManageLoyalty}>Salvar regra</Button>
+              </div>
             </form>
+          </section>
+
+          <section className={styles.sectionBlock}>
+            <div className={styles.sectionHeader}>
+              <div>
+                <h3 className={styles.sectionTitle}>Recompensas</h3>
+                <p className={styles.sectionDescription}>
+                  Cadastre benefícios que a equipe poderá usar como referência para resgates e campanhas.
+                </p>
+              </div>
+            </div>
             <form className={styles.formGrid} onSubmit={handleCreateReward}>
               <HelpField
                 id="reward-name"
@@ -1129,7 +1261,9 @@ export function CatalogoPanel({
                   onChange={(e) => setRewardDiscountValue(e.target.value)}
                 />
               </HelpField>
-              <div className={styles.formActions}><Button type="submit" disabled={!canManageLoyalty}>Criar recompensa</Button></div>
+              <div className={styles.formActions}>
+                <Button type="submit" disabled={!canManageLoyalty}>Criar recompensa</Button>
+              </div>
             </form>
             <DataTable data={loyaltyRewards} totalLabel={`${loyaltyRewards.length} recompensa(s)`} emptyMessage={loading ? "Carregando..." : "Nenhuma recompensa."} columns={[
               { key: "name", header: "Recompensa" },
@@ -1153,6 +1287,107 @@ export function CatalogoPanel({
                 )
               }
             ]} />
+          </section>
+          {canAdjustLoyalty ? (
+            <section className={styles.sectionBlock}>
+              <div className={styles.sectionHeader}>
+                <div>
+                  <h3 className={styles.sectionTitle}>Crédito manual de pontos</h3>
+                  <p className={styles.sectionDescription}>
+                    Use quando a clínica quiser bonificar um cliente manualmente. A ação fica registrada na auditoria.
+                  </p>
+                </div>
+                <Badge variant="blue">Apenas ADMIN</Badge>
+              </div>
+              <p className={styles.infoCallout}>
+                Se o cliente ainda não tiver conta de fidelidade, ela será criada automaticamente no primeiro crédito manual.
+              </p>
+              <form className={styles.formGrid} onSubmit={handleManualLoyaltyCredit}>
+                <AutocompleteSelect
+                  id="loyalty-customer"
+                  label="Cliente"
+                  helpText="Selecione o cliente que vai receber os pontos."
+                  value={selectedLoyaltyCustomerId}
+                  selectedLabel={selectedLoyaltyCustomerLabel}
+                  onSelectedLabelChange={setSelectedLoyaltyCustomerLabel}
+                  onChange={setSelectedLoyaltyCustomerId}
+                  onSearch={loadCustomerOptions}
+                  placeholder="Digite para buscar cliente"
+                  required
+                />
+                <Input
+                  id="manual-points-amount"
+                  label="Pontos a adicionar"
+                  helpText="Use apenas números inteiros. Ex.: 50."
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={manualPointsAmount}
+                  onChange={(e) => setManualPointsAmount(e.target.value)}
+                  placeholder="Ex.: 50"
+                  required
+                />
+                <div className={styles.formGridSpanTwo}>
+                  <Textarea
+                    id="manual-points-reason"
+                    label="Motivo"
+                    helpText="Opcional, mas recomendado para explicar o bônus concedido."
+                    value={manualPointsReason}
+                    onChange={(e) => setManualPointsReason(e.target.value)}
+                    placeholder="Ex.: bônus por recorrência, ajuste de campanha, atendimento excepcional."
+                    rows={3}
+                  />
+                </div>
+                <div className={styles.formGridSpanTwo}>
+                  <div className={styles.summaryGrid}>
+                    <article className={styles.summaryCard}>
+                      <span className={styles.summaryLabel}>Saldo atual</span>
+                      <strong className={styles.summaryValue}>
+                        {selectedLoyaltyCustomerId
+                          ? loadingSelectedCustomerLoyalty
+                            ? "Carregando..."
+                            : toNumber(selectedCustomerLoyalty?.points_balance)
+                          : "-"}
+                      </strong>
+                    </article>
+                    <article className={styles.summaryCard}>
+                      <span className={styles.summaryLabel}>Total acumulado</span>
+                      <strong className={styles.summaryValue}>
+                        {selectedLoyaltyCustomerId
+                          ? loadingSelectedCustomerLoyalty
+                            ? "Carregando..."
+                            : toNumber(selectedCustomerLoyalty?.lifetime_earned)
+                          : "-"}
+                      </strong>
+                    </article>
+                    <article className={styles.summaryCard}>
+                      <span className={styles.summaryLabel}>Total resgatado</span>
+                      <strong className={styles.summaryValue}>
+                        {selectedLoyaltyCustomerId
+                          ? loadingSelectedCustomerLoyalty
+                            ? "Carregando..."
+                            : toNumber(selectedCustomerLoyalty?.lifetime_redeemed)
+                          : "-"}
+                      </strong>
+                    </article>
+                  </div>
+                  {selectedLoyaltyCustomerId && !loadingSelectedCustomerLoyalty && !selectedCustomerLoyalty ? (
+                    <p className={styles.summaryHint}>
+                      Este cliente ainda não possui lançamentos. O saldo começará em zero.
+                    </p>
+                  ) : null}
+                </div>
+                <div className={styles.formActions}>
+                  <Button
+                    type="submit"
+                    disabled={!canAdjustLoyalty || !selectedLoyaltyCustomerId || applyingManualPoints}
+                  >
+                    {applyingManualPoints ? "Aplicando..." : "Adicionar pontos"}
+                  </Button>
+                </div>
+              </form>
+            </section>
+          ) : null}
         </CollapsibleCardSection>
       ) : null}
     </div>

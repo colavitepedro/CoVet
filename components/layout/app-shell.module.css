@@ -26,22 +26,35 @@
   min-width: 0;
 }
 
-.menuButton {
-  border: 1px solid rgba(255, 255, 255, 0.18);
+.menuButton,
+.topbarIcon,
+.panelRefreshButton {
+  border: 1px solid rgba(255, 255, 255, 0.24);
   background: rgba(255, 255, 255, 0.1);
   color: inherit;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.menuButton,
+.topbarIcon {
   height: 36px;
   width: 36px;
   border-radius: 10px;
   display: grid;
   place-items: center;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
 }
 
-.menuButton:hover {
+.menuButton:hover,
+.topbarIcon:hover,
+.panelRefreshButton:hover {
   background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.34);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.topbarIconActive {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.44);
 }
 
 .clinicStack {
@@ -109,10 +122,12 @@
 .topbarCenter {
   flex: 1;
   max-width: 560px;
+  position: relative;
 }
 
 .searchWrap {
   position: relative;
+  display: block;
 }
 
 .searchIcon {
@@ -137,28 +152,38 @@
   color: #d2e2fa;
 }
 
+.searchInput:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.48);
+  background: rgba(255, 255, 255, 0.18);
+}
+
 .topbarRight {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.topbarIcon {
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  height: 36px;
-  width: 36px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
+.iconButtonWrap {
+  position: relative;
 }
 
-.topbarIcon:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.35);
+.iconBadge {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ffd37a;
+  color: #10263f;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(13, 32, 57, 0.22);
 }
 
 .avatarButton {
@@ -180,6 +205,217 @@
 .avatarButton:hover {
   background: rgba(255, 255, 255, 0.2);
   border-color: rgba(255, 255, 255, 0.4);
+}
+
+.panelSurface {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(380px, 88vw);
+  border-radius: 18px;
+  background: #ffffff;
+  color: #10263f;
+  border: 1px solid #d6e1f0;
+  box-shadow: 0 16px 34px rgba(16, 38, 63, 0.18);
+  padding: 16px;
+  z-index: 65;
+}
+
+.topbarCenter .panelSurface {
+  width: min(560px, 94vw);
+  left: 0;
+  right: auto;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.panelHeader strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.panelHeader span {
+  display: block;
+  margin-top: 4px;
+  color: #5f7290;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.panelRefreshButton {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #234a7f;
+}
+
+.panelEmpty {
+  min-height: 88px;
+  border-radius: 14px;
+  border: 1px dashed #d6e1f0;
+  background: #f7fbff;
+  color: #5f7290;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.searchSection + .searchSection {
+  margin-top: 12px;
+}
+
+.sectionLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #5f7290;
+  margin-bottom: 8px;
+}
+
+.searchList,
+.notificationList,
+.quickActionsGrid {
+  display: grid;
+  gap: 8px;
+}
+
+.searchResult,
+.notificationItem,
+.quickActionButton {
+  border: 1px solid #d6e1f0;
+  border-radius: 14px;
+  background: #f9fbff;
+  text-align: left;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+.searchResult:hover,
+.notificationItem:hover,
+.quickActionButton:hover {
+  border-color: #8eb2e6;
+  background: #f2f8ff;
+  transform: translateY(-1px);
+}
+
+.searchResult {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.searchResultMain {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.searchResultTitle,
+.notificationTitle,
+.quickActionTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: #10263f;
+}
+
+.searchResultSubtitle,
+.notificationDescription,
+.quickActionDescription,
+.searchResultMeta {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #5f7290;
+}
+
+.searchTypeTag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #e9f2ff;
+  color: #234a7f;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.summaryCard {
+  border-radius: 14px;
+  background: #f7fbff;
+  border: 1px solid #d6e1f0;
+  padding: 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.summaryValue {
+  font-size: 20px;
+  font-weight: 800;
+  color: #10263f;
+}
+
+.summaryLabel {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #5f7290;
+}
+
+.notificationItem {
+  display: grid;
+  gap: 4px;
+}
+
+.notificationItemWarning {
+  border-color: #e8c47a;
+  background: #fff8eb;
+}
+
+.notificationItemDanger {
+  border-color: #efb1b1;
+  background: #fff3f3;
+}
+
+.quickActionsGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.quickActionButton {
+  display: grid;
+  gap: 6px;
+}
+
+.quickActionIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #e9f2ff;
+  color: #234a7f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .sidebar {
@@ -276,20 +512,15 @@
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
 }
 
 @media (max-width: 1200px) {
-  .clinicName {
-    display: none;
-  }
-
-  .rolePill {
-    display: none;
-  }
-
+  .clinicName,
+  .rolePill,
   .clinicSwitcherWrap {
     display: none;
   }
@@ -327,5 +558,20 @@
     top: var(--topbar-height);
     background: rgba(8, 21, 39, 0.42);
     z-index: 44;
+  }
+
+  .panelSurface {
+    width: min(360px, calc(100vw - 24px));
+  }
+
+  .topbarCenter .panelSurface {
+    width: min(520px, calc(100vw - 24px));
+  }
+}
+
+@media (max-width: 720px) {
+  .summaryGrid,
+  .quickActionsGrid {
+    grid-template-columns: 1fr;
   }
 }

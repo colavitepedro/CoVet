@@ -15,6 +15,7 @@ export default async function CatalogoPage() {
       clinicId={context.activeMembership.clinicId}
       clinicName={context.activeMembership.clinicName}
       currentUserId={context.userId}
+      canAdjustLoyalty={context.activeMembership.roleCode === "ADMIN"}
       canManageCatalog={context.hasPermission("catalog.manage")}
       canManagePackages={context.hasPermission("packages.manage")}
       canManageLoyalty={context.hasPermission("loyalty.manage")}

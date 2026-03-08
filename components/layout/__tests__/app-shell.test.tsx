@@ -69,6 +69,7 @@ function renderShell(overrides: Partial<ComponentProps<typeof AppShell>> = {}) {
     <AppShell
       clinicName="CoVet Clinic"
       userEmail="john.doe@clinic.test"
+      userDisplayName="John Doe"
       permissions={["customers.read"]}
       roleName="Attendant"
       initialThemeId="oceano"
@@ -201,6 +202,19 @@ describe("AppShell", () => {
       );
       expect(routerMock.refresh).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("opens quick actions and routes to the selected flow", async () => {
+    const user = userEvent.setup();
+
+    renderShell({
+      permissions: ["agenda.write", "quotes.write"]
+    });
+
+    await user.click(screen.getByRole("button", { name: /Ações rápidas/i }));
+    await user.click(screen.getByRole("button", { name: /Novo agendamento/i }));
+
+    expect(routerMock.push).toHaveBeenCalledWith("/agenda?novo=1");
   });
 });
 

@@ -134,6 +134,15 @@ const CLINIC_BASE_SELECT =
   "name, theme_id, legal_name, tax_id, email, phone, website, whatsapp_phone, address_street, address_number, address_complement, address_district, address_city, address_state, address_zip, logo_url, quote_terms, quote_footer, default_quote_validity_days";
 
 const CLINIC_NOTIFICATION_SENDER_SELECT = OPTIONAL_NOTIFICATION_SENDER_COLUMNS.join(", ");
+const SUPPORTED_ROLE_CODES = [
+  "ADMIN",
+  "RECEPCAO",
+  "VETERINARIO",
+  "BANHO_TOSA",
+  "FINANCEIRO",
+  "FUNCIONARIO",
+  "ESTAGIARIO"
+] as const;
 
 function firstRelationItem<T>(value: SupabaseRelation<T>) {
   if (!value) return null;
@@ -155,7 +164,7 @@ function formatDate(value: string | null) {
 
 function roleVariant(code: string) {
   if (code === "ADMIN") return "red";
-  if (code === "ESTAGIARIO") return "orange";
+  if (code === "ESTAGIARIO" || code === "BANHO_TOSA") return "orange";
   return "blue";
 }
 
@@ -180,9 +189,13 @@ function displayEmail(row: MembershipRow) {
 
 function sortRolesByPriority(roles: RoleRow[]) {
   const order: Record<string, number> = {
-    ESTAGIARIO: 0,
-    FUNCIONARIO: 1,
-    ADMIN: 2
+    ADMIN: 0,
+    RECEPCAO: 1,
+    VETERINARIO: 2,
+    BANHO_TOSA: 3,
+    FINANCEIRO: 4,
+    FUNCIONARIO: 5,
+    ESTAGIARIO: 6
   };
   return [...roles].sort((a, b) => {
     const diff = (order[a.code] ?? 99) - (order[b.code] ?? 99);
@@ -316,7 +329,7 @@ export function UsersAdminPanel({
   const loadData = useCallback(
     async (showRefreshState: boolean) => {
       if (!supabase) {
-        setErrorMessage("Integracao de dados nao configurada. Verifique as variaveis de ambiente.");
+        setErrorMessage("Integração de dados não configurada. Verifique as variáveis de ambiente.");
         setLoading(false);
         setRefreshing(false);
         return;
@@ -337,7 +350,7 @@ export function UsersAdminPanel({
           supabase
             .from("roles")
             .select("id, code, name")
-            .in("code", ["ADMIN", "FUNCIONARIO", "ESTAGIARIO"]),
+            .in("code", [...SUPPORTED_ROLE_CODES]),
           supabase
             .from("clinic_memberships")
             .select(
@@ -478,12 +491,12 @@ export function UsersAdminPanel({
 
   async function handleSelectTheme(themeId: ThemeId) {
     if (!canManageClinic) {
-      setErrorMessage("Sem permissao clinic.manage para alterar a identidade visual.");
+      setErrorMessage("Sem permissão clinic.manage para alterar a identidade visual.");
       return;
     }
 
     if (!supabase) {
-      setErrorMessage("Integracao de dados nao configurada. Verifique as variaveis de ambiente.");
+      setErrorMessage("Integração de dados não configurada. Verifique as variáveis de ambiente.");
       return;
     }
 
@@ -507,7 +520,7 @@ export function UsersAdminPanel({
       const restoredTheme = applyTheme(previousThemeId);
       saveThemeToStorage(restoredTheme);
       setSelectedThemeId(restoredTheme);
-      setErrorMessage("Nao foi possivel salvar o tema da clinica.");
+      setErrorMessage("Não foi possível salvar o tema da clínica.");
       return;
     }
 
@@ -607,7 +620,7 @@ export function UsersAdminPanel({
 
     if (checkPasswordError) {
       setPasswordLoading(false);
-      setPasswordError("A senha atual informada esta incorreta.");
+      setPasswordError("A senha atual informada está incorreta.");
       return;
     }
 
@@ -673,7 +686,7 @@ export function UsersAdminPanel({
     }
 
     if (!supabase) {
-      setErrorMessage("Integracao de dados nao configurada. Verifique as variaveis de ambiente.");
+      setErrorMessage("Integração de dados não configurada. Verifique as variáveis de ambiente.");
       return;
     }
 
@@ -939,8 +952,8 @@ export function UsersAdminPanel({
               />
               {!clinicSenderFieldsAvailable ? (
                 <p className={`${styles.info} ${styles.fullWidth}`}>
-                  Remetente personalizado ainda nao esta disponivel nesta base. O sistema segue
-                  usando o e-mail comercial da clinica ou o remetente padrao do ambiente.
+                  Remetente personalizado ainda não está disponível nesta base. O sistema segue
+                  usando o e-mail comercial da clínica ou o remetente padrão do ambiente.
                 </p>
               ) : null}
               <Input

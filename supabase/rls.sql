@@ -21,6 +21,13 @@ on public.role_permissions
 for select
 using (auth.role() = 'authenticated');
 
+alter table public.clinic_role_permissions enable row level security;
+drop policy if exists clinic_role_permissions_select_member on public.clinic_role_permissions;
+create policy clinic_role_permissions_select_member
+on public.clinic_role_permissions
+for select
+using (public.is_active_member(clinic_id));
+
 alter table public.clinics enable row level security;
 drop policy if exists clinics_select_member on public.clinics;
 drop policy if exists clinics_insert_owner on public.clinics;

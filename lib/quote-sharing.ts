@@ -66,7 +66,7 @@ export function buildQuoteShareMessage(context: QuoteShareMessageContext) {
     contactLines.length > 0 ? "" : null,
     ...contactLines,
     "",
-    `Atenciosamente,`,
+    "Atenciosamente,",
     context.clinicName
   ].filter((line): line is string => line !== null);
 

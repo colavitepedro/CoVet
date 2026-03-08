@@ -150,6 +150,21 @@ create table if not exists public.clinics (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.clinic_role_permissions (
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  role_id uuid not null references public.roles(id) on delete cascade,
+  permission_id uuid not null references public.permissions(id) on delete cascade,
+  is_enabled boolean not null,
+  created_by uuid references auth.users(id),
+  updated_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (clinic_id, role_id, permission_id)
+);
+
+create index if not exists clinic_role_permissions_clinic_role_idx
+on public.clinic_role_permissions (clinic_id, role_id, permission_id);
+
 create table if not exists public.clinic_memberships (
   id uuid primary key default gen_random_uuid(),
   clinic_id uuid not null references public.clinics(id) on delete cascade,
@@ -873,7 +888,7 @@ begin
   where code = 'ADMIN';
 
   if v_admin_role_id is null then
-    raise exception 'Perfil ADMIN nÃ£o encontrado';
+    raise exception 'Perfil ADMIN não encontrado';
   end if;
 
   insert into public.clinic_memberships (
@@ -926,7 +941,7 @@ begin
   for update;
 
   if not found then
-    raise exception 'Item de catÃ¡logo nÃ£o encontrado para a clÃ­nica';
+    raise exception 'Item de catálogo não encontrado para a clínica';
   end if;
 
   if v_kind <> 'product' then
@@ -946,7 +961,7 @@ begin
   end;
 
   if (v_current_stock + v_delta) < 0 then
-    raise exception 'Estoque insuficiente para a movimentaÃ§Ã£o';
+    raise exception 'Estoque insuficiente para a movimentação';
   end if;
 
   update public.catalog_items
@@ -1285,7 +1300,7 @@ begin
   end if;
 
   if new.customer_id is null then
-    raise exception 'NÃ£o Ã© possÃ­vel converter orÃ§amento sem cliente';
+    raise exception 'Não é possível converter orçamento sem cliente';
   end if;
 
   insert into public.loyalty_accounts (
@@ -1345,7 +1360,7 @@ begin
         v_account_id,
         'earn',
         v_points,
-        'Pontos obtidos pela conversÃ£o de orÃ§amento',
+        'Pontos obtidos pela conversão de orçamento',
         'quote_conversion',
         new.id,
         now() + make_interval(days => v_rules.expiration_days),
@@ -1377,7 +1392,7 @@ begin
   for update;
 
   if v_balance is null then
-    raise exception 'Conta de fidelidade nÃ£o encontrada';
+    raise exception 'Conta de fidelidade não encontrada';
   end if;
 
   if new.points_delta < 0 and (v_balance + new.points_delta) < 0 then
@@ -1412,7 +1427,7 @@ returns trigger
 language plpgsql
 as $$
 begin
-  raise exception 'O ledger de fidelidade Ã© imutÃ¡vel';
+  raise exception 'O ledger de fidelidade é imutável';
 end;
 $$;
 
@@ -1448,15 +1463,15 @@ begin
   for update;
 
   if not found then
-    raise exception 'OrÃ§amento nÃ£o encontrado';
+    raise exception 'Orçamento não encontrado';
   end if;
 
   if v_quote.customer_id is null then
-    raise exception 'O orÃ§amento nÃ£o possui cliente';
+    raise exception 'O orçamento não possui cliente';
   end if;
 
   if auth.uid() is null then
-    raise exception 'AutenticaÃ§Ã£o obrigatÃ³ria para resgate de fidelidade';
+    raise exception 'Autenticação obrigatória para resgate de fidelidade';
   end if;
 
   select exists (
@@ -1474,7 +1489,7 @@ begin
   into v_can_redeem;
 
   if not v_can_redeem then
-    raise exception 'PermissÃ£o negada para resgate de fidelidade';
+    raise exception 'Permissão negada para resgate de fidelidade';
   end if;
 
   select *
@@ -1485,7 +1500,7 @@ begin
   limit 1;
 
   if not found then
-    raise exception 'Regra de fidelidade nÃ£o configurada para a clÃ­nica';
+    raise exception 'Regra de fidelidade não configurada para a clínica';
   end if;
 
   insert into public.loyalty_accounts (
@@ -1551,7 +1566,7 @@ begin
     v_account.id,
     'redeem',
     -v_points_to_use,
-    coalesce(p_reason, 'Pontos resgatados no orÃ§amento'),
+    coalesce(p_reason, 'Pontos resgatados no orçamento'),
     'quote_redemption',
     v_quote.id,
     auth.uid()
@@ -1583,6 +1598,150 @@ begin
 end;
 $$;
 
+create or replace function public.adjust_loyalty_points(
+  p_customer_id uuid,
+  p_points integer,
+  p_reason text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_customer public.customers%rowtype;
+  v_account public.loyalty_accounts%rowtype;
+  v_rule public.loyalty_rules%rowtype;
+  v_reason text;
+  v_expires_at timestamptz;
+  v_ledger_id uuid;
+begin
+  if v_actor is null then
+    raise exception 'Autenticacao obrigatoria para ajuste manual de fidelidade';
+  end if;
+
+  if p_customer_id is null then
+    raise exception 'Cliente obrigatorio para ajuste manual de fidelidade';
+  end if;
+
+  if p_points <= 0 then
+    raise exception 'Os pontos adicionados devem ser maiores que zero';
+  end if;
+
+  select *
+  into v_customer
+  from public.customers
+  where id = p_customer_id
+  for update;
+
+  if not found then
+    raise exception 'Cliente nao encontrado';
+  end if;
+
+  if not exists (
+    select 1
+    from public.clinic_memberships cm
+    join public.roles r
+      on r.id = cm.role_id
+    where cm.clinic_id = v_customer.clinic_id
+      and cm.user_id = v_actor
+      and cm.status = 'active'
+      and r.code = 'ADMIN'
+  ) then
+    raise exception 'Permissao negada para ajuste manual de fidelidade';
+  end if;
+
+  select *
+  into v_rule
+  from public.loyalty_rules
+  where clinic_id = v_customer.clinic_id
+    and is_active = true
+  limit 1;
+
+  if found then
+    v_expires_at := now() + make_interval(days => v_rule.expiration_days);
+  end if;
+
+  insert into public.loyalty_accounts (
+    clinic_id,
+    customer_id,
+    created_by
+  )
+  values (
+    v_customer.clinic_id,
+    v_customer.id,
+    v_actor
+  )
+  on conflict (clinic_id, customer_id) do nothing;
+
+  select *
+  into v_account
+  from public.loyalty_accounts
+  where clinic_id = v_customer.clinic_id
+    and customer_id = v_customer.id
+  for update;
+
+  v_reason := nullif(btrim(p_reason), '');
+
+  insert into public.loyalty_ledger (
+    clinic_id,
+    loyalty_account_id,
+    entry_type,
+    points_delta,
+    reason,
+    reference_type,
+    reference_id,
+    expires_at,
+    created_by
+  )
+  values (
+    v_customer.clinic_id,
+    v_account.id,
+    'adjust',
+    p_points,
+    coalesce(v_reason, 'Credito manual de fidelidade'),
+    'manual_loyalty_adjustment',
+    v_customer.id,
+    v_expires_at,
+    v_actor
+  )
+  returning id into v_ledger_id;
+
+  insert into public.audit_events (
+    clinic_id,
+    actor_user_id,
+    event_type,
+    entity_type,
+    entity_id,
+    payload
+  )
+  values (
+    v_customer.clinic_id,
+    v_actor,
+    'loyalty.adjustment_created',
+    'loyalty_ledger',
+    v_ledger_id,
+    jsonb_strip_nulls(
+      jsonb_build_object(
+        'customer_id', v_customer.id,
+        'points_delta', p_points,
+        'reason', coalesce(v_reason, 'Credito manual de fidelidade'),
+        'balance_after', v_account.points_balance + p_points,
+        'expires_at', v_expires_at
+      )
+    )
+  );
+
+  return v_ledger_id;
+end;
+$$;
+
+revoke all on function public.adjust_loyalty_points(uuid, integer, text) from public;
+grant execute on function public.adjust_loyalty_points(uuid, integer, text) to authenticated;
+revoke all on function public.set_clinic_role_permission(uuid, uuid, text, boolean) from public;
+grant execute on function public.set_clinic_role_permission(uuid, uuid, text, boolean) to authenticated;
+
 create or replace function public.expire_loyalty_points(
   p_limit integer default 1000
 )
@@ -1597,7 +1756,7 @@ declare
   v_expire_points integer;
 begin
   if auth.uid() is not null and auth.role() <> 'service_role' then
-    raise exception 'Apenas o service role pode executar a expiraÃ§Ã£o de pontos';
+    raise exception 'Apenas o service role pode executar a expiração de pontos';
   end if;
 
   for v_row in
@@ -1634,7 +1793,7 @@ begin
         v_row.loyalty_account_id,
         'expire',
         -v_expire_points,
-        'ExpiraÃ§Ã£o automÃ¡tica de pontos',
+        'Expiração automática de pontos',
         'loyalty_expiration_job',
         null
       );
@@ -1666,10 +1825,10 @@ declare
 begin
   insert into public.roles (code, name, description)
   values
-    ('ADMIN', 'Administrador', 'Acesso completo Ã  clÃ­nica e ao sistema'),
-    ('RECEPCAO', 'RecepÃ§Ã£o', 'Agenda, clientes e orÃ§amentos'),
-    ('VETERINARIO', 'VeterinÃ¡rio', 'Atendimento clÃ­nico e vacinas'),
-    ('BANHO_TOSA', 'Banho e tosa', 'Agenda e execuÃ§Ã£o de banho e tosa'),
+    ('ADMIN', 'Administrador', 'Acesso completo à clínica e ao sistema'),
+    ('RECEPCAO', 'Recepção', 'Agenda, clientes e orçamentos'),
+    ('VETERINARIO', 'Veterinário', 'Atendimento clínico e vacinas'),
+    ('BANHO_TOSA', 'Banho e tosa', 'Agenda e execução de banho e tosa'),
     ('FINANCEIRO', 'Financeiro', 'Comercial, indicadores e financeiro')
   on conflict (code) do update
   set
@@ -1679,10 +1838,10 @@ begin
 
   insert into public.permissions (code, name, description)
   values
-    ('clinic.manage', 'GestÃ£o da clÃ­nica', 'Gerenciar configuraÃ§Ãµes da clÃ­nica'),
-    ('users.manage', 'GestÃ£o de usuÃ¡rios', 'Convidar usuÃ¡rios e gerenciar vÃ­nculos'),
-    ('catalog.manage', 'GestÃ£o de catÃ¡logo', 'Gerenciar produtos e serviÃ§os'),
-    ('packages.manage', 'GestÃ£o de pacotes', 'Gerenciar pacotes e itens de pacote'),
+    ('clinic.manage', 'Gestão da clínica', 'Gerenciar configurações da clínica'),
+    ('users.manage', 'Gestão de usuários', 'Convidar usuários e gerenciar vínculos'),
+    ('catalog.manage', 'Gestão de catálogo', 'Gerenciar produtos e serviços'),
+    ('packages.manage', 'Gestão de pacotes', 'Gerenciar pacotes e itens de pacote'),
     ('agenda.read', 'Visualizar agenda', 'Visualizar agendamentos'),
     ('agenda.write', 'Editar agenda', 'Criar ou editar agendamentos'),
     ('appointments.cancel', 'Cancelar agendamentos', 'Cancelar agendamentos com motivo'),
@@ -1690,18 +1849,18 @@ begin
     ('customers.write', 'Editar clientes', 'Criar e atualizar clientes'),
     ('pets.read', 'Visualizar pets', 'Visualizar pets'),
     ('pets.write', 'Editar pets', 'Criar e atualizar pets'),
-    ('quotes.read', 'Visualizar orÃ§amentos', 'Visualizar orÃ§amentos'),
-    ('quotes.write', 'Editar orÃ§amentos', 'Criar e atualizar orÃ§amentos'),
-    ('quotes.convert', 'Converter orÃ§amentos', 'Converter orÃ§amentos'),
-    ('vaccines.read', 'Visualizar vacinas', 'Visualizar registros de vacinaÃ§Ã£o'),
-    ('vaccines.write', 'Editar vacinas', 'Criar e atualizar registros de vacinaÃ§Ã£o'),
-    ('exams.read', 'Visualizar exames', 'Visualizar solicitaÃ§Ãµes e status de exames'),
-    ('exams.write', 'Editar exames', 'Criar e atualizar solicitaÃ§Ãµes de exames'),
+    ('quotes.read', 'Visualizar orçamentos', 'Visualizar orçamentos'),
+    ('quotes.write', 'Editar orçamentos', 'Criar e atualizar orçamentos'),
+    ('quotes.convert', 'Converter orçamentos', 'Converter orçamentos'),
+    ('vaccines.read', 'Visualizar vacinas', 'Visualizar registros de vacinação'),
+    ('vaccines.write', 'Editar vacinas', 'Criar e atualizar registros de vacinação'),
+    ('exams.read', 'Visualizar exames', 'Visualizar solicitações e status de exames'),
+    ('exams.write', 'Editar exames', 'Criar e atualizar solicitações de exames'),
     ('stock.read', 'Visualizar estoque', 'Visualizar estoque'),
-    ('stock.manage', 'GestÃ£o de estoque', 'Gerenciar movimentaÃ§Ãµes de estoque'),
-    ('reports.read', 'Visualizar relatÃ³rios', 'Visualizar relatÃ³rios e indicadores'),
-    ('audit.read', 'Visualizar auditoria', 'Visualizar eventos sensÃ­veis de auditoria'),
-    ('loyalty.manage', 'GestÃ£o de fidelidade', 'Configurar regras e recompensas de fidelidade'),
+    ('stock.manage', 'Gestão de estoque', 'Gerenciar movimentações de estoque'),
+    ('reports.read', 'Visualizar relatórios', 'Visualizar relatórios e indicadores'),
+    ('audit.read', 'Visualizar auditoria', 'Visualizar eventos sensíveis de auditoria'),
+    ('loyalty.manage', 'Gestão de fidelidade', 'Configurar regras e recompensas de fidelidade'),
     ('loyalty.use', 'Utilizar fidelidade', 'Resgatar ou aplicar pontos de fidelidade'),
     ('finance.read', 'Visualizar financeiro', 'Visualizar dados financeiros')
   on conflict (code) do update
@@ -1803,22 +1962,160 @@ create or replace function public.has_permission(
   p_permission_code text
 )
 returns boolean
-language sql
+language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_enabled boolean;
+begin
+  select coalesce(crp.is_enabled, rp.permission_id is not null, false)
+  into v_enabled
+  from public.clinic_memberships cm
+  join public.permissions p
+    on p.code = p_permission_code
+  left join public.role_permissions rp
+    on rp.role_id = cm.role_id
+   and rp.permission_id = p.id
+  left join public.clinic_role_permissions crp
+    on crp.clinic_id = cm.clinic_id
+   and crp.role_id = cm.role_id
+   and crp.permission_id = p.id
+  where cm.clinic_id = p_clinic_id
+    and cm.user_id = auth.uid()
+    and cm.status = 'active'
+  limit 1;
+
+  return coalesce(v_enabled, false);
+end;
+$$;
+
+create or replace function public.set_clinic_role_permission(
+  p_clinic_id uuid,
+  p_role_id uuid,
+  p_permission_code text,
+  p_enabled boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_role public.roles%rowtype;
+  v_permission public.permissions%rowtype;
+  v_base_enabled boolean := false;
+  v_previous_override boolean;
+  v_previous_effective boolean := false;
+begin
+  if v_actor is null then
+    raise exception 'Autenticação obrigatória para editar permissões';
+  end if;
+
+  if p_clinic_id is null or p_role_id is null or nullif(btrim(p_permission_code), '') is null then
+    raise exception 'Clínica, papel e permissão são obrigatórios';
+  end if;
+
+  if not public.has_permission(p_clinic_id, 'users.manage') then
+    raise exception 'Permissão negada para editar permissões desta clínica';
+  end if;
+
+  select *
+  into v_role
+  from public.roles
+  where id = p_role_id
+  limit 1;
+
+  if not found then
+    raise exception 'Papel nao encontrado';
+  end if;
+
+  select *
+  into v_permission
+  from public.permissions
+  where code = p_permission_code
+  limit 1;
+
+  if not found then
+    raise exception 'Permissão não encontrada';
+  end if;
+
+  if v_role.code = 'ADMIN' and p_permission_code in ('clinic.manage', 'users.manage') and p_enabled = false then
+    raise exception 'Os acessos principais do administrador não podem ser removidos';
+  end if;
+
   select exists (
     select 1
-    from public.clinic_memberships cm
-    join public.role_permissions rp
-      on rp.role_id = cm.role_id
-    join public.permissions p
-      on p.id = rp.permission_id
-    where cm.clinic_id = p_clinic_id
-      and cm.user_id = auth.uid()
-      and cm.status = 'active'
-      and p.code = p_permission_code
-  );
+    from public.role_permissions
+    where role_id = p_role_id
+      and permission_id = v_permission.id
+  )
+  into v_base_enabled;
+
+  select is_enabled
+  into v_previous_override
+  from public.clinic_role_permissions
+  where clinic_id = p_clinic_id
+    and role_id = p_role_id
+    and permission_id = v_permission.id;
+
+  v_previous_effective := coalesce(v_previous_override, v_base_enabled, false);
+
+  if p_enabled = v_base_enabled then
+    delete from public.clinic_role_permissions
+    where clinic_id = p_clinic_id
+      and role_id = p_role_id
+      and permission_id = v_permission.id;
+  else
+    insert into public.clinic_role_permissions (
+      clinic_id,
+      role_id,
+      permission_id,
+      is_enabled,
+      created_by,
+      updated_by
+    )
+    values (
+      p_clinic_id,
+      p_role_id,
+      v_permission.id,
+      p_enabled,
+      v_actor,
+      v_actor
+    )
+    on conflict (clinic_id, role_id, permission_id)
+    do update set
+      is_enabled = excluded.is_enabled,
+      updated_by = excluded.updated_by,
+      updated_at = now();
+  end if;
+
+  if v_previous_effective is distinct from p_enabled then
+    insert into public.audit_events (
+      clinic_id,
+      actor_user_id,
+      event_type,
+      entity_type,
+      entity_id,
+      payload
+    )
+    values (
+      p_clinic_id,
+      v_actor,
+      'permissions.role_permission_changed',
+      'permissions',
+      v_permission.id,
+      jsonb_build_object(
+        'role_id', p_role_id,
+        'role_code', v_role.code,
+        'permission_code', v_permission.code,
+        'enabled', p_enabled,
+        'base_enabled', v_base_enabled
+      )
+    );
+  end if;
+end;
 $$;
 
 create or replace function public.guard_quote_conversion_permission()
@@ -1833,7 +2130,7 @@ begin
      and new.status = 'converted'
      and auth.uid() is not null then
     if not public.has_permission(new.clinic_id, 'quotes.convert') then
-      raise exception 'PermissÃ£o negada para conversÃ£o de orÃ§amento';
+      raise exception 'Permissão negada para conversão de orçamento';
     end if;
   end if;
   return new;
@@ -1927,6 +2224,11 @@ execute function public.set_updated_at();
 
 create trigger trg_permissions_updated_at
 before update on public.permissions
+for each row
+execute function public.set_updated_at();
+
+create trigger trg_clinic_role_permissions_updated_at
+before update on public.clinic_role_permissions
 for each row
 execute function public.set_updated_at();
 
@@ -3054,6 +3356,39 @@ $$;
 grant execute on function public.get_clinic_invitation_context(uuid) to anon, authenticated;
 grant execute on function public.accept_clinic_invitation(uuid) to authenticated;
 
+create or replace function public.sync_my_membership_email(p_email text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_email text := nullif(btrim(p_email), '');
+  v_updated integer := 0;
+begin
+  if v_actor is null then
+    raise exception 'Autenticação obrigatória para atualizar o e-mail do perfil';
+  end if;
+
+  if v_email is null then
+    raise exception 'E-mail obrigatório para sincronizar o perfil';
+  end if;
+
+  update public.clinic_memberships
+  set
+    invited_email = v_email,
+    updated_at = now()
+  where user_id = v_actor
+    and invited_email is distinct from v_email;
+
+  get diagnostics v_updated = row_count;
+  return v_updated;
+end;
+$$;
+
+grant execute on function public.sync_my_membership_email(text) to authenticated;
+
 create or replace function public.enqueue_pending_membership_from_signup()
 returns trigger
 language plpgsql
@@ -3081,11 +3416,15 @@ begin
   end if;
 
   v_requested_role_code := upper(
-    coalesce(new.raw_user_meta_data ->> 'requested_role', 'FUNCIONARIO')
+    coalesce(new.raw_user_meta_data ->> 'requested_role', 'RECEPCAO')
   );
 
-  if v_requested_role_code not in ('ESTAGIARIO', 'FUNCIONARIO') then
-    v_requested_role_code := 'FUNCIONARIO';
+  if v_requested_role_code in ('FUNCIONARIO', 'ESTAGIARIO') then
+    v_requested_role_code := 'RECEPCAO';
+  end if;
+
+  if v_requested_role_code not in ('RECEPCAO', 'VETERINARIO', 'BANHO_TOSA', 'FINANCEIRO', 'ADMIN') then
+    v_requested_role_code := 'RECEPCAO';
   end if;
 
   select id
@@ -3098,12 +3437,12 @@ begin
     select id
     into v_role_id
     from public.roles
-    where code = 'FUNCIONARIO'
+    where code = 'RECEPCAO'
     limit 1;
   end if;
 
   if v_role_id is null then
-    raise exception 'Role FUNCIONARIO não configurada';
+    raise exception 'Role RECEPCAO não configurada';
   end if;
 
   insert into public.clinic_memberships (
@@ -3141,3 +3480,5 @@ begin
   return new;
 end;
 $$;
+
+

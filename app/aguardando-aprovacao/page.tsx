@@ -58,14 +58,11 @@ export default async function WaitingApprovalPage() {
   }
 
   const status: MembershipStatus = membership?.status ?? "invited";
-  const roleName =
-    firstRelationItem(membership?.roles ?? null)?.name ?? "Funcionário";
+  const roleName = firstRelationItem(membership?.roles ?? null)?.name ?? "Funcionário";
   const clinicName = firstRelationItem(membership?.clinics ?? null)?.name ?? "clínica";
   const requestedAt = formatDate(membership?.created_at ?? null);
 
-  const statusLabel =
-    status === "revoked" ? "Acesso revogado" : "Aguardando aprovação";
-
+  const statusLabel = status === "revoked" ? "Acesso revogado" : "Aguardando aprovação";
   const statusVariant = status === "revoked" ? "red" : "orange";
 
   const message =

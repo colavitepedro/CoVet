@@ -5,6 +5,7 @@ export interface ActiveClinicOption {
   clinicId: string;
   clinicName: string;
   roleId: string;
+  roleCode?: string;
   roleName: string;
   themeId: string;
   activatedAt: string | null;

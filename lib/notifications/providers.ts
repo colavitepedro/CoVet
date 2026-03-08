@@ -62,7 +62,7 @@ async function dispatchEmail(job: NotificationJobRecord): Promise<NotificationDi
     return {
       provider: "resend",
       status: "failed",
-      error: "Credenciais de e-mail não configuradas"
+      error: "Credenciais de e-mail não configuradas."
     };
   }
 
@@ -94,7 +94,7 @@ async function dispatchEmail(job: NotificationJobRecord): Promise<NotificationDi
       provider: "resend",
       status: "failed",
       payload: responsePayload,
-      error: String(responsePayload.message ?? "Falha ao enviar e-mail")
+      error: String(responsePayload.message ?? "Falha ao enviar e-mail.")
     };
   }
 
@@ -115,7 +115,7 @@ async function dispatchWhatsapp(job: NotificationJobRecord): Promise<Notificatio
     return {
       provider: "twilio-whatsapp",
       status: "failed",
-      error: "Credenciais de WhatsApp não configuradas"
+      error: "Credenciais de WhatsApp não configuradas."
     };
   }
 
@@ -144,7 +144,7 @@ async function dispatchWhatsapp(job: NotificationJobRecord): Promise<Notificatio
       provider: "twilio-whatsapp",
       status: "failed",
       payload,
-      error: String(payload.message ?? "Falha ao enviar WhatsApp")
+      error: String(payload.message ?? "Falha ao enviar WhatsApp.")
     };
   }
 

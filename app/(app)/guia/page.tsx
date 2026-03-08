@@ -34,68 +34,68 @@ interface GuideChapter {
   modules: GuideModule[];
 }
 
-
 const guideChapters: GuideChapter[] = [
   {
     id: "capitulo-1",
     number: 1,
-    title: "Lógica geral do sistema",
-    summary: "Entenda como o CoVet está organizado antes de sair clicando pelos menus.",
-    goal: "Mostrar a ordem certa de uso para que a equipe não misture cadastro, execução e conferência.",
-    whenToUse: "Leia este capítulo primeiro, especialmente em treinamento de novos usuários.",
+    title: "Navegação e fluxo geral",
+    summary: "Entenda onde cada tipo de trabalho deve acontecer.",
+    goal: "Evitar que cadastro, operação, financeiro e gestão sejam usados fora de contexto.",
+    whenToUse: "Leia primeiro, principalmente em treinamento e implantação.",
     chapterFlow: [
-      "A sidebar está dividida por função: Operação, Cadastros, Financeiro, Gestão, Configurações e Ajuda.",
-      "Cada tela tem objetivo próprio. O melhor uso acontece quando você abre o módulo certo para a etapa certa.",
-      "Listagens podem ser filtradas, exportadas e agora também recolhidas para reduzir ruído visual."
+      "A sidebar separa a rotina por etapa de trabalho.",
+      "A barra superior acelera busca, alertas e ações rápidas.",
+      "Filtros, listagens e exportações sempre seguem o recorte atual da tela."
     ],
     modules: [
       {
-        id: "fundamentos-sidebar",
-        title: "Sidebar e navegação",
-        summary: "A sidebar é o mapa do sistema.",
-        purpose: "Separar o que é rotina clínica, cadastro, financeiro e administração.",
-        howItWorks: "Você deve navegar pela área que representa a etapa atual do trabalho. Cadastros servem para base. Operação serve para executar. Financeiro serve para proposta, fechamento e leitura. Gestão serve para análise e controle.",
+        id: "sidebar",
+        title: "Sidebar",
+        summary: "Mapa principal do sistema.",
+        purpose: "Separar cadastro, operação, financeiro, gestão e configuração.",
+        howItWorks: "Cada grupo da sidebar representa uma etapa. Cadastros preparam a base. Operação executa a rotina. Financeiro organiza proposta e leitura monetária. Gestão e Configurações servem para controle.",
         workflow: [
-          "Abra Cadastros quando precisar criar ou corrigir base.",
-          "Abra Operação quando a rotina estiver acontecendo agora.",
-          "Abra Financeiro quando o assunto for proposta, conversão ou leitura monetária.",
-          "Abra Gestão e Configurações quando precisar auditar, medir ou administrar acesso."
+          "Abra Cadastros para criar ou corrigir base.",
+          "Abra Operação para executar a rotina do dia.",
+          "Abra Financeiro para proposta, caixa e relatórios.",
+          "Abra Gestão e Configurações para análise e administração."
         ],
         attention: [
-          "Não use um módulo analítico para tentar operar a rotina.",
-          "Se ficar em dúvida, pense em qual etapa do processo você está."
+          "Não use uma tela analítica para operar a rotina.",
+          "Sempre pense em qual etapa do processo você está."
         ]
       },
       {
-        id: "fundamentos-filtros",
-        title: "Filtros, listagens e status",
-        summary: "Quase toda tela usa a mesma lógica de busca e filtragem.",
-        purpose: "Ajudar a equipe a trabalhar com recortes menores e mais confiáveis.",
-        howItWorks: "Você filtra por status, período, texto ou contexto operacional e a tela passa a mostrar apenas o subconjunto que interessa. A exportação e o total da listagem acompanham esse recorte.",
+        id: "topbar",
+        title: "Barra superior",
+        summary: "Busca global, alertas e atalhos.",
+        purpose: "Localizar registros e agir rápido sem navegar por várias telas.",
+        howItWorks: "A busca encontra clientes, pets, agendamentos e orçamentos. O sino mostra convites e falhas de envio. O raio concentra ações rápidas.",
         workflow: [
-          "Defina o período ou status antes de analisar volumes.",
-          "Use a busca textual para localizar rapidamente o registro certo.",
-          "Recolha a listagem quando quiser focar no formulário ou no resumo superior."
+          "Use a busca quando já souber o que procura.",
+          "Abra o sino para revisar o que precisa atenção.",
+          "Use ações rápidas para iniciar fluxos sem sair da tela atual."
         ],
         attention: [
-          "Se exportar com filtro errado, o PDF ou CSV também sairá errado.",
-          "Status não é decorativo. Ele altera o que a equipe entende como pendente, em andamento ou concluído."
+          "A busca acelera localização, mas a conferência final deve ser feita na tela de origem.",
+          "Alertas ignorados viram pendência operacional."
         ]
       },
       {
-        id: "fundamentos-rastreabilidade",
-        title: "Registro e rastreabilidade",
-        summary: "O sistema foi desenhado para preservar histórico, não para apagar contexto.",
-        purpose: "Garantir que a clínica saiba o que foi feito, por quem e em qual momento.",
-        howItWorks: "Cancelamentos, remarcações, reaberturas, movimentações de estoque, envios de orçamento e alterações relevantes deixam rastro. Isso alimenta auditoria, relatórios e conferência operacional.",
+        id: "filtros",
+        title: "Filtros, listagens e exportação",
+        summary: "Quase todo módulo usa essa mesma lógica.",
+        purpose: "Trabalhar com recortes confiáveis e reduzir poluição visual.",
+        howItWorks: "A listagem responde a texto, período, status e contexto. Em várias telas ela pode ser recolhida. As exportações acompanham o filtro ativo.",
         workflow: [
-          "Preencha motivo quando a tela exigir explicação.",
-          "Atualize status conforme a execução real, não por conveniência.",
-          "Use Auditoria se precisar confirmar uma mudança sensível."
+          "Defina período e status antes de interpretar volume.",
+          "Use a busca textual para achar o registro certo.",
+          "Recolha a listagem quando quiser focar no formulário.",
+          "Exporte somente depois de revisar o recorte."
         ],
         attention: [
-          "Evite atalhos manuais fora da ordem real do processo.",
-          "Dados incompletos viram ruído nos relatórios e conflitos no atendimento."
+          "Filtro errado gera exportação errada.",
+          "Status altera a leitura da fila e do processo."
         ]
       }
     ]
@@ -104,77 +104,77 @@ const guideChapters: GuideChapter[] = [
     id: "capitulo-2",
     number: 2,
     title: "Base cadastral",
-    summary: "Tudo começa aqui: cliente, pet, catálogo e estoque.",
-    goal: "Garantir que a operação use registros corretos e não trabalhe em cima de base improvisada.",
-    whenToUse: "Sempre que um tutor, pet, produto, serviço ou item de estoque ainda não existir ou precisar correção.",
+    summary: "Cliente, pet, catálogo, grooming e estoque começam aqui.",
+    goal: "Garantir que a operação use registros corretos e completos.",
+    whenToUse: "Sempre que um dado-base não existir ou precisar correção.",
     chapterFlow: [
-      "Primeiro confirme se o registro já existe.",
-      "Depois corrija ou cadastre o que estiver faltando.",
-      "Só então avance para agenda, atendimento, vacina, exame ou orçamento."
+      "Pesquise antes de cadastrar.",
+      "Corrija a base antes de operar.",
+      "Só depois avance para agenda, atendimento ou orçamento."
     ],
     modules: [
       {
         id: "clientes",
         title: "Clientes",
-        summary: "Cadastro de tutores e responsáveis.",
-        purpose: "Centralizar identidade, contato e contexto do cliente.",
-        howItWorks: "A tela permite cadastrar, editar, buscar, inativar e reativar clientes. A listagem é a base para localizar quem já existe e evitar duplicidade antes de criar novos registros.",
+        summary: "Cadastro dos tutores e responsáveis.",
+        purpose: "Centralizar identidade e contato do cliente.",
+        howItWorks: "Quase todos os fluxos dependem desse cadastro. Ele deve estar certo para evitar erro em pets, agenda, exames e orçamentos.",
         workflow: [
-          "Pesquise o nome, telefone, e-mail ou documento antes de cadastrar.",
-          "Se não existir, cadastre nome, documento, telefone e observações.",
-          "Se já existir, edite o registro em vez de criar outro."
+          "Pesquise nome, telefone, e-mail ou documento.",
+          "Cadastre ou corrija o registro.",
+          "Use inativação quando necessário, sem duplicar cadastro."
         ],
         attention: [
-          "Documento e telefone ajudam a evitar cadastro duplicado.",
-          "Inativar preserva histórico; não use duplicação como correção."
+          "Documento e telefone ajudam a evitar duplicidade.",
+          "Cadastro errado contamina todo o restante do processo."
         ]
       },
       {
         id: "pets",
         title: "Pets",
-        summary: "Cadastro dos pacientes vinculados ao tutor.",
-        purpose: "Conectar o animal ao responsável certo e preparar a base clínica.",
-        howItWorks: "Todo pet precisa estar ligado a um cliente. A tela permite cadastrar dados do pet, pesquisar a base, editar status e navegar para o tutor vinculado.",
+        summary: "Cadastro do paciente.",
+        purpose: "Vincular o animal ao tutor correto e preparar a base clínica.",
+        howItWorks: "Todo pet depende de um cliente válido. Esse vínculo impacta agenda, atendimento, orçamento e histórico clínico.",
         workflow: [
           "Selecione o tutor correto.",
-          "Cadastre nome, espécie, raça, nascimento, peso e observações relevantes.",
-          "Use a listagem para revisar e ajustar o cadastro sempre que necessário."
+          "Cadastre nome, espécie, raça e observações relevantes.",
+          "Revise o vínculo antes de salvar."
         ],
         attention: [
-          "Se o tutor estiver errado, todo o fluxo comercial e clínico também ficará errado.",
-          "Confirme nome e espécie antes de salvar para evitar duplicidade."
+          "Tutor errado quebra o fluxo clínico e comercial.",
+          "Confirme nome e espécie antes de concluir."
         ]
       },
       {
         id: "catalogo",
-        title: "Produtos e Serviços",
+        title: "Produtos, serviços e Banho e Tosa",
         summary: "Base comercial da clínica.",
-        purpose: "Definir o que pode ser vendido, cobrado, empacotado ou resgatado.",
-        howItWorks: "O módulo concentra catálogo, pacotes e fidelidade. Produtos podem controlar estoque. Serviços entram em orçamento sem saldo. Pacotes agrupam itens. Fidelidade define regra e recompensas.",
+        purpose: "Definir o que pode ser vendido, orçado, resgatado ou usado no setor de grooming.",
+        howItWorks: "O catálogo diferencia produtos, serviços clínicos e itens próprios de Banho e Tosa. Os itens de grooming ficam separados da clínica, mas continuam integrados com orçamento e fidelidade.",
         workflow: [
-          "Cadastre ou revise produtos e serviços.",
-          "Monte pacotes quando quiser vender combos padronizados.",
-          "Ajuste a regra de fidelidade e as recompensas antes de liberar o uso comercial."
+          "Cadastre itens com a categoria correta.",
+          "Revise preço e descrição antes de liberar o uso.",
+          "Monte pacotes e fidelidade só depois da base estar consistente."
         ],
         attention: [
-          "Preço e unidade devem refletir a operação real.",
-          "Não misture função de estoque com serviço sem controle."
+          "Categoria errada afeta busca, preço e operação.",
+          "Não trate item de grooming como serviço clínico comum."
         ]
       },
       {
         id: "estoque",
         title: "Estoque",
-        summary: "Controle de posição e movimentações.",
-        purpose: "Registrar entradas, saídas e ajustes com contexto auditável.",
-        howItWorks: "A tela mostra a posição atual e o histórico recente. Movimentações afetam o saldo dos itens rastreados e devem sempre informar o tipo e o motivo.",
+        summary: "Saldo e movimentações auditáveis.",
+        purpose: "Controlar entrada, saída e ajuste dos itens rastreados.",
+        howItWorks: "A tela mostra posição atual e histórico recente. Cada movimento precisa de tipo e motivo para manter rastreabilidade.",
         workflow: [
-          "Consulte a posição atual antes de consumir ou ajustar itens.",
-          "Registre a movimentação correta: entrada, saída ou ajuste.",
-          "Revise o histórico quando precisar conferir divergências."
+          "Consulte o saldo atual.",
+          "Registre a movimentação correta.",
+          "Revise o histórico quando houver divergência."
         ],
         attention: [
           "Ajuste sem motivo vira problema de rastreabilidade.",
-          "Estoque precisa conversar com o catálogo; não trate os dois como mundos separados."
+          "Estoque e catálogo devem permanecer coerentes."
         ]
       }
     ]
@@ -183,144 +183,79 @@ const guideChapters: GuideChapter[] = [
     id: "capitulo-3",
     number: 3,
     title: "Operação diária",
-    summary: "Aqui a rotina da clínica acontece de verdade.",
-    goal: "Explicar qual módulo abrir em cada momento do atendimento, da agenda ao acompanhamento clínico.",
-    whenToUse: "Durante o expediente, quando a equipe estiver planejando, executando ou registrando atendimento e serviços.",
+    summary: "É aqui que a rotina clínica e de grooming acontece.",
+    goal: "Mostrar qual módulo usar em cada momento do expediente.",
+    whenToUse: "Durante o turno, enquanto a equipe estiver executando a rotina.",
     chapterFlow: [
-      "Use Dashboard para leitura rápida do momento.",
-      "Use Agenda ou Banho e Tosa para organizar a fila.",
-      "Use Calendário para enxergar capacidade e distribuição.",
-      "Use Atendimentos, Internação, Vacinas e Exames para registrar a execução real."
+      "Use Dashboard para leitura rápida.",
+      "Use Agenda e Banho e Tosa para organizar a fila.",
+      "Use Atendimentos, Internação, Vacinas e Exames para registrar execução real."
     ],
     modules: [
       {
         id: "dashboard",
         title: "Dashboard",
-        summary: "Visão resumida do que está acontecendo agora.",
-        purpose: "Dar uma leitura executiva do turno antes de entrar em telas específicas.",
-        howItWorks: "O dashboard reúne indicadores e listas de apoio. Ele é bom para leitura, priorização e percepção de gargalo, mas não substitui os módulos operacionais.",
+        summary: "Visão rápida do momento atual.",
+        purpose: "Identificar prioridades antes de entrar em módulos específicos.",
+        howItWorks: "É uma tela de leitura. Ela concentra indicadores e listas de apoio, mas não substitui a tela operacional de origem.",
         workflow: [
           "Abra no início do turno.",
-          "Leia os principais números e listas.",
-          "Entre no módulo operacional correspondente para agir."
+          "Identifique gargalos e prioridades.",
+          "Entre no módulo certo para agir."
         ],
         attention: [
-          "O dashboard serve para enxergar, não para cadastrar.",
-          "Se algo parecer estranho, confirme na tela de origem."
+          "Dashboard serve para enxergar, não para operar tudo.",
+          "Confirme na tela de origem se algo parecer estranho."
         ]
       },
       {
         id: "agenda",
         title: "Agenda",
-        summary: "Controle dos agendamentos gerais da clínica.",
-        purpose: "Criar, remarcar, cancelar, reabrir e exportar compromissos.",
-        howItWorks: "A agenda trabalha com filtros, visões em quadro/lista/linha do tempo e ações rápidas por registro. Tudo que você vê depende do recorte de período, status, fila, profissional e tipo.",
+        summary: "Controle dos compromissos clínicos.",
+        purpose: "Criar, remarcar, cancelar, reabrir e exportar agendamentos.",
+        howItWorks: "A agenda usa filtros, quadro, lista e linha do tempo. O que aparece depende do recorte escolhido.",
         workflow: [
           "Defina o recorte com filtros.",
           "Crie ou ajuste o agendamento.",
           "Atualize o status conforme a execução real.",
-          "Exporte quando precisar compartilhar ou arquivar o recorte."
+          "Exporte quando precisar compartilhar ou arquivar."
         ],
         attention: [
-          "Remarcação e cancelamento devem refletir o que realmente aconteceu.",
-          "Use a visão em quadro para operar rápido e a lista para conferência."
+          "Cancelamento e remarcação devem refletir o que realmente aconteceu.",
+          "A visão em quadro é melhor para operar; a lista ajuda a conferir."
         ]
       },
       {
-        id: "banho-e-tosa",
+        id: "grooming",
         title: "Banho e Tosa",
-        summary: "Operação específica do setor de grooming.",
-        purpose: "Separar a rotina de banho e tosa da agenda clínica geral.",
-        howItWorks: "O módulo segue a lógica da agenda, mas já entra com o tipo fixo de serviço de grooming. Isso reduz erro operacional e deixa a fila do setor mais limpa.",
+        summary: "Fluxo próprio do setor de grooming.",
+        purpose: "Operar o setor sem misturar com a agenda clínica.",
+        howItWorks: "O módulo trabalha com composições como Banho, Tosa ou Banho e Tosa, usando itens próprios de grooming e mantendo integração com orçamento e fidelidade.",
         workflow: [
-          "Abra a tela do setor na sidebar.",
-          "Cadastre o serviço com tutor, pet, profissional e horário.",
-          "Acompanhe por status: Agendado, Em execução, Finalizado e Cancelado."
+          "Cadastre tutor, pet, profissional e horário.",
+          "Escolha a composição correta do atendimento.",
+          "Selecione somente os itens de grooming que fazem sentido.",
+          "Acompanhe pelos status do setor."
         ],
         attention: [
-          "Não há necessidade de escolher tipo manualmente; o módulo já nasce focado.",
-          "Use filtros por profissional e status para equilibrar carga de trabalho."
+          "Banho e Tosa não deve ser tratado como serviço clínico genérico.",
+          "Preço e composição devem refletir o serviço real prestado."
         ]
       },
       {
-        id: "calendario",
-        title: "Calendário",
-        summary: "Planejamento visual por mês e por dia.",
-        purpose: "Enxergar ocupação, picos, conflitos e distribuição de eventos.",
-        howItWorks: "A tela mensal mostra volume e prévia por dia. A visão do dia detalha os eventos selecionados. É uma tela de planejamento e leitura, não de execução detalhada.",
+        id: "clinica",
+        title: "Atendimentos, Internação, Vacinas e Exames",
+        summary: "Registro clínico da execução real.",
+        purpose: "Manter prontuário, evolução, ciclo vacinal e fluxo laboratorial organizados.",
+        howItWorks: "Essas telas registram o que foi executado. Agenda organiza compromisso; aqui a equipe registra o que aconteceu de fato.",
         workflow: [
-          "Navegue entre meses e dias.",
-          "Aplique filtros por origem.",
-          "Abra a agenda do dia quando quiser sair do planejamento e entrar na execução."
+          "Filtre o caso ou fila correta.",
+          "Registre evolução, coleta, aplicação ou conclusão.",
+          "Atualize o status conforme a realidade."
         ],
         attention: [
-          "Calendário é ótimo para planejamento, mas Agenda é melhor para operar.",
-          "Revise filtros antes de exportar a visão mensal ou diária."
-        ]
-      },
-      {
-        id: "atendimentos",
-        title: "Atendimentos",
-        summary: "Execução clínica e prontuário do atendimento.",
-        purpose: "Registrar o que aconteceu com o paciente no fluxo clínico.",
-        howItWorks: "A fila de atendimentos organiza pacientes por status e tipo. Ao selecionar um atendimento, a equipe registra notas clínicas e acompanha rastreabilidade do caso na própria tela.",
-        workflow: [
-          "Filtre a fila certa.",
-          "Inicie o atendimento quando o paciente entrar.",
-          "Lance notas clínicas e acompanhe histórico.",
-          "Conclua, cancele ou reabra conforme a evolução."
-        ],
-        attention: [
-          "Não escreva no prontuário sem antes confirmar o atendimento selecionado.",
-          "Agenda cria o compromisso; Atendimentos registra a execução clínica."
-        ]
-      },
-      {
-        id: "internacao",
-        title: "Internação",
-        summary: "Acompanhamento contínuo do paciente internado.",
-        purpose: "Organizar pacientes em observação ou internação com clareza de status.",
-        howItWorks: "A tela ajuda a filtrar por período, status e tipo, mantendo visível quem está internado, previsto, de alta ou cancelado. Também concentra registro de evolução e conduta.",
-        workflow: [
-          "Localize o paciente pelo filtro.",
-          "Revise janela clínica e contexto recente.",
-          "Atualize a evolução sempre que houver mudança relevante."
-        ],
-        attention: [
-          "A troca de plantão depende de registro objetivo e atualizado.",
-          "Internação desatualizada gera risco operacional real."
-        ]
-      },
-      {
-        id: "vacinas",
-        title: "Vacinas",
-        summary: "Controle do ciclo vacinal.",
-        purpose: "Registrar aplicação, atraso, cancelamento e próxima dose.",
-        howItWorks: "Cada registro vacinal acompanha paciente, tutor, produto, lote, datas e status. A listagem ajuda a localizar pendências e a manter o ciclo organizado.",
-        workflow: [
-          "Cadastre o registro vacinal com contexto completo.",
-          "Aplique a dose ou marque atraso conforme a situação real.",
-          "Use a base para revisar o que está pendente ou concluído."
-        ],
-        attention: [
-          "Lote e próxima dose são críticos para rastreabilidade.",
-          "Não marque aplicada sem execução real."
-        ]
-      },
-      {
-        id: "exames",
-        title: "Exames",
-        summary: "Controle do pedido até o resultado.",
-        purpose: "Dar visibilidade ao fluxo laboratorial e aos prazos.",
-        howItWorks: "A equipe registra o exame, atualiza coleta, processamento e conclusão e usa a base para cobrar pendências e revisar datas previstas.",
-        workflow: [
-          "Cadastre o exame com categoria e laboratório.",
-          "Atualize o status conforme coleta e processamento.",
-          "Conclua somente quando o resultado estiver realmente disponível."
-        ],
-        attention: [
-          "Previsão errada de resultado gera retrabalho no contato com tutor.",
-          "Não use o status concluído como atalho operacional."
+          "Não use status concluído como atalho.",
+          "Registros clínicos desatualizados geram risco operacional."
         ]
       }
     ]
@@ -329,13 +264,13 @@ const guideChapters: GuideChapter[] = [
     id: "capitulo-4",
     number: 4,
     title: "Comercial e financeiro",
-    summary: "Do orçamento ao fechamento do período.",
-    goal: "Explicar como o sistema trata proposta comercial, conversão e leitura financeira.",
-    whenToUse: "Quando houver proposta para cliente, necessidade de acompanhamento comercial ou conferência financeira.",
+    summary: "Da proposta comercial ao fechamento do período.",
+    goal: "Organizar proposta, envio, fidelidade e leitura financeira.",
+    whenToUse: "Quando houver negociação com o cliente ou conferência monetária.",
     chapterFlow: [
       "Monte o orçamento primeiro.",
-      "Oficialize e envie quando ele estiver pronto.",
-      "Converta só depois do aceite confirmado.",
+      "Oficialize e envie depois da revisão.",
+      "Converta só após o aceite do cliente.",
       "Use Caixa e Relatórios para leitura consolidada."
     ],
     modules: [
@@ -343,49 +278,48 @@ const guideChapters: GuideChapter[] = [
         id: "orcamentos",
         title: "Orçamentos",
         summary: "Pipeline comercial completo.",
-        purpose: "Criar proposta, montar itens, enviar ao cliente e acompanhar o aceite.",
-        howItWorks: "O orçamento nasce como rascunho, recebe itens, pode ser oficializado, enviado, aprovado, rejeitado ou convertido. O módulo também concentra PDF e histórico de envio.",
+        purpose: "Criar proposta, enviar, acompanhar aceite e converter.",
+        howItWorks: "O orçamento nasce como rascunho, mantém snapshot do contexto, pode ser enviado por e-mail ou WhatsApp e gera PDF com responsável emissor e assinatura.",
         workflow: [
-          "Crie o rascunho com cliente, pet, título, validade e observações.",
-          "Adicione itens com quantidade, preço e desconto.",
-          "Oficialize quando a proposta estiver pronta.",
-          "Envie por WhatsApp ou e-mail e acompanhe o histórico.",
+          "Crie o rascunho com cliente, pet, título e validade.",
+          "Adicione itens e revise o total.",
+          "Oficialize e envie a proposta.",
           "Converta apenas após confirmação do cliente."
         ],
         attention: [
-          "Rascunho é área de trabalho; envio oficial deve acontecer só quando o conteúdo estiver revisado.",
-          "Converter cedo demais distorce a leitura comercial e financeira."
+          "Rascunho é área de trabalho, não versão final.",
+          "Converter antes do aceite distorce a leitura comercial."
         ]
       },
       {
-        id: "caixa",
-        title: "Caixa",
-        summary: "Leitura monetária da operação.",
-        purpose: "Conferir realizado, em aberto e fechamento diário.",
-        howItWorks: "A tela resume o período e mostra a base financeira por orçamento. Ela não é para editar proposta, mas para ler e conferir o reflexo financeiro do processo comercial.",
+        id: "fidelidade",
+        title: "Fidelidade",
+        summary: "Pontos, recompensas e créditos administrativos.",
+        purpose: "Dar previsibilidade comercial ao programa de benefícios.",
+        howItWorks: "A fidelidade registra earn, resgate, expiração e crédito manual de pontos feito por administrador, sempre com rastreabilidade.",
         workflow: [
-          "Filtre o período e o status desejado.",
-          "Leia o fechamento diário.",
-          "Use a tabela para auditar registro por registro quando necessário."
+          "Configure regra e recompensas.",
+          "Acompanhe saldo e lançamentos.",
+          "Use crédito manual apenas com justificativa."
         ],
         attention: [
-          "Caixa interpreta a operação; não substitui o módulo de Orçamentos.",
-          "Divergência financeira deve ser investigada na origem do orçamento."
+          "Crédito sem motivo enfraquece auditoria.",
+          "A regra precisa ser consistente com a política comercial."
         ]
       },
       {
-        id: "relatorios",
-        title: "Relatórios",
-        summary: "Leitura consolidada por tema.",
-        purpose: "Comparar períodos, gerar análise e trabalhar com exportação de recortes.",
-        howItWorks: "A tela muda de acordo com a aba ativa. Cada aba possui filtros próprios e um resultado detalhado que consolida agenda, comercial, estoque ou auditoria.",
+        id: "financeiro",
+        title: "Caixa e Relatórios",
+        summary: "Leitura monetária e análise consolidada.",
+        purpose: "Conferir fechamento e interpretar o resultado da operação.",
+        howItWorks: "Caixa lê o reflexo financeiro do processo. Relatórios consolidam dados por tema e período para análise gerencial.",
         workflow: [
-          "Escolha a aba do tema correto.",
-          "Aplique período e filtros.",
-          "Leia o consolidado e exporte quando necessário."
+          "Filtre o período certo.",
+          "Leia o fechamento e o consolidado.",
+          "Volte ao registro de origem quando houver divergência."
         ],
         attention: [
-          "Sempre confirme a aba ativa antes de interpretar o resultado.",
+          "Caixa não substitui Orçamentos.",
           "Relatório bom depende de operação bem registrada."
         ]
       }
@@ -394,63 +328,80 @@ const guideChapters: GuideChapter[] = [
   {
     id: "capitulo-5",
     number: 5,
-    title: "Gestão e administração",
-    summary: "Leitura gerencial, auditoria e governança do ambiente.",
-    goal: "Mostrar como acompanhar performance e controlar acesso sem confundir isso com operação diária.",
-    whenToUse: "Quando a liderança precisar medir, investigar, revisar acesso ou ajustar parâmetros da clínica.",
+    title: "Gestão, acessos e segurança",
+    summary: "Indicadores, auditoria, convites, permissões e conta do usuário.",
+    goal: "Administrar a clínica, investigar eventos e manter acessos sob controle.",
+    whenToUse: "Quando a liderança ou o próprio usuário precisar revisar segurança, acessos ou histórico.",
     chapterFlow: [
-      "Use Indicadores para leitura rápida.",
+      "Use Indicadores para leitura executiva.",
       "Use Auditoria quando precisar confirmar fatos e mudanças.",
-      "Use Sistema para administrar clínica, equipe, convites e permissões."
+      "Use Sistema para convites, permissões e dados da clínica.",
+      "Use Meu Perfil para atualizar seus próprios dados."
     ],
     modules: [
       {
         id: "indicadores",
         title: "Indicadores",
-        summary: "Leitura executiva da performance.",
-        purpose: "Dar visão resumida dos pontos que merecem atenção da gestão.",
-        howItWorks: "Os indicadores reúnem métricas e listas de apoio para leitura rápida. Eles são bons para detectar desvio, atraso, concentração ou queda, mas a análise final deve voltar à tela de origem.",
+        summary: "Visão rápida da performance.",
+        purpose: "Detectar gargalos, atrasos e desvios.",
+        howItWorks: "Indicadores mostram sintomas e tendências. A ação corretiva sempre volta para a tela de origem.",
         workflow: [
-          "Abra os indicadores com o período certo.",
-          "Identifique o KPI que precisa atenção.",
+          "Abra com o período correto.",
+          "Identifique o KPI relevante.",
           "Volte ao módulo de origem para agir."
         ],
         attention: [
-          "Indicador mostra sintoma; a correção acontece no processo.",
-          "Não tome decisão relevante sem validar contexto operacional."
+          "Indicador mostra sintoma; não substitui análise operacional.",
+          "Valide contexto antes de tomar decisão."
         ]
       },
       {
         id: "auditoria",
         title: "Auditoria",
-        summary: "Trilha de eventos sensíveis do sistema.",
+        summary: "Trilha de eventos sensíveis.",
         purpose: "Confirmar quem fez o quê, quando e em qual entidade.",
-        howItWorks: "A tela permite filtrar eventos, entidades e texto livre. O payload ajuda a entender mudanças específicas e reconstruir o histórico de uma ação importante.",
+        howItWorks: "A tela filtra eventos, entidades e texto livre. O resumo facilita a leitura e o payload completo segue disponível para investigação mais técnica.",
         workflow: [
           "Filtre por evento, entidade ou busca livre.",
-          "Compare ator, data, entidade e payload.",
-          "Leve a conclusão de volta ao módulo operacional quando precisar corrigir algo."
+          "Compare ator, data e resumo.",
+          "Abra o payload completo quando necessário."
         ],
         attention: [
-          "Auditoria é prova de trilha, não substituto do processo.",
-          "Quanto mais objetivo o filtro, mais rápida a investigação."
+          "Auditoria é trilha de prova, não substituto do processo.",
+          "Filtro objetivo acelera a investigação."
         ]
       },
       {
         id: "configuracoes",
         title: "Sistema",
         summary: "Administração da clínica e dos usuários.",
-        purpose: "Manter dados institucionais, acessos e permissões sob controle.",
-        howItWorks: "A tela concentra perfil da clínica, temas, dados usados em documentos, convites, usuários ativos, pendentes, revogados e matriz de permissões.",
+        purpose: "Manter dados da clínica, convites e permissões sob controle.",
+        howItWorks: "Essa área concentra perfil institucional, remetente comercial, convites por e-mail, aprovações, revogações e matriz de permissões.",
         workflow: [
-          "Atualize os dados institucionais da clínica quando houver mudança.",
-          "Emita convites para novos usuários.",
-          "Aprove, revogue ou reative acessos quando necessário.",
-          "Revise papéis e permissões periodicamente."
+          "Atualize dados institucionais quando houver mudança.",
+          "Envie convites para novos usuários.",
+          "Aprove, revogue ou ajuste acessos quando necessário.",
+          "Revise permissões periodicamente."
         ],
         attention: [
           "Permissão excessiva aumenta risco operacional.",
-          "Revogar acesso preserva trilha histórica e evita perda de contexto."
+          "Revogar acesso preserva histórico sem perder rastreabilidade."
+        ]
+      },
+      {
+        id: "meu-perfil",
+        title: "Meu Perfil e recuperação de acesso",
+        summary: "Atualização da própria conta.",
+        purpose: "Permitir que cada usuário mantenha seus dados e senha atualizados.",
+        howItWorks: "O usuário pode alterar nome, telefone, e-mail e senha. O identificador técnico é somente informativo. Se esquecer a senha, o fluxo de recuperação começa na tela de login e envia link real por e-mail.",
+        workflow: [
+          "Atualize nome, telefone e e-mail quando necessário.",
+          "Troque a senha pela área de segurança do perfil.",
+          "Use Esqueci minha senha no login se não conseguir acessar."
+        ],
+        attention: [
+          "O identificador técnico do usuário não é editável.",
+          "Troca de e-mail pode exigir confirmação no endereço novo."
         ]
       }
     ]
@@ -470,12 +421,7 @@ const defaultChapterTheme = {
 };
 
 const chapterThemes: Record<string, typeof defaultChapterTheme> = {
-  "capitulo-1": {
-    icon: Waypoints,
-    accent: "#1558b3",
-    soft: "rgba(21, 88, 179, 0.16)",
-    border: "rgba(21, 88, 179, 0.22)"
-  },
+  "capitulo-1": defaultChapterTheme,
   "capitulo-2": {
     icon: Database,
     accent: "#0f7b78",
@@ -523,14 +469,13 @@ export default async function GuiaPage() {
       <PageHeader
         breadcrumbs={["CoVet", "Ajuda", "Guia de uso"]}
         title="Guia de uso do sistema"
-        description={`Manual operacional da ${context.activeMembership.clinicName}, agora estruturado em capítulos para treinamento, consulta e padronização da rotina.`}
+        description={`Manual operacional da ${context.activeMembership.clinicName}, estruturado para treinamento, consulta e padronização da rotina.`}
       />
-
 
       <Card>
         <CardHeader
           title="Capítulos do guia"
-          description="Use os capítulos abaixo como índice principal. Cada um explica o objetivo da área, quando entrar nela e como operar os módulos sem confusão."
+          description="Use os capítulos abaixo como índice principal. Cada um explica quando entrar na área, o que ela resolve e como operar sem confusão."
         />
         <CardBody>
           <div className={styles.chapterIndexGrid}>
@@ -612,8 +557,7 @@ export default async function GuiaPage() {
                   <div className={styles.chapterPanel}>
                     <p className={styles.chapterPanelLabel}>Resultado esperado</p>
                     <p className={styles.chapterPanelValue}>
-                      Ao terminar este capítulo, a equipe sabe exatamente onde operar, onde cadastrar
-                      e onde conferir.
+                      Ao terminar este capítulo, a equipe sabe onde cadastrar, onde operar e onde conferir cada etapa da rotina.
                     </p>
                   </div>
 

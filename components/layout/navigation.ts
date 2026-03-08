@@ -54,12 +54,7 @@ export const navGroups: NavGroup[] = [
         label: "Calendário",
         href: "/calendario",
         icon: CalendarDays,
-        requiredPermissions: [
-          "agenda.read",
-          "vaccines.read",
-          "exams.read",
-          "packages.manage"
-        ]
+        requiredPermissions: ["agenda.read", "vaccines.read", "exams.read", "packages.manage"]
       },
       {
         label: "Atendimentos",

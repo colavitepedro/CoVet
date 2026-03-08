@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileSearch, RefreshCw } from "lucide-react";
@@ -38,40 +38,44 @@ type DetailItem = {
 };
 
 const eventLabels: Record<string, string> = {
-  "quote.created": "Orcamento criado",
-  "quote.updated": "Orcamento atualizado",
-  "quote.deleted": "Orcamento removido",
-  "quote.status_changed": "Status do orcamento alterado",
+  "quote.created": "Orçamento criado",
+  "quote.updated": "Orçamento atualizado",
+  "quote.deleted": "Orçamento removido",
+  "quote.status_changed": "Status do orçamento alterado",
   "quote_item.created": "Item adicionado",
-  "quote_item.updated": "Item do orcamento atualizado",
+  "quote_item.updated": "Item do orçamento atualizado",
   "quote_item.deleted": "Item removido",
-  "quote_share.created": "Envio de orcamento registrado",
-  "quote_share.updated": "Envio de orcamento atualizado",
-  "quote_share.deleted": "Envio de orcamento removido",
-  "catalog_item.created": "Item de catalogo criado",
-  "catalog_item.updated": "Item de catalogo atualizado",
-  "catalog_item.deleted": "Item de catalogo removido",
-  "catalog_item.status_changed": "Status do catalogo alterado",
+  "quote_share.created": "Envio de orçamento registrado",
+  "quote_share.updated": "Envio de orçamento atualizado",
+  "quote_share.deleted": "Envio de orçamento removido",
+  "catalog_item.created": "Item de catálogo criado",
+  "catalog_item.updated": "Item de catálogo atualizado",
+  "catalog_item.deleted": "Item de catálogo removido",
+  "catalog_item.status_changed": "Status do catálogo alterado",
   "membership.created": "Membro adicionado",
   "membership.updated": "Membro atualizado",
   "membership.deleted": "Membro removido",
   "membership.status_changed": "Status do membro alterado",
-  "membership.role_changed": "Permissao do membro alterada",
+  "membership.role_changed": "Permissão do membro alterada",
+  "permissions.role_permission_changed": "Permissão do papel alterada",
   "exam.created": "Exame criado",
   "exam.status_changed": "Status do exame alterado",
   "vaccination.created": "Vacina registrada",
   "vaccination.status_changed": "Status da vacina alterado",
+  "loyalty.adjustment_created": "Crédito manual de fidelidade",
 };
 
 const entityLabels: Record<string, string> = {
-  quotes: "Orcamento",
-  quote_items: "Item do orcamento",
-  quote_shares: "Envio de orcamento",
+  quotes: "Orçamento",
+  quote_items: "Item do orçamento",
+  quote_shares: "Envio de orçamento",
   clinic_memberships: "Membro",
-  catalog_items: "Item de catalogo",
+  catalog_items: "Item de catálogo",
   exam_order: "Exame",
   vaccination: "Vacina",
-  appointment_clinical_notes: "Nota clinica",
+  appointment_clinical_notes: "Nota clínica",
+  permissions: "Permissões",
+  loyalty_ledger: "Fidelidade",
 };
 
 const statusLabels: Record<string, string> = {
@@ -104,10 +108,11 @@ const itemTypeLabels: Record<string, string> = {
   package: "Pacote",
   vaccine: "Vacina",
   reward: "Recompensa",
+  grooming: "Banho e tosa",
 };
 
 const payloadKeyLabels: Record<string, string> = {
-  quote_number: "Orcamento",
+  quote_number: "Orçamento",
   status_from: "De",
   status_to: "Para",
   from_status: "De",
@@ -129,6 +134,9 @@ const payloadKeyLabels: Record<string, string> = {
   exam_name: "Exame",
   vaccine_name: "Vacina",
   dose: "Dose",
+  points_delta: "Pontos",
+  reason: "Motivo",
+  balance_after: "Saldo apos",
   changed_fields: "Campos",
 };
 
@@ -190,7 +198,7 @@ function shortenId(value: string | null | undefined) {
 }
 
 function formatActor(value: string | null) {
-  return value ? `Usuario ${shortenId(value)}` : "Sistema";
+  return value ? `Usuário ${shortenId(value)}` : "Sistema";
 }
 
 function getEventVariant(value: string): "blue" | "green" | "orange" | "red" | "gray" {
@@ -207,7 +215,7 @@ function formatPayloadValue(key: string, value: unknown) {
   if (value === null || value === undefined) return null;
 
   if (key === "changed_fields" && Array.isArray(value)) {
-    return value.length ? `${value.length} campo(s)` : "Sem mudancas relevantes";
+    return value.length ? `${value.length} campo(s)` : "Sem mudanças relevantes";
   }
 
   if (key === "channel") {
@@ -233,7 +241,7 @@ function formatPayloadValue(key: string, value: unknown) {
   }
 
   if (key === "is_active" && typeof value === "boolean") {
-    return value ? "Sim" : "Nao";
+    return value ? "Sim" : "Não";
   }
 
   if (key.endsWith("_id") && typeof value === "string") {
@@ -245,7 +253,7 @@ function formatPayloadValue(key: string, value: unknown) {
   }
 
   if (typeof value === "boolean") {
-    return value ? "Sim" : "Nao";
+    return value ? "Sim" : "Não";
   }
 
   if (typeof value === "string") {
@@ -282,6 +290,9 @@ function buildDetailItems(payload: Record<string, unknown>) {
     "exam_name",
     "vaccine_name",
     "dose",
+    "points_delta",
+    "reason",
+    "balance_after",
     "changed_fields",
   ];
 
@@ -322,11 +333,11 @@ function buildSummary(row: AuditEventRow) {
   }
 
   if (row.event_type.startsWith("quote_item") && itemType) {
-    return `Item de ${itemType.toLowerCase()} registrado no orcamento${total ? ` com total ${total}` : ""}.`;
+    return `Item de ${itemType.toLowerCase()} registrado no orçamento${total ? ` com total ${total}` : ""}.`;
   }
 
   if (row.event_type.startsWith("quote") && total) {
-    return `Orcamento com total ${total}.`;
+    return `Orçamento com total ${total}.`;
   }
 
   if (row.event_type.startsWith("catalog_item") && catalogName) {
@@ -341,9 +352,16 @@ function buildSummary(row: AuditEventRow) {
     return `Vacina ${vaccineName} registrada para acompanhamento.`;
   }
 
+  if (row.event_type === "loyalty.adjustment_created") {
+    const points = formatPayloadValue("points_delta", payload.points_delta);
+    const reason = formatPayloadValue("reason", payload.reason);
+    const balanceAfter = formatPayloadValue("balance_after", payload.balance_after);
+    return `Crédito manual de ${points ?? "-"} ponto(s)${balanceAfter ? ` com saldo final ${balanceAfter}` : ""}${reason ? `. Motivo: ${reason}.` : "."}`;
+  }
+
   const details = buildDetailItems(payload);
   if (details.length > 0) {
-    return details.map((item) => `${item.label}: ${item.value}`).join(" • ");
+    return details.map((item) => `${item.label}: ${item.value}`).join(" ? ");
   }
 
   return "Evento registrado com payload disponivel para consulta.";
@@ -366,7 +384,7 @@ export function AuditoriaPanel({
     async (showRefreshState: boolean) => {
       if (!supabase) {
         setErrorMessage(
-          "Supabase nao configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY.",
+          "Supabase não configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY.",
         );
         setLoading(false);
         return;
@@ -391,7 +409,7 @@ export function AuditoriaPanel({
 
       if (error) {
         setEvents([]);
-        setErrorMessage("Nao foi possivel carregar a auditoria.");
+        setErrorMessage("Não foi possível carregar a auditoria.");
       } else {
         setEvents((data ?? []) as AuditEventRow[]);
       }
@@ -502,7 +520,7 @@ export function AuditoriaPanel({
               label="Busca"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Ex.: orcamento, vacina, membro, status"
+              placeholder="Ex.: orçamento, vacina, membro, status"
             />
             <Select
               id="audit-event-type"
@@ -615,3 +633,5 @@ export function AuditoriaPanel({
     </div>
   );
 }
+
+

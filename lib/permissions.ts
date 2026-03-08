@@ -5,6 +5,11 @@ export interface PermissionDefinition {
   group: string;
 }
 
+export interface PermissionOverrideEntry {
+  code: string | null | undefined;
+  enabled: boolean | null | undefined;
+}
+
 export const permissionDefinitions: PermissionDefinition[] = [
   {
     code: "clinic.manage",
@@ -87,7 +92,7 @@ export const permissionDefinitions: PermissionDefinition[] = [
   {
     code: "quotes.convert",
     label: "Converter orçamentos",
-    description: "Aprovar e converter propostas em venda/execução.",
+    description: "Aprovar e converter propostas em venda ou execução.",
     group: "Financeiro"
   },
   {
@@ -166,6 +171,37 @@ export function normalizePermissionCodes(values: Array<string | null | undefined
         .filter((value): value is string => Boolean(value))
     )
   );
+}
+
+export function resolveEffectivePermissionCodes(
+  baseCodes: Array<string | null | undefined>,
+  overrides: PermissionOverrideEntry[]
+) {
+  const effectiveCodes = new Set(normalizePermissionCodes(baseCodes));
+
+  for (const override of overrides) {
+    const code = override.code?.trim();
+    if (!code) {
+      continue;
+    }
+
+    if (override.enabled) {
+      effectiveCodes.add(code);
+      continue;
+    }
+
+    effectiveCodes.delete(code);
+  }
+
+  return Array.from(effectiveCodes);
+}
+
+export function resolvePermissionEnabled(baseEnabled: boolean, overrideEnabled?: boolean | null) {
+  if (typeof overrideEnabled === "boolean") {
+    return overrideEnabled;
+  }
+
+  return baseEnabled;
 }
 
 export function hasPermission(permissions: readonly string[], code: string) {

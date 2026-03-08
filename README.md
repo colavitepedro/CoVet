@@ -39,7 +39,9 @@ Copie `.env.example` para `.env.local` e preencha:
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_APP_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
+- `APP_URL`
 - `CRON_SECRET`
 - `NOTIFICATIONS_DISPATCH_SECRET`
 - `NOTIFICATIONS_FROM_EMAIL`
@@ -49,6 +51,22 @@ Copie `.env.example` para `.env.local` e preencha:
 - `TWILIO_WHATSAPP_FROM`
 
 As chaves `CRON_LOYALTY_EXPIRATION_SCHEDULE` e `CRON_NOTIFICATIONS_DISPATCH_SCHEDULE` ficam documentadas no `.env.example` como referência operacional do ambiente.
+
+Em produção na Vercel, defina `NEXT_PUBLIC_APP_URL` e `APP_URL` com a URL pública do sistema. Esses valores são usados nos links de convite e recuperação de senha enviados por e-mail.
+
+## Deploy na Vercel
+
+Checklist mínimo para subir com o ambiente pronto:
+
+1. Importe o repositório na Vercel.
+2. Garanta `Node 20.x` no ambiente de build.
+3. Cadastre as variáveis listadas na seção anterior.
+4. Use a URL pública final da aplicação em `NEXT_PUBLIC_APP_URL` e `APP_URL`.
+5. Se for usar convite, recuperação de senha e envio de orçamento por e-mail, valide o remetente no `Resend`.
+6. Se for usar envio automático de WhatsApp, configure as credenciais do `Twilio`.
+7. Após o primeiro deploy, confirme se os crons da Vercel estão ativos para:
+   - `/api/notifications/dispatch`
+   - `/api/loyalty/expire`
 
 ## Scripts
 
@@ -81,6 +99,7 @@ A base SQL inclui:
 
 - Endpoint de despacho: `POST /api/notifications/dispatch`
 - Endpoint de expiração de fidelidade: `POST /api/loyalty/expire`
+- Convites e recuperação de senha são enviados pelo backend usando `Resend`
 - Autorização por `Bearer <NOTIFICATIONS_DISPATCH_SECRET>` em produção
 - Cron da Vercel pode usar `Bearer <CRON_SECRET>` para ambos os endpoints
 - Providers entregues:

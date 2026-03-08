@@ -4,7 +4,9 @@ import {
   hasAnyPermission,
   hasPermission,
   normalizePermissionCodes,
-  permissionDefinitions
+  permissionDefinitions,
+  resolveEffectivePermissionCodes,
+  resolvePermissionEnabled
 } from "@/lib/permissions";
 
 describe("permissions helpers", () => {
@@ -28,5 +30,23 @@ describe("permissions helpers", () => {
 
     expect(codes).toContain("stock.manage");
     expect(codes).toContain("audit.read");
+  });
+
+  it("applies clinic overrides on top of base role permissions", () => {
+    expect(
+      resolveEffectivePermissionCodes(
+        ["quotes.read", "quotes.write", "users.manage"],
+        [
+          { code: "quotes.write", enabled: false },
+          { code: "audit.read", enabled: true }
+        ]
+      )
+    ).toEqual(["quotes.read", "users.manage", "audit.read"]);
+  });
+
+  it("prefers the clinic override state when available", () => {
+    expect(resolvePermissionEnabled(true, undefined)).toBe(true);
+    expect(resolvePermissionEnabled(true, false)).toBe(false);
+    expect(resolvePermissionEnabled(false, true)).toBe(true);
   });
 });

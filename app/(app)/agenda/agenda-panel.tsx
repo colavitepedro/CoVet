@@ -1220,7 +1220,7 @@ export function AgendaPanel({
       await exportTablePdf({
         filename: `${moduleConfig.exportPrefix}-${exportFileLabel}.pdf`,
         title: moduleConfig.exportTitle(clinicName),
-        subtitle: `${periodLabel} • ${filteredAppointments.length} ${moduleConfig.recordCountLabel} • Gerado em ${generatedAt}`,
+        subtitle: `${periodLabel} ? ${filteredAppointments.length} ${moduleConfig.recordCountLabel} ? Gerado em ${generatedAt}`,
         headers: [
           "Início",
           "Fim",
@@ -2049,14 +2049,10 @@ export function AgendaPanel({
           {moduleVariant === "grooming" ? (
             <div className={`${styles.groomingPanel} ${styles.formFullWidth}`}>
               <div className={styles.groomingPanelHeader}>
-                <strong>Precificação do serviço</strong>
-                <span>
-                  Escolha se o atendimento será Banho, Tosa ou Banho e Tosa. Os campos e os preços
-                  aparecem só quando fizerem parte da composição selecionada.
-                </span>
+                <strong>Serviço</strong>
+                <span>Escolha a composição e preencha apenas os campos que estiverem ativos.</span>
               </div>
-              <div className={styles.groomingModeGrid} role="radiogroup" aria-label="Composição do banho e tosa">
-                {GROOMING_MODE_OPTIONS.map((option) => (
+              <div className={styles.groomingModeGrid} role="radiogroup" aria-label="Composição do banho e tosa">{GROOMING_MODE_OPTIONS.map((option) => (
                   <button
                     key={option.value}
                     type="button"
@@ -2145,13 +2141,10 @@ export function AgendaPanel({
                   </section>
                 ) : null}
                 <aside className={styles.groomingSummaryCard}>
-                  <span className={styles.groomingSummaryLabel}>Resumo do atendimento</span>
-                  <strong>{groomingMode ? groomingModeLabel(groomingMode) : "Escolha a composição"}</strong>
-                  <p className={styles.groomingSummaryText}>
-                    {groomingMode
-                      ? "O total previsto usa apenas os serviços ativados acima e pode ser ajustado antes de salvar."
-                      : "Selecione Banho, Tosa ou Banho e Tosa para liberar apenas os campos necessários."}
-                  </p>
+                  <div className={styles.groomingSummaryTop}>
+                    <span className={styles.groomingSummaryLabel}>Resumo</span>
+                    <strong>{groomingMode ? groomingModeLabel(groomingMode) : "Sem composição definida"}</strong>
+                  </div>
                   <div className={styles.groomingSummaryBox}>
                     {groomingMode ? (
                       <span className={styles.groomingTag}>{groomingModeLabel(groomingMode)}</span>
@@ -2174,12 +2167,9 @@ export function AgendaPanel({
                         </div>
                       ))
                     ) : (
-                      <p className={styles.muted}>Nenhum serviço definido ainda.</p>
+                      <p className={styles.muted}>Selecione um serviço para ver o total.</p>
                     )}
                   </div>
-                  <p className={styles.groomingSummaryHint}>
-                    Ao gerar orçamento, esses serviços entram como itens de serviço do catálogo.
-                  </p>
                 </aside>
               </div>
             </div>
@@ -2270,3 +2260,5 @@ export function AgendaPanel({
     </div>
   );
 }
+
+
