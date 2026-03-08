@@ -1,4 +1,4 @@
-export type InputMask = "cpfCnpj" | "phone" | "zipCode" | "state";
+export type InputMask = "cpf" | "cpfCnpj" | "phone" | "zipCode" | "state";
 
 function digitsOnly(value: string) {
   return value.replace(/\D/g, "");
@@ -57,6 +57,7 @@ function applyStateMask(value: string) {
 }
 
 export function applyInputMask(mask: InputMask, value: string) {
+  if (mask === "cpf") return applyCpfMask(value);
   if (mask === "cpfCnpj") return applyCpfCnpjMask(value);
   if (mask === "phone") return applyPhoneMask(value);
   if (mask === "zipCode") return applyZipCodeMask(value);
@@ -64,6 +65,7 @@ export function applyInputMask(mask: InputMask, value: string) {
 }
 
 export function maskMaxLength(mask: InputMask) {
+  if (mask === "cpf") return 14;
   if (mask === "cpfCnpj") return 18;
   if (mask === "phone") return 15;
   if (mask === "zipCode") return 9;
@@ -71,6 +73,7 @@ export function maskMaxLength(mask: InputMask) {
 }
 
 export function maskPlaceholder(mask: InputMask) {
+  if (mask === "cpf") return "000.000.000-00";
   if (mask === "cpfCnpj") return "000.000.000-00 / 00.000.000/0000-00";
   if (mask === "phone") return "(00) 00000-0000";
   if (mask === "zipCode") return "00000-000";

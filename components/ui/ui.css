@@ -582,7 +582,6 @@
 .ui-tooltip-wrap {
   position: relative;
   display: inline-flex;
-  z-index: 120;
 }
 
 .ui-tooltip-bubble {
@@ -604,10 +603,26 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;
-  z-index: 120;
+  z-index: 20;
 }
 
-.ui-tooltip-wrap:hover .ui-tooltip-bubble,
-.ui-tooltip-wrap:focus-within .ui-tooltip-bubble {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .ui-tooltip-wrap {
+    z-index: 20;
+  }
+
+  .ui-tooltip-wrap:hover .ui-tooltip-bubble,
+  .ui-tooltip-wrap:focus-within .ui-tooltip-bubble {
+    opacity: 1;
+  }
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
+  .ui-tooltip-wrap {
+    z-index: auto;
+  }
+
+  .ui-tooltip-bubble {
+    display: none;
+  }
 }

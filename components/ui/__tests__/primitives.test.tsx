@@ -94,6 +94,19 @@ describe("ui primitives", () => {
     expect(input).toHaveAttribute("autocomplete", "tel");
   });
 
+  it("applies cpf mask with cpf placeholder", async () => {
+    const user = userEvent.setup();
+
+    render(<Input id="customer-cpf" label="CPF" mask="cpf" />);
+
+    const input = screen.getByLabelText("CPF");
+    await user.type(input, "12345678901");
+
+    expect(input).toHaveValue("123.456.789-01");
+    expect(input).toHaveAttribute("placeholder", "000.000.000-00");
+    expect(input).toHaveAttribute("inputmode", "numeric");
+  });
+
   it("renders select options and textarea classes", () => {
     const { container } = render(
       <>

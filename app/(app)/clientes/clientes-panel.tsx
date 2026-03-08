@@ -336,12 +336,12 @@ export function ClientesPanel({
             />
             <Input
               id="customer-document"
-              label="Documento"
-              helpText="CPF/CNPJ para faturamento, vínculo fiscal e deduplicação de cadastro."
-              mask="cpfCnpj"
+              label="CPF"
+              helpText="CPF do tutor para cadastro, faturamento e deduplicação."
+              mask="cpf"
               value={customerDocument}
               onChange={(event) => setCustomerDocument(event.target.value)}
-              placeholder="000.000.000-00 / 00.000.000/0000-00"
+              placeholder="000.000.000-00"
             />
             <Input
               id="customer-phone"
@@ -408,10 +408,10 @@ export function ClientesPanel({
             <Input
               id="customers-search"
               label="Buscar cliente"
-              helpText="Filtre por nome, telefone, e-mail ou documento."
+              helpText="Filtre por nome, telefone, e-mail ou CPF."
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Nome, telefone, e-mail ou documento"
+              placeholder="Nome, telefone, e-mail ou CPF"
             />
             <Select
               id="customers-status"
@@ -444,7 +444,7 @@ export function ClientesPanel({
               },
               {
                 key: "document",
-                header: "Documento",
+                header: "CPF",
                 render: (row) => row.document || "-"
               },
               {

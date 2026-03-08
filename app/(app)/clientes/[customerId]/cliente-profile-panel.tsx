@@ -422,7 +422,7 @@ export function ClienteProfilePanel({
           <CardBody>
             <form className={styles.formGrid} onSubmit={saveCustomer}>
               <Input id="profile-name" label="Nome completo" helpText="Nome principal do tutor." value={fullName} onChange={(event) => setFullName(event.target.value)} required />
-              <Input id="profile-document" label="Documento" helpText="CPF/CNPJ do tutor." mask="cpfCnpj" value={document} onChange={(event) => setDocument(event.target.value)} placeholder="000.000.000-00 / 00.000.000/0000-00" />
+              <Input id="profile-document" label="CPF" helpText="CPF do tutor." mask="cpf" value={document} onChange={(event) => setDocument(event.target.value)} placeholder="000.000.000-00" />
               <Input id="profile-phone" type="tel" label="Telefone" helpText="Contato principal para retorno." mask="phone" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="(00) 00000-0000" />
               <Input id="profile-email" label="E-mail" type="email" helpText="Contato secundário para comunicações." value={email} onChange={(event) => setEmail(event.target.value)} />
               <Textarea id="profile-notes" label="Observações" helpText="Anotações relevantes para a equipe." value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
