@@ -67,6 +67,17 @@
   outline-offset: 1px;
 }
 
+.kindCell {
+  display: grid;
+  gap: 4px;
+}
+
+.kindDetail {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
 .error,
 .success {
   border-radius: 12px;

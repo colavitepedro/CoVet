@@ -19,7 +19,14 @@ end $$;
 
 do $$
 begin
-  create type public.catalog_item_kind as enum ('product', 'service');
+  create type public.catalog_item_kind as enum ('product', 'service', 'grooming');
+exception
+  when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  create type public.grooming_catalog_kind as enum ('bath', 'trim', 'bath_trim');
 exception
   when duplicate_object then null;
 end $$;
@@ -54,7 +61,7 @@ end $$;
 
 do $$
 begin
-  create type public.quote_item_type as enum ('product', 'service', 'package', 'reward');
+  create type public.quote_item_type as enum ('product', 'service', 'grooming', 'package', 'reward');
 exception
   when duplicate_object then null;
 end $$;
@@ -226,6 +233,7 @@ create table if not exists public.catalog_items (
   id uuid primary key default gen_random_uuid(),
   clinic_id uuid not null references public.clinics(id) on delete cascade,
   kind public.catalog_item_kind not null,
+  grooming_service_kind public.grooming_catalog_kind,
   sku text,
   name text not null,
   description text,
@@ -239,7 +247,19 @@ create table if not exists public.catalog_items (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (id, clinic_id)
+  unique (id, clinic_id),
+  constraint catalog_items_grooming_kind_chk
+    check (
+      (
+        kind = 'grooming'
+        and grooming_service_kind is not null
+        and track_stock = false
+      )
+      or (
+        kind <> 'grooming'
+        and grooming_service_kind is null
+      )
+    )
 );
 
 create unique index if not exists catalog_items_sku_idx
@@ -248,6 +268,10 @@ where sku is not null;
 
 create index if not exists catalog_items_clinic_kind_idx
 on public.catalog_items (clinic_id, kind, is_active);
+
+create index if not exists catalog_items_clinic_grooming_kind_idx
+on public.catalog_items (clinic_id, kind, grooming_service_kind, is_active)
+where kind = 'grooming';
 
 create table if not exists public.stock_movements (
   id uuid primary key default gen_random_uuid(),
@@ -644,7 +668,7 @@ create table if not exists public.quote_items (
     on delete restrict,
   check (
     (
-      item_type in ('product', 'service')
+      item_type in ('product', 'service', 'grooming')
       and catalog_item_id is not null
       and package_id is null
     )
@@ -930,6 +954,56 @@ begin
       updated_at = now()
   where id = new.catalog_item_id
     and clinic_id = new.clinic_id;
+
+  return new;
+end;
+$$;
+
+create or replace function public.validate_grooming_appointment_catalog_items()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_bath_kind public.catalog_item_kind;
+  v_bath_grooming_kind public.grooming_catalog_kind;
+  v_trim_kind public.catalog_item_kind;
+  v_trim_grooming_kind public.grooming_catalog_kind;
+begin
+  if new.appointment_type <> 'grooming' then
+    return new;
+  end if;
+
+  if new.grooming_bath_catalog_item_id is not null then
+    select kind, grooming_service_kind
+    into v_bath_kind, v_bath_grooming_kind
+    from public.catalog_items
+    where id = new.grooming_bath_catalog_item_id
+      and clinic_id = new.clinic_id;
+
+    if not found then
+      raise exception 'Item de banho nao encontrado no catalogo';
+    end if;
+
+    if v_bath_kind <> 'grooming' or v_bath_grooming_kind not in ('bath', 'bath_trim') then
+      raise exception 'Item selecionado nao pode ser usado no campo de banho';
+    end if;
+  end if;
+
+  if new.grooming_trim_catalog_item_id is not null then
+    select kind, grooming_service_kind
+    into v_trim_kind, v_trim_grooming_kind
+    from public.catalog_items
+    where id = new.grooming_trim_catalog_item_id
+      and clinic_id = new.clinic_id;
+
+    if not found then
+      raise exception 'Item de tosa nao encontrado no catalogo';
+    end if;
+
+    if v_trim_kind <> 'grooming' or v_trim_grooming_kind not in ('trim', 'bath_trim') then
+      raise exception 'Item selecionado nao pode ser usado no campo de tosa';
+    end if;
+  end if;
 
   return new;
 end;
@@ -1911,6 +1985,11 @@ before update on public.appointments
 for each row
 execute function public.set_updated_at();
 
+create trigger trg_appointments_validate_grooming_catalog_items
+before insert or update of appointment_type, grooming_bath_catalog_item_id, grooming_trim_catalog_item_id on public.appointments
+for each row
+execute function public.validate_grooming_appointment_catalog_items();
+
 create trigger trg_appointment_clinical_notes_updated_at
 before update on public.appointment_clinical_notes
 for each row
@@ -2268,7 +2347,7 @@ begin
       add constraint quote_items_type_fk_consistency_chk
       check (
         (
-          item_type in ('product', 'service')
+          item_type in ('product', 'service', 'grooming')
           and catalog_item_id is not null
           and package_id is null
           and vaccination_id is null
@@ -2424,7 +2503,7 @@ declare
   v_vaccine_customer_id uuid;
   v_vaccine_pet_id uuid;
 begin
-  if new.item_type in ('product', 'service') then
+  if new.item_type in ('product', 'service', 'grooming') then
     select kind, name
     into v_catalog_kind, v_catalog_name
     from public.catalog_items
@@ -2436,7 +2515,8 @@ begin
     end if;
 
     if (new.item_type = 'product' and v_catalog_kind <> 'product')
-       or (new.item_type = 'service' and v_catalog_kind <> 'service') then
+       or (new.item_type = 'service' and v_catalog_kind <> 'service')
+       or (new.item_type = 'grooming' and v_catalog_kind <> 'grooming') then
       raise exception 'Tipo do item diverge do tipo do catalogo';
     end if;
 

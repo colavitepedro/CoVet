@@ -35,12 +35,17 @@ import {
   searchPetOptions,
   searchVaccinationOptions
 } from "@/lib/fk-autocomplete";
+import {
+  isCatalogBackedQuoteItemType,
+  type CatalogKind,
+  type GroomingCatalogKind
+} from "@/lib/catalog";
 import { createQuotePdfFile, exportQuotePdf } from "@/lib/pdf-export";
 import { buildQuoteShareMessage, buildQuoteEmailSubject } from "@/lib/quote-sharing";
 import styles from "./orcamentos.module.css";
 
 type QuoteStatus = "draft" | "sent" | "approved" | "rejected" | "converted";
-type QuoteItemType = "product" | "service" | "package" | "vaccine" | "reward";
+type QuoteItemType = "product" | "service" | "grooming" | "package" | "vaccine" | "reward";
 type QuoteShareChannel = "whatsapp" | "email";
 type QuotesViewTab = "consultar" | "criar";
 type SupabaseRelation<T> = T | T[] | null;
@@ -155,7 +160,8 @@ interface QuoteBaseRow {
 
 interface CatalogRelation {
   name: string;
-  kind: "product" | "service";
+  kind: CatalogKind;
+  grooming_service_kind: GroomingCatalogKind | null;
   sku: string | null;
 }
 
@@ -201,7 +207,8 @@ interface QuoteItemBaseRow {
 interface CatalogLookupRow {
   id: string;
   name: string;
-  kind: "product" | "service";
+  kind: CatalogKind;
+  grooming_service_kind: GroomingCatalogKind | null;
   sku: string | null;
 }
 
@@ -303,6 +310,7 @@ function parseQuoteStatus(value: string): QuoteStatus {
 function parseQuoteItemType(value: string): QuoteItemType {
   if (value === "product") return "product";
   if (value === "service") return "service";
+  if (value === "grooming") return "grooming";
   if (value === "package") return "package";
   if (value === "vaccine") return "vaccine";
   if (value === "reward") return "reward";
@@ -361,6 +369,7 @@ function statusVariant(status: QuoteStatus) {
 
 function itemTypeLabel(type: QuoteItemType) {
   if (type === "product") return "Produto";
+  if (type === "grooming") return "Banho e Tosa";
   if (type === "service") return "Serviço";
   if (type === "package") return "Pacote";
   if (type === "vaccine") return "Vacina";
@@ -378,6 +387,7 @@ interface QuoteItemTypeConfig {
 
 const ITEM_TYPE_ORDER: QuoteItemType[] = [
   "service",
+  "grooming",
   "product",
   "package",
   "vaccine",
@@ -404,6 +414,18 @@ function itemTypeConfig(type: QuoteItemType): QuoteItemTypeConfig {
       referencePlaceholder: "Digite para buscar serviço",
       descriptionPlaceholder: "Descrição opcional para o PDF (se vazio, usa o nome do serviço).",
       quantityHelp: "Quantidade de sessões/procedimentos."
+    };
+  }
+
+  if (type === "grooming") {
+    return {
+      label: "Banho e Tosa",
+      stepHint: "Busque o item de Banho e Tosa no catÃ¡logo e ajuste preÃ§o/desconto.",
+      referenceLabel: "Banho e Tosa",
+      referencePlaceholder: "Digite para buscar item de banho e tosa",
+      descriptionPlaceholder:
+        "DescriÃ§Ã£o opcional para o PDF (se vazio, usa o nome do item de Banho e Tosa).",
+      quantityHelp: "Quantidade de atendimentos ou composiÃ§Ãµes."
     };
   }
 
@@ -490,7 +512,7 @@ function resolveQuoteItemName(item: QuoteItemRow) {
     return item.description;
   }
 
-  if (item.item_type === "product" || item.item_type === "service") {
+  if (isCatalogBackedQuoteItemType(item.item_type)) {
     return firstRelationItem(item.catalog_items)?.name ?? item.description;
   }
   if (item.item_type === "package") {
@@ -754,7 +776,7 @@ export function OrcamentosPanel({
         catalogIds.length > 0
           ? supabase
               .from("catalog_items")
-              .select("id, name, kind, sku")
+              .select("id, name, kind, grooming_service_kind, sku")
               .eq("clinic_id", clinicId)
               .in("id", catalogIds)
           : Promise.resolve(emptyResult),
@@ -784,6 +806,7 @@ export function OrcamentosPanel({
           {
             name: row.name,
             kind: row.kind,
+            grooming_service_kind: row.grooming_service_kind,
             sku: row.sku
           }
         ])
@@ -1168,9 +1191,9 @@ export function OrcamentosPanel({
   const searchItemReference = useCallback(
     async (term: string) => {
       if (!supabase || !selectedQuote) return [];
-      if (itemType === "product" || itemType === "service") {
+      if (isCatalogBackedQuoteItemType(itemType)) {
         return searchCatalogItemOptions(supabase, clinicId, term, {
-          kind: itemType
+          kind: itemType as CatalogKind
         });
       }
       if (itemType === "package") {
@@ -1452,7 +1475,7 @@ export function OrcamentosPanel({
       if (!supabase || !itemReferenceId) return;
       if (itemType === "reward") return;
 
-      if (itemType === "product" || itemType === "service") {
+      if (isCatalogBackedQuoteItemType(itemType)) {
         const { data } = await supabase
           .from("catalog_items")
           .select("name, sale_price")
@@ -1512,9 +1535,14 @@ export function OrcamentosPanel({
     setItemUnitPrice(toNumber(item.unit_price).toFixed(2));
     setItemDiscount(toNumber(item.item_discount).toFixed(2));
 
-    if (item.item_type === "product" || item.item_type === "service") {
+    if (isCatalogBackedQuoteItemType(item.item_type)) {
       setItemReferenceId(item.catalog_item_id ?? "");
-      setItemReferenceLabel(firstRelationItem(item.catalog_items)?.name ?? "");
+      const catalogItem = firstRelationItem(item.catalog_items);
+      setItemReferenceLabel(
+        catalogItem
+          ? catalogItem.name
+          : ""
+      );
       return;
     }
 
@@ -1597,7 +1625,7 @@ export function OrcamentosPanel({
       vaccination_id: null
     };
 
-    if (itemType === "product" || itemType === "service") {
+    if (isCatalogBackedQuoteItemType(itemType)) {
       payload.catalog_item_id = itemReferenceId;
     } else if (itemType === "package") {
       payload.package_id = itemReferenceId;

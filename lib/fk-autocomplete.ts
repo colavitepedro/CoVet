@@ -1,5 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AutocompleteOption } from "@/components/ui";
+import {
+  describeCatalogItemKind,
+  type CatalogKind,
+  type GroomingCatalogKind
+} from "@/lib/catalog";
 
 type AnySupabaseClient = SupabaseClient<any, "public", any>;
 type SupabaseRelation<T> = T | T[] | null;
@@ -195,7 +200,8 @@ export async function searchCatalogItemOptions(
   options?: {
     limit?: number;
     includeInactive?: boolean;
-    kind?: "product" | "service";
+    kind?: CatalogKind;
+    groomingKinds?: GroomingCatalogKind[];
   }
 ): Promise<AutocompleteOption[]> {
   const query = buildIlikePattern(term);
@@ -203,7 +209,7 @@ export async function searchCatalogItemOptions(
 
   let request = supabase
     .from("catalog_items")
-    .select("id, name, sku, kind, is_active")
+    .select("id, name, sku, kind, grooming_service_kind, is_active")
     .eq("clinic_id", clinicId)
     .order("name", { ascending: true })
     .limit(limit);
@@ -216,6 +222,10 @@ export async function searchCatalogItemOptions(
     request = request.eq("kind", options.kind);
   }
 
+  if (options?.groomingKinds?.length) {
+    request = request.in("grooming_service_kind", options.groomingKinds);
+  }
+
   if (query) {
     request = request.or(`name.ilike.${query},sku.ilike.${query}`);
   }
@@ -224,14 +234,18 @@ export async function searchCatalogItemOptions(
   if (error || !data) return [];
 
   return data.map(
-    (row: { id: string; name: string; sku?: string | null; kind: "product" | "service" }) => ({
+    (row: {
+      id: string;
+      name: string;
+      sku?: string | null;
+      kind: CatalogKind;
+      grooming_service_kind?: GroomingCatalogKind | null;
+    }) => ({
       value: row.id,
       label: row.name,
       description: row.sku
-        ? `${row.kind === "product" ? "Produto" : "Serviço"} - ${row.sku}`
-        : row.kind === "product"
-          ? "Produto"
-          : "Serviço"
+        ? `${describeCatalogItemKind(row.kind, row.grooming_service_kind ?? null)} - ${row.sku}`
+        : describeCatalogItemKind(row.kind, row.grooming_service_kind ?? null)
     })
   );
 }

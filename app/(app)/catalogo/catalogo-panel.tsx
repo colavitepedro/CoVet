@@ -7,9 +7,6 @@ import {
   AutocompleteSelect,
   Badge,
   Button,
-  Card,
-  CardBody,
-  CardHeader,
   CollapsibleCardSection,
   DataTable,
   Input,
@@ -17,17 +14,25 @@ import {
   Tooltip,
   Tabs
 } from "@/components/ui";
+import {
+  catalogKindBadgeVariant,
+  describeCatalogItemKind,
+  groomingCatalogKindLabel,
+  isStockTrackedCatalogKind,
+  type CatalogKind,
+  type GroomingCatalogKind
+} from "@/lib/catalog";
 import { searchCatalogItemOptions, searchPackageOptions } from "@/lib/fk-autocomplete";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./catalogo.module.css";
 
 type TabKey = "catalogo" | "pacotes" | "fidelidade";
-type CatalogKind = "product" | "service";
 type RewardType = "discount" | "service" | "voucher";
 
 interface CatalogItemRow {
   id: string;
   kind: CatalogKind;
+  grooming_service_kind: GroomingCatalogKind | null;
   sku: string | null;
   name: string;
   sale_price: number | string | null;
@@ -182,6 +187,7 @@ export function CatalogoPanel({
 
   const [itemName, setItemName] = useState("");
   const [itemKind, setItemKind] = useState<CatalogKind>("product");
+  const [itemGroomingKind, setItemGroomingKind] = useState<GroomingCatalogKind>("bath");
   const [itemSku, setItemSku] = useState("");
   const [itemSalePrice, setItemSalePrice] = useState("");
   const [itemTrackStock, setItemTrackStock] = useState(true);
@@ -217,6 +223,7 @@ export function CatalogoPanel({
     setEditingCatalogItemId(null);
     setItemName("");
     setItemKind("product");
+    setItemGroomingKind("bath");
     setItemSku("");
     setItemSalePrice("");
     setItemTrackStock(true);
@@ -244,7 +251,9 @@ export function CatalogoPanel({
         await Promise.all([
           supabase
             .from("catalog_items")
-            .select("id, kind, sku, name, sale_price, track_stock, current_stock, unit, is_active")
+            .select(
+              "id, kind, grooming_service_kind, sku, name, sale_price, track_stock, current_stock, unit, is_active"
+            )
             .eq("clinic_id", clinicId)
             .order("name", { ascending: true }),
           supabase
@@ -345,7 +354,9 @@ export function CatalogoPanel({
       catalogItems.map((item) => ({
         value: item.id,
         label: item.name,
-        description: item.sku ?? undefined
+        description: item.sku
+          ? `${describeCatalogItemKind(item.kind, item.grooming_service_kind)} - ${item.sku}`
+          : describeCatalogItemKind(item.kind, item.grooming_service_kind)
       })),
     [catalogItems]
   );
@@ -371,6 +382,7 @@ export function CatalogoPanel({
     setEditingCatalogItemId(item.id);
     setItemName(item.name);
     setItemKind(item.kind);
+    setItemGroomingKind(item.grooming_service_kind ?? "bath");
     setItemSku(item.sku ?? "");
     setItemSalePrice(String(toNumber(item.sale_price)));
     setItemTrackStock(Boolean(item.track_stock));
@@ -393,14 +405,20 @@ export function CatalogoPanel({
 
     const sale = parseDecimal(itemSalePrice) ?? 0;
     const initialStock = parseDecimal(itemInitialStock) ?? 0;
-    const shouldTrackStock = itemKind === "product" && itemTrackStock;
+    const shouldTrackStock = isStockTrackedCatalogKind(itemKind) && itemTrackStock;
     if (sale < 0 || initialStock < 0) {
       setErrorMessage("Preço e estoque inicial devem ser positivos.");
       return;
     }
 
+    if (itemKind === "grooming" && !itemGroomingKind) {
+      setErrorMessage("Defina se o item de Banho e Tosa serve para banho, tosa ou ambos.");
+      return;
+    }
+
     const payload = {
       kind: itemKind,
+      grooming_service_kind: itemKind === "grooming" ? itemGroomingKind : null,
       sku: itemSku.trim() || null,
       name,
       sale_price: sale,
@@ -765,12 +783,34 @@ export function CatalogoPanel({
                 label="Tipo"
                 helpText="Produto controla venda e estoque. Serviço é apenas item de cobrança."
                 value={itemKind}
-                onChange={(e) => setItemKind(e.target.value as CatalogKind)}
+                onChange={(e) => {
+                  const nextKind = e.target.value as CatalogKind;
+                  setItemKind(nextKind);
+                  if (!isStockTrackedCatalogKind(nextKind)) {
+                    setItemTrackStock(false);
+                    setItemInitialStock("");
+                  }
+                }}
                 options={[
                   { value: "product", label: "Produto" },
+                  { value: "grooming", label: "Banho e Tosa" },
                   { value: "service", label: "Serviço" }
                 ]}
               />
+              {itemKind === "grooming" ? (
+                <Select
+                  id="item-grooming-kind"
+                  label="Modalidade do Banho e Tosa"
+                  helpText="Define onde esse item aparece: campo de banho, campo de tosa ou ambos."
+                  value={itemGroomingKind}
+                  onChange={(e) => setItemGroomingKind(e.target.value as GroomingCatalogKind)}
+                  options={[
+                    { value: "bath", label: "Banho" },
+                    { value: "trim", label: "Tosa" },
+                    { value: "bath_trim", label: "Banho e Tosa" }
+                  ]}
+                />
+              ) : null}
               <Input
                 id="item-name"
                 label="Nome"
@@ -810,14 +850,14 @@ export function CatalogoPanel({
                 }
                 value={itemInitialStock}
                 onChange={(e) => setItemInitialStock(e.target.value)}
-                disabled={itemKind === "service" || !itemTrackStock}
+                disabled={!isStockTrackedCatalogKind(itemKind) || !itemTrackStock}
               />
               <label className={styles.checkboxRow}>
                 <input
                   type="checkbox"
                   checked={itemTrackStock}
                   onChange={(e) => setItemTrackStock(e.target.checked)}
-                  disabled={itemKind === "service"}
+                  disabled={!isStockTrackedCatalogKind(itemKind)}
                 />
                 Controlar estoque
               </label>
@@ -846,9 +886,16 @@ export function CatalogoPanel({
                   key: "kind",
                   header: "Tipo",
                   render: (row) => (
-                    <Badge variant={row.kind === "product" ? "blue" : "orange"}>
-                      {kindLabel(row.kind)}
-                    </Badge>
+                    <div className={styles.kindCell}>
+                      <Badge variant={catalogKindBadgeVariant(row.kind)}>
+                        {row.kind === "grooming" ? "Banho e Tosa" : kindLabel(row.kind)}
+                      </Badge>
+                      {row.grooming_service_kind ? (
+                        <span className={styles.kindDetail}>
+                          {groomingCatalogKindLabel(row.grooming_service_kind)}
+                        </span>
+                      ) : null}
+                    </div>
                   )
                 },
                 {
@@ -917,7 +964,7 @@ export function CatalogoPanel({
             </form>
             <form className={styles.formGrid} onSubmit={handleAddItemToPackage}>
                             <AutocompleteSelect id="package-item-package" label="Pacote" helpText="Pacote que receberá o item selecionado abaixo." value={selectedPackageId} selectedLabel={selectedPackageLabel} onSelectedLabelChange={setSelectedPackageLabel} onChange={setSelectedPackageId} options={packageAutocompleteOptions} onSearch={loadPackageOptions} placeholder="Digite o nome do pacote" required />
-                            <AutocompleteSelect id="package-item-catalog" label="Item de catálogo" helpText="Produto ou serviço que compõe este pacote." value={selectedCatalogItemId} selectedLabel={selectedCatalogItemLabel} onSelectedLabelChange={setSelectedCatalogItemLabel} onChange={setSelectedCatalogItemId} options={catalogAutocompleteOptions} onSearch={loadCatalogItemOptions} placeholder="Digite o item do catálogo" required />
+                            <AutocompleteSelect id="package-item-catalog" label="Item de catálogo" helpText="Produto, item clínico ou item de Banho e Tosa que compõe este pacote." value={selectedCatalogItemId} selectedLabel={selectedCatalogItemLabel} onSelectedLabelChange={setSelectedCatalogItemLabel} onChange={setSelectedCatalogItemId} options={catalogAutocompleteOptions} onSearch={loadCatalogItemOptions} placeholder="Digite o item do catálogo" required />
               <Input id="package-item-quantity" label="Quantidade" helpText="Quantidade incluída deste item dentro do pacote." value={selectedQuantity} onChange={(e) => setSelectedQuantity(e.target.value)} />
               <Input id="package-item-unit-price" label="Preço unitário (R$)" helpText="Preço unitário aplicado no cálculo do total do pacote." value={selectedUnitPrice} onChange={(e) => setSelectedUnitPrice(e.target.value)} />
               <div className={styles.formActions}><Button type="submit" disabled={!canManagePackages}>Adicionar item</Button></div>

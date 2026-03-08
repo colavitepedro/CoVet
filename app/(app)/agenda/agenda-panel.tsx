@@ -31,6 +31,10 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
+  supportedGroomingCatalogKinds,
+  type GroomingCatalogKind
+} from "@/lib/catalog";
+import {
   searchCatalogItemOptions,
   searchCustomerOptions,
   searchPetOptions,
@@ -111,6 +115,7 @@ interface GroomingCatalogItem {
   id: string;
   name: string;
   sale_price: number | string | null;
+  grooming_service_kind: GroomingCatalogKind | null;
 }
 
 const APPOINTMENT_SELECT_BASE =
@@ -737,10 +742,24 @@ export function AgendaPanel({
     [canWriteAgenda, clinicId, supabase]
   );
 
-  const loadGroomingServiceOptions = useCallback(
+  const loadBathServiceOptions = useCallback(
     async (term: string) => {
       if (!supabase || moduleVariant !== "grooming") return [];
-      return searchCatalogItemOptions(supabase, clinicId, term, { kind: "service" });
+      return searchCatalogItemOptions(supabase, clinicId, term, {
+        kind: "grooming",
+        groomingKinds: [...supportedGroomingCatalogKinds("bath")]
+      });
+    },
+    [clinicId, moduleVariant, supabase]
+  );
+
+  const loadTrimServiceOptions = useCallback(
+    async (term: string) => {
+      if (!supabase || moduleVariant !== "grooming") return [];
+      return searchCatalogItemOptions(supabase, clinicId, term, {
+        kind: "grooming",
+        groomingKinds: [...supportedGroomingCatalogKinds("trim")]
+      });
     },
     [clinicId, moduleVariant, supabase]
   );
@@ -757,9 +776,9 @@ export function AgendaPanel({
 
       const { data, error } = await supabase
         .from("catalog_items")
-        .select("id, name, sale_price")
+        .select("id, name, sale_price, grooming_service_kind")
         .eq("clinic_id", clinicId)
-        .eq("kind", "service")
+        .eq("kind", "grooming")
         .eq("id", normalizedServiceId)
         .maybeSingle();
 
@@ -1495,7 +1514,7 @@ export function AgendaPanel({
     const quoteItemsPayload = row.groomingMeta.selections.map((selection) => ({
       clinic_id: clinicId,
       quote_id: quoteData.id,
-      item_type: "service",
+      item_type: "grooming",
       catalog_item_id: selection.catalogItemId,
       description: selection.label,
       quantity: 1,
@@ -2074,7 +2093,7 @@ export function AgendaPanel({
                         setBathServiceId(nextValue);
                         setBathServicePrice("");
                       }}
-                      onSearch={loadGroomingServiceOptions}
+                      onSearch={loadBathServiceOptions}
                       placeholder="Digite para buscar o serviço de banho"
                       minSearchLength={0}
                       required
@@ -2109,7 +2128,7 @@ export function AgendaPanel({
                         setTrimServiceId(nextValue);
                         setTrimServicePrice("");
                       }}
-                      onSearch={loadGroomingServiceOptions}
+                      onSearch={loadTrimServiceOptions}
                       placeholder="Digite para buscar o serviço de tosa"
                       minSearchLength={0}
                       required

@@ -47,6 +47,7 @@ begin
   insert into public.catalog_items (
     clinic_id,
     kind,
+    grooming_service_kind,
     sku,
     name,
     description,
@@ -60,6 +61,10 @@ begin
   select
     v_clinic_id,
     src.kind::public.catalog_item_kind,
+    case
+      when src.grooming_service_kind is null then null
+      else src.grooming_service_kind::public.grooming_catalog_kind
+    end,
     src.sku,
     src.name,
     src.description,
@@ -79,18 +84,19 @@ begin
       {"sku":"QA-P-006","kind":"product","name":"Sache Urinary Care","description":"Alimento umido de apoio para pacientes urinarios.","cost_price":6.20,"markup_percent":77,"sale_price":10.95,"track_stock":true,"unit":"un"},
       {"sku":"QA-P-007","kind":"product","name":"Colar Elizabetano 15 cm","description":"Apoio no pos-operatorio e em tratamentos dermatologicos.","cost_price":11.30,"markup_percent":73,"sale_price":19.50,"track_stock":true,"unit":"un"},
       {"sku":"QA-P-008","kind":"product","name":"Curativo Spray SilverVet","description":"Spray cicatrizante para uso ambulatorial.","cost_price":22.10,"markup_percent":64,"sale_price":36.20,"track_stock":true,"unit":"un"},
-      {"sku":"QA-S-001","kind":"service","name":"Consulta clinica","description":"Consulta veterinaria completa com avaliacao geral.","cost_price":0,"markup_percent":0,"sale_price":140.00,"track_stock":false,"unit":"servico"},
-      {"sku":"QA-S-002","kind":"service","name":"Retorno clinico","description":"Revisao de caso e ajuste de conduta.","cost_price":0,"markup_percent":0,"sale_price":90.00,"track_stock":false,"unit":"servico"},
-      {"sku":"QA-S-003","kind":"service","name":"Hemograma completo","description":"Coleta e analise laboratorial basica.","cost_price":0,"markup_percent":0,"sale_price":75.00,"track_stock":false,"unit":"servico"},
-      {"sku":"QA-S-004","kind":"service","name":"Ultrassom abdominal","description":"Imagem abdominal com laudo interno.","cost_price":0,"markup_percent":0,"sale_price":180.00,"track_stock":false,"unit":"servico"},
-      {"sku":"QA-S-005","kind":"service","name":"Banho higienico","description":"Banho completo com secagem e finalizacao.","cost_price":0,"markup_percent":0,"sale_price":65.00,"track_stock":false,"unit":"servico"},
-      {"sku":"QA-S-006","kind":"service","name":"Tosa higienica","description":"Tosa de manutencao em areas sensiveis.","cost_price":0,"markup_percent":0,"sale_price":42.00,"track_stock":false,"unit":"servico"},
-      {"sku":"QA-S-007","kind":"service","name":"Tosa na tesoura","description":"Acabamento premium com tosa estilizada.","cost_price":0,"markup_percent":0,"sale_price":96.00,"track_stock":false,"unit":"servico"},
-      {"sku":"QA-S-008","kind":"service","name":"Aplicacao de vacina","description":"Aplicacao com triagem e registro de lote.","cost_price":0,"markup_percent":0,"sale_price":58.00,"track_stock":false,"unit":"servico"}
+      {"sku":"QA-S-001","kind":"service","grooming_service_kind":null,"name":"Consulta clinica","description":"Consulta veterinaria completa com avaliacao geral.","cost_price":0,"markup_percent":0,"sale_price":140.00,"track_stock":false,"unit":"servico"},
+      {"sku":"QA-S-002","kind":"service","grooming_service_kind":null,"name":"Retorno clinico","description":"Revisao de caso e ajuste de conduta.","cost_price":0,"markup_percent":0,"sale_price":90.00,"track_stock":false,"unit":"servico"},
+      {"sku":"QA-S-003","kind":"service","grooming_service_kind":null,"name":"Hemograma completo","description":"Coleta e analise laboratorial basica.","cost_price":0,"markup_percent":0,"sale_price":75.00,"track_stock":false,"unit":"servico"},
+      {"sku":"QA-S-004","kind":"service","grooming_service_kind":null,"name":"Ultrassom abdominal","description":"Imagem abdominal com laudo interno.","cost_price":0,"markup_percent":0,"sale_price":180.00,"track_stock":false,"unit":"servico"},
+      {"sku":"QA-S-005","kind":"grooming","grooming_service_kind":"bath","name":"Banho higienico","description":"Banho completo com secagem e finalizacao.","cost_price":0,"markup_percent":0,"sale_price":65.00,"track_stock":false,"unit":"atendimento"},
+      {"sku":"QA-S-006","kind":"grooming","grooming_service_kind":"trim","name":"Tosa higienica","description":"Tosa de manutencao em areas sensiveis.","cost_price":0,"markup_percent":0,"sale_price":42.00,"track_stock":false,"unit":"atendimento"},
+      {"sku":"QA-S-007","kind":"grooming","grooming_service_kind":"trim","name":"Tosa na tesoura","description":"Acabamento premium com tosa estilizada.","cost_price":0,"markup_percent":0,"sale_price":96.00,"track_stock":false,"unit":"atendimento"},
+      {"sku":"QA-S-008","kind":"service","grooming_service_kind":null,"name":"Aplicacao de vacina","description":"Aplicacao com triagem e registro de lote.","cost_price":0,"markup_percent":0,"sale_price":58.00,"track_stock":false,"unit":"servico"}
     ]'::jsonb
   ) as src(
     sku text,
     kind text,
+    grooming_service_kind text,
     name text,
     description text,
     cost_price numeric,
@@ -831,8 +837,8 @@ begin
       {"quote_note":"[SEED TEST] quote-dermato","item_type":"product","package_code":null,"sku":"QA-P-003","vaccination_note":null,"description":"","quantity":1,"unit_price":39.90,"item_discount":0},
       {"quote_note":"[SEED TEST] quote-dermato","item_type":"product","package_code":null,"sku":"QA-P-004","vaccination_note":null,"description":"","quantity":1,"unit_price":28.10,"item_discount":0},
       {"quote_note":"[SEED TEST] quote-dermato","item_type":"service","package_code":null,"sku":"QA-S-002","vaccination_note":null,"description":"","quantity":1,"unit_price":90.00,"item_discount":0},
-      {"quote_note":"[SEED TEST] quote-fidelidade","item_type":"service","package_code":null,"sku":"QA-S-005","vaccination_note":null,"description":"","quantity":1,"unit_price":65.00,"item_discount":0},
-      {"quote_note":"[SEED TEST] quote-fidelidade","item_type":"service","package_code":null,"sku":"QA-S-006","vaccination_note":null,"description":"","quantity":1,"unit_price":42.00,"item_discount":0},
+      {"quote_note":"[SEED TEST] quote-fidelidade","item_type":"grooming","package_code":null,"sku":"QA-S-005","vaccination_note":null,"description":"","quantity":1,"unit_price":65.00,"item_discount":0},
+      {"quote_note":"[SEED TEST] quote-fidelidade","item_type":"grooming","package_code":null,"sku":"QA-S-006","vaccination_note":null,"description":"","quantity":1,"unit_price":42.00,"item_discount":0},
       {"quote_note":"[SEED TEST] quote-fidelidade","item_type":"product","package_code":null,"sku":"QA-P-006","vaccination_note":null,"description":"","quantity":4,"unit_price":10.95,"item_discount":3.80}
     ]'::jsonb
   ) as src(

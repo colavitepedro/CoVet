@@ -16,6 +16,7 @@ function createSupabaseMock(rows: Row[], error: { message: string } | null = nul
     error,
     select: vi.fn(),
     eq: vi.fn(),
+    in: vi.fn(),
     order: vi.fn(),
     limit: vi.fn(),
     or: vi.fn()
@@ -23,6 +24,7 @@ function createSupabaseMock(rows: Row[], error: { message: string } | null = nul
 
   builder.select.mockReturnValue(builder);
   builder.eq.mockReturnValue(builder);
+  builder.in.mockReturnValue(builder);
   builder.order.mockReturnValue(builder);
   builder.limit.mockReturnValue(builder);
   builder.or.mockReturnValue(builder);
@@ -56,16 +58,12 @@ describe("fk-autocomplete", () => {
   });
 
   it("busca pets filtrando por tutor quando customerId e informado", async () => {
-    const { client, builder } = createSupabaseMock([
-      { id: "p-1", name: "Thor", species: "Canino" }
-    ]);
+    const { client, builder } = createSupabaseMock([{ id: "p-1", name: "Thor", species: "Canino" }]);
 
-    const result = await searchPetOptions(
-      client as never,
-      "clinic-1",
-      "th",
-      { customerId: "c-1", limit: 5 }
-    );
+    const result = await searchPetOptions(client as never, "clinic-1", "th", {
+      customerId: "c-1",
+      limit: 5
+    });
 
     expect(builder.eq).toHaveBeenCalledWith("customer_id", "c-1");
     expect(builder.limit).toHaveBeenCalledWith(5);
@@ -80,17 +78,14 @@ describe("fk-autocomplete", () => {
     expect(builder.or).toHaveBeenCalledWith("name.ilike.%pa co te%,code.ilike.%pa co te%");
   });
 
-  it("não aplica filtro de ativo quando includeInactive=true para catalogo", async () => {
+  it("nao aplica filtro de ativo quando includeInactive=true para catalogo", async () => {
     const { client, builder } = createSupabaseMock([
-      { id: "i-1", name: "Raio X", sku: "RX-01", kind: "service" }
+      { id: "i-1", name: "Raio X", sku: "RX-01", kind: "service", grooming_service_kind: null }
     ]);
 
-    const result = await searchCatalogItemOptions(
-      client as never,
-      "clinic-1",
-      "raio",
-      { includeInactive: true }
-    );
+    const result = await searchCatalogItemOptions(client as never, "clinic-1", "raio", {
+      includeInactive: true
+    });
 
     const hasIsActiveFilter = builder.eq.mock.calls.some(
       ([column, value]) => column === "is_active" && value === true
@@ -101,21 +96,48 @@ describe("fk-autocomplete", () => {
       {
         value: "i-1",
         label: "Raio X",
-        description: "Serviço - RX-01"
+        description: "Clínica - RX-01"
       }
     ]);
   });
 
   it("aplica filtro por tipo no catalogo quando kind e informado", async () => {
     const { client, builder } = createSupabaseMock([
-      { id: "i-2", name: "Banho", sku: "SV-01", kind: "service" }
+      { id: "i-2", name: "Consulta", sku: "SV-01", kind: "service", grooming_service_kind: null }
     ]);
 
-    await searchCatalogItemOptions(client as never, "clinic-1", "banho", {
+    await searchCatalogItemOptions(client as never, "clinic-1", "consulta", {
       kind: "service"
     });
 
     expect(builder.eq).toHaveBeenCalledWith("kind", "service");
+  });
+
+  it("aplica filtro por modalidade do banho e tosa no catalogo", async () => {
+    const { client, builder } = createSupabaseMock([
+      {
+        id: "i-3",
+        name: "Banho premium",
+        sku: "GT-01",
+        kind: "grooming",
+        grooming_service_kind: "bath"
+      }
+    ]);
+
+    const result = await searchCatalogItemOptions(client as never, "clinic-1", "banho", {
+      kind: "grooming",
+      groomingKinds: ["bath", "bath_trim"]
+    });
+
+    expect(builder.eq).toHaveBeenCalledWith("kind", "grooming");
+    expect(builder.in).toHaveBeenCalledWith("grooming_service_kind", ["bath", "bath_trim"]);
+    expect(result).toEqual([
+      {
+        value: "i-3",
+        label: "Banho premium",
+        description: "Banho e Tosa - Banho - GT-01"
+      }
+    ]);
   });
 
   it("busca vacinas filtrando por cliente e pet", async () => {
@@ -151,7 +173,7 @@ describe("fk-autocomplete", () => {
       {
         user_id: "22222222-2222-2222-2222-222222222222",
         invited_email: null,
-        roles: { name: "Funcionário", code: "FUNCIONARIO" }
+        roles: { name: "Funcionario", code: "FUNCIONARIO" }
       }
     ]);
 
@@ -162,7 +184,7 @@ describe("fk-autocomplete", () => {
       {
         value: "22222222-2222-2222-2222-222222222222",
         label: "Profissional 22222222",
-        description: "Funcionário"
+        description: "Funcionario"
       }
     ]);
   });
