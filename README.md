@@ -65,8 +65,13 @@ Checklist mínimo para subir com o ambiente pronto:
 5. Se for usar convite, recuperação de senha e envio de orçamento por e-mail, valide o remetente no `Resend`.
 6. Se for usar envio automático de WhatsApp, configure as credenciais do `Twilio`.
 7. Após o primeiro deploy, confirme se os crons da Vercel estão ativos para:
-   - `/api/notifications/dispatch`
    - `/api/loyalty/expire`
+
+Observação sobre plano Hobby:
+
+- O plano Hobby da Vercel aceita apenas cron diário.
+- O cron frequente de `/api/notifications/dispatch` deve ficar desativado no Hobby ou ser movido para um agendador externo.
+- Se você subir para Pro depois, pode reativar esse cron com recorrência menor.
 
 ## Scripts
 
