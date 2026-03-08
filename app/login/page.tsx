@@ -38,7 +38,7 @@ function normalizeAuthErrorMessage(message: string) {
   }
 
   if (normalized.includes("email not confirmed")) {
-    return "Confirme o e-mail antes de entrar no sistema.";
+    return "Sua conta ainda não está pronta para acesso. Reabra o convite e conclua a criação da conta.";
   }
 
   if (normalized.includes("same password")) {
@@ -300,43 +300,56 @@ function LoginPageContent() {
 
     setLoading(true);
 
-    const { data, error } = await supabase.auth.signUp({
-      email: signupEmail.trim(),
-      password: signupPassword,
-      options: {
-        data: {
-          invitation_token: inviteToken
-        }
-      }
+    const response = await fetch("/api/auth/invite-signup", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        token: inviteToken,
+        email: signupEmail.trim(),
+        password: signupPassword
+      })
     });
 
-    if (error) {
+    const result = (await response.json().catch(() => null)) as
+      | {
+          ok?: boolean;
+          error?: string;
+        }
+      | null;
+
+    if (!response.ok) {
       setLoading(false);
-      setErrorMessage(normalizeAuthErrorMessage(error.message));
+      setErrorMessage(
+        normalizeAuthErrorMessage(result?.error ?? "Não foi possível criar a conta pelo convite.")
+      );
       return;
     }
 
-    if (data.session) {
-      const invitationResult = await acceptInvitation();
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: signupEmail.trim(),
+      password: signupPassword
+    });
+
+    if (signInError) {
       setLoading(false);
-
-      if (!invitationResult.ok) {
-        setErrorMessage(invitationResult.message ?? "Não foi possível ativar o convite.");
-        return;
-      }
-
-      router.push("/");
-      router.refresh();
+      setErrorMessage(normalizeAuthErrorMessage(signInError.message));
       return;
     }
 
+    const invitationResult = await acceptInvitation();
     setLoading(false);
-    setSuccessMessage(
-      "Conta criada. Se houver confirmação por e-mail, confirme o link e depois entre novamente usando este convite para ativar o acesso."
-    );
-    setMode("login");
-    setLoginEmail(signupEmail.trim());
+
+    if (!invitationResult.ok) {
+      setErrorMessage(invitationResult.message ?? "Não foi possível ativar o convite.");
+      return;
+    }
+
+    setSuccessMessage("Conta criada e acesso liberado com sucesso. Redirecionando...");
     setSignupPassword("");
+    router.push("/");
+    router.refresh();
   }
 
   async function handleForgotPassword(event: FormEvent<HTMLFormElement>) {
