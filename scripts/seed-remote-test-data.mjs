@@ -515,6 +515,17 @@ async function main() {
     status: appointment.status,
     cancellation_reason: appointment.cancellation_reason,
     notes: appointment.notes,
+    grooming_service_mode: appointment.grooming_service_mode ?? null,
+    grooming_bath_catalog_item_id: appointment.grooming_bath_sku
+      ? catalogItemMap.get(appointment.grooming_bath_sku)?.id ?? null
+      : null,
+    grooming_bath_label: appointment.grooming_bath_label ?? null,
+    grooming_bath_price: appointment.grooming_bath_price ?? null,
+    grooming_trim_catalog_item_id: appointment.grooming_trim_sku
+      ? catalogItemMap.get(appointment.grooming_trim_sku)?.id ?? null
+      : null,
+    grooming_trim_label: appointment.grooming_trim_label ?? null,
+    grooming_trim_price: appointment.grooming_trim_price ?? null,
     created_by: actorId,
   }));
   const existingAppointments = await fetchByColumn(

@@ -412,6 +412,13 @@ begin
     status,
     cancellation_reason,
     notes,
+    grooming_service_mode,
+    grooming_bath_catalog_item_id,
+    grooming_bath_label,
+    grooming_bath_price,
+    grooming_trim_catalog_item_id,
+    grooming_trim_label,
+    grooming_trim_price,
     created_by
   )
   select
@@ -425,6 +432,13 @@ begin
     src.status::public.appointment_status,
     src.cancellation_reason,
     src.notes,
+    src.grooming_service_mode,
+    bath_item.id,
+    src.grooming_bath_label,
+    src.grooming_bath_price,
+    trim_item.id,
+    src.grooming_trim_label,
+    src.grooming_trim_price,
     v_actor_id
   from jsonb_to_recordset(
     '[
@@ -434,11 +448,11 @@ begin
       {"customer_document":"31455678912","pet_note":"[SEED TEST] pet-luna","appointment_type":"surgery","day_offset":5,"hour_of_day":8,"minute_of_hour":30,"duration_minutes":120,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-cirurgia-luna"},
       {"customer_document":"51877890134","pet_note":"[SEED TEST] pet-mel","appointment_type":"vaccine","day_offset":-1,"hour_of_day":15,"minute_of_hour":0,"duration_minutes":25,"status":"completed","cancellation_reason":null,"notes":"[SEED TEST] appt-vacina-mel"},
       {"customer_document":"15233456790","pet_note":"[SEED TEST] pet-romeu","appointment_type":"exam","day_offset":-1,"hour_of_day":13,"minute_of_hour":20,"duration_minutes":35,"status":"completed","cancellation_reason":null,"notes":"[SEED TEST] appt-exame-romeu"},
-      {"customer_document":"15233456790","pet_note":"[SEED TEST] pet-aurora","appointment_type":"grooming","day_offset":0,"hour_of_day":14,"minute_of_hour":0,"duration_minutes":70,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-banho-aurora"},
-      {"customer_document":"23744567801","pet_note":"[SEED TEST] pet-luke","appointment_type":"grooming","day_offset":1,"hour_of_day":11,"minute_of_hour":30,"duration_minutes":80,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-banho-luke"},
-      {"customer_document":"95621234578","pet_note":"[SEED TEST] pet-cacau","appointment_type":"grooming","day_offset":4,"hour_of_day":10,"minute_of_hour":0,"duration_minutes":75,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-banho-cacau"},
-      {"customer_document":"95621234578","pet_note":"[SEED TEST] pet-fred","appointment_type":"grooming","day_offset":-3,"hour_of_day":16,"minute_of_hour":0,"duration_minutes":65,"status":"completed","cancellation_reason":null,"notes":"[SEED TEST] appt-banho-fred"},
-      {"customer_document":"38754567801","pet_note":"[SEED TEST] pet-noah","appointment_type":"grooming","day_offset":2,"hour_of_day":9,"minute_of_hour":40,"duration_minutes":60,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-tosa-noah"},
+      {"customer_document":"15233456790","pet_note":"[SEED TEST] pet-aurora","appointment_type":"grooming","day_offset":0,"hour_of_day":14,"minute_of_hour":0,"duration_minutes":70,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-banho-aurora","grooming_service_mode":"bath","grooming_bath_sku":"QA-S-005","grooming_bath_label":"Banho higienico","grooming_bath_price":65.00,"grooming_trim_sku":null,"grooming_trim_label":null,"grooming_trim_price":null},
+      {"customer_document":"23744567801","pet_note":"[SEED TEST] pet-luke","appointment_type":"grooming","day_offset":1,"hour_of_day":11,"minute_of_hour":30,"duration_minutes":80,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-banho-luke","grooming_service_mode":"bath_trim","grooming_bath_sku":"QA-S-005","grooming_bath_label":"Banho higienico","grooming_bath_price":65.00,"grooming_trim_sku":"QA-S-006","grooming_trim_label":"Tosa higienica","grooming_trim_price":42.00},
+      {"customer_document":"95621234578","pet_note":"[SEED TEST] pet-cacau","appointment_type":"grooming","day_offset":4,"hour_of_day":10,"minute_of_hour":0,"duration_minutes":75,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-banho-cacau","grooming_service_mode":"bath","grooming_bath_sku":"QA-S-005","grooming_bath_label":"Banho higienico","grooming_bath_price":65.00,"grooming_trim_sku":null,"grooming_trim_label":null,"grooming_trim_price":null},
+      {"customer_document":"95621234578","pet_note":"[SEED TEST] pet-fred","appointment_type":"grooming","day_offset":-3,"hour_of_day":16,"minute_of_hour":0,"duration_minutes":65,"status":"completed","cancellation_reason":null,"notes":"[SEED TEST] appt-banho-fred","grooming_service_mode":"bath_trim","grooming_bath_sku":"QA-S-005","grooming_bath_label":"Banho higienico","grooming_bath_price":65.00,"grooming_trim_sku":"QA-S-007","grooming_trim_label":"Tosa na tesoura","grooming_trim_price":96.00},
+      {"customer_document":"38754567801","pet_note":"[SEED TEST] pet-noah","appointment_type":"grooming","day_offset":2,"hour_of_day":9,"minute_of_hour":40,"duration_minutes":60,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-tosa-noah","grooming_service_mode":"trim","grooming_bath_sku":null,"grooming_bath_label":null,"grooming_bath_price":null,"grooming_trim_sku":"QA-S-006","grooming_trim_label":"Tosa higienica","grooming_trim_price":42.00},
       {"customer_document":"27043456790","pet_note":"[SEED TEST] pet-mia","appointment_type":"consultation","day_offset":1,"hour_of_day":17,"minute_of_hour":0,"duration_minutes":45,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-consulta-mia"},
       {"customer_document":"51877890134","pet_note":"[SEED TEST] pet-kiwi","appointment_type":"vaccine","day_offset":3,"hour_of_day":10,"minute_of_hour":30,"duration_minutes":20,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-vacina-kiwi"},
       {"customer_document":"62588901245","pet_note":"[SEED TEST] pet-oliver","appointment_type":"exam","day_offset":1,"hour_of_day":8,"minute_of_hour":45,"duration_minutes":30,"status":"scheduled","cancellation_reason":null,"notes":"[SEED TEST] appt-exame-oliver"},
@@ -457,7 +471,14 @@ begin
     duration_minutes integer,
     status text,
     cancellation_reason text,
-    notes text
+    notes text,
+    grooming_service_mode text,
+    grooming_bath_sku text,
+    grooming_bath_label text,
+    grooming_bath_price numeric,
+    grooming_trim_sku text,
+    grooming_trim_label text,
+    grooming_trim_price numeric
   )
   join public.customers customer
     on customer.clinic_id = v_clinic_id
@@ -465,6 +486,12 @@ begin
   join public.pets pet
     on pet.clinic_id = v_clinic_id
    and pet.notes = src.pet_note
+  left join public.catalog_items bath_item
+    on bath_item.clinic_id = v_clinic_id
+   and bath_item.sku = src.grooming_bath_sku
+  left join public.catalog_items trim_item
+    on trim_item.clinic_id = v_clinic_id
+   and trim_item.sku = src.grooming_trim_sku
   where not exists (
     select 1
     from public.appointments existing
