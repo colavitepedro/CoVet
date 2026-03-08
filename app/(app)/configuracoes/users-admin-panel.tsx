@@ -26,6 +26,13 @@ import {
   resolveThemeId,
   saveThemeToStorage
 } from "@/lib/theme";
+import {
+  buildRoleOptions,
+  getRoleDisplayName,
+  getRoleVariant,
+  sortRolesByPriority,
+  SUPPORTED_ROLE_CODES
+} from "@/lib/roles";
 import { isMissingColumnError } from "@/lib/supabase-errors";
 import styles from "./configuracoes.module.css";
 
@@ -134,16 +141,6 @@ const CLINIC_BASE_SELECT =
   "name, theme_id, legal_name, tax_id, email, phone, website, whatsapp_phone, address_street, address_number, address_complement, address_district, address_city, address_state, address_zip, logo_url, quote_terms, quote_footer, default_quote_validity_days";
 
 const CLINIC_NOTIFICATION_SENDER_SELECT = OPTIONAL_NOTIFICATION_SENDER_COLUMNS.join(", ");
-const SUPPORTED_ROLE_CODES = [
-  "ADMIN",
-  "RECEPCAO",
-  "VETERINARIO",
-  "BANHO_TOSA",
-  "FINANCEIRO",
-  "FUNCIONARIO",
-  "ESTAGIARIO"
-] as const;
-
 function firstRelationItem<T>(value: SupabaseRelation<T>) {
   if (!value) return null;
   if (Array.isArray(value)) {
@@ -160,12 +157,6 @@ function formatDate(value: string | null) {
     dateStyle: "short",
     timeStyle: "short"
   }).format(date);
-}
-
-function roleVariant(code: string) {
-  if (code === "ADMIN") return "red";
-  if (code === "ESTAGIARIO" || code === "BANHO_TOSA") return "orange";
-  return "blue";
 }
 
 function statusVariant(status: MembershipStatus) {
@@ -185,23 +176,6 @@ function displayEmail(row: MembershipRow) {
     return row.invited_email;
   }
   return `usuario-${row.user_id.slice(0, 8)}@sem-email.local`;
-}
-
-function sortRolesByPriority(roles: RoleRow[]) {
-  const order: Record<string, number> = {
-    ADMIN: 0,
-    RECEPCAO: 1,
-    VETERINARIO: 2,
-    BANHO_TOSA: 3,
-    FINANCEIRO: 4,
-    FUNCIONARIO: 5,
-    ESTAGIARIO: 6
-  };
-  return [...roles].sort((a, b) => {
-    const diff = (order[a.code] ?? 99) - (order[b.code] ?? 99);
-    if (diff !== 0) return diff;
-    return a.name.localeCompare(b.name);
-  });
 }
 
 function createDefaultClinicForm(name: string): ClinicFormState {
@@ -470,8 +444,8 @@ export function UsersAdminPanel({
   );
 
   const roleOptions = useMemo(
-    () => roles.map((role) => ({ value: role.id, label: role.name })),
-    [roles]
+    () => buildRoleOptions(roles, { preserveRoleIds: memberships.map((membership) => membership.role_id) }),
+    [memberships, roles]
   );
 
   const pendingMemberships = useMemo(
@@ -564,7 +538,15 @@ export function UsersAdminPanel({
   }
 
   function getRoleData(membership: MembershipRow) {
-    return firstRelationItem(membership.roles);
+    const role = firstRelationItem(membership.roles);
+    if (!role) {
+      return null;
+    }
+
+    return {
+      ...role,
+      name: getRoleDisplayName(role.code, role.name)
+    };
   }
 
   async function approveMembership(membership: MembershipRow) {
@@ -1203,6 +1185,9 @@ export function UsersAdminPanel({
 
       {canManageUsers ? (
         <>
+          <p className={styles.info}>
+            Perfis simplificados para o dia a dia: Administrador, Operação, Clínico, Banho e tosa e Financeiro. Perfis antigos continuam válidos por compatibilidade.
+          </p>
           <CollapsibleCardSection
             title="Solicitações pendentes"
             description="Contas aguardando liberação do administrador."
@@ -1222,11 +1207,11 @@ export function UsersAdminPanel({
                   },
                   {
                     key: "roles",
-                    header: "Papel solicitado",
+                    header: "Perfil solicitado",
                     render: (row) => {
                       const role = getRoleData(row);
                       return role ? (
-                        <Badge variant={roleVariant(role.code)}>{role.name}</Badge>
+                        <Badge variant={getRoleVariant(role.code)}>{role.name}</Badge>
                       ) : (
                         <Badge variant="gray">Sem papel</Badge>
                       );
@@ -1239,7 +1224,7 @@ export function UsersAdminPanel({
                   },
                   {
                     key: "role_id",
-                    header: "Definir papel",
+                    header: "Definir perfil",
                     render: (row) => (
                       <Select
                         id={`pending-role-${row.id}`}
@@ -1307,7 +1292,7 @@ export function UsersAdminPanel({
                   },
                   {
                     key: "role_id",
-                    header: "Papel",
+                    header: "Perfil",
                     render: (row) => (
                       <Select
                         id={`active-role-${row.id}`}
@@ -1339,7 +1324,7 @@ export function UsersAdminPanel({
                           onClick={() => void saveRole(row)}
                           disabled={processingId === row.id || loading}
                         >
-                          Salvar papel
+                          Salvar perfil
                         </Button>
                         <Button
                           type="button"
@@ -1378,11 +1363,11 @@ export function UsersAdminPanel({
                   },
                   {
                     key: "role_id",
-                    header: "Papel",
+                    header: "Perfil",
                     render: (row) => {
                       const role = getRoleData(row);
                       return role ? (
-                        <Badge variant={roleVariant(role.code)}>{role.name}</Badge>
+                        <Badge variant={getRoleVariant(role.code)}>{role.name}</Badge>
                       ) : (
                         <Badge variant="gray">Sem papel</Badge>
                       );

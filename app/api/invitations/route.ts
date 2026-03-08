@@ -9,6 +9,7 @@ import { resolveNotificationSenderConfig } from "@/lib/notifications/clinic-send
 import { loadClinicSenderRow } from "@/lib/notifications/load-clinic-sender";
 import { sendTrackedNotification } from "@/lib/notifications/send-tracked-notification";
 import { getRequestAppContext } from "@/lib/request-app-context";
+import { getRoleDisplayName } from "@/lib/roles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
 
   if (!email || !roleId) {
     return NextResponse.json(
-      { error: "Informe o e-mail e o papel do convite." },
+      { error: "Informe o e-mail e o perfil do convite." },
       { status: 400 }
     );
   }
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
   }
 
   if (roleResult.error || !roleResult.data) {
-    return NextResponse.json({ error: "Papel de acesso inválido." }, { status: 400 });
+    return NextResponse.json({ error: "Perfil de acesso inválido." }, { status: 400 });
   }
 
   const { data: invitation, error: invitationError } = await admin
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
   const role = roleResult.data as RoleRow;
   const inviteLink = buildRequestAppUrl(`/login?invite=${invitation.token}`, request);
   const clinicName = clinic.name?.trim() || context.activeMembership.clinicName;
-  const roleName = role.name?.trim() || "Usuário";
+  const roleName = getRoleDisplayName(null, role.name);
   const sender = resolveNotificationSenderConfig(clinic, clinicName);
   const subject = buildInvitationEmailSubject({
     clinicName,

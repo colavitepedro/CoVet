@@ -7,6 +7,7 @@ import {
   normalizePermissionCodes,
   resolveEffectivePermissionCodes
 } from "./permissions";
+import { getRoleDisplayName } from "./roles";
 import { createSupabaseServerClient } from "./supabase/server";
 import { isMissingRelationError } from "./supabase-errors";
 
@@ -108,15 +109,19 @@ export async function getAppPageContext(): Promise<AppPageContext> {
     .order("activated_at", { ascending: false });
 
   const membershipRows = (membershipsResult.data ?? []) as MembershipRow[];
-  const memberships = membershipRows.map((membership) => ({
-    clinicId: membership.clinic_id,
-    roleId: membership.role_id,
-    roleCode: firstRelationItem(membership.roles)?.code ?? "USER",
-    activatedAt: membership.activated_at,
-    clinicName: firstRelationItem(membership.clinics)?.name ?? "Clínica sem nome",
-    roleName: firstRelationItem(membership.roles)?.name ?? "Usuário",
-    themeId: firstRelationItem(membership.clinics)?.theme_id ?? "oceano"
-  }));
+  const memberships = membershipRows.map((membership) => {
+    const role = firstRelationItem(membership.roles);
+
+    return {
+      clinicId: membership.clinic_id,
+      roleId: membership.role_id,
+      roleCode: role?.code ?? "USER",
+      activatedAt: membership.activated_at,
+      clinicName: firstRelationItem(membership.clinics)?.name ?? "Clínica sem nome",
+      roleName: getRoleDisplayName(role?.code, role?.name),
+      themeId: firstRelationItem(membership.clinics)?.theme_id ?? "oceano"
+    };
+  });
 
   if (memberships.length === 0) {
     redirect("/aguardando-aprovacao");

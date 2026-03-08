@@ -143,6 +143,7 @@ export function AppShell({
   const searchRef = useRef<HTMLDivElement | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
   const quickActionsRef = useRef<HTMLDivElement | null>(null);
+  const searchCacheRef = useRef(new Map<string, SearchSection[]>());
 
   const visibleNavGroups = useMemo(
     () =>
@@ -306,10 +307,18 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    if (deferredSearchQuery.length < 2) {
+    if (deferredSearchQuery.length < 3) {
       setSearchLoading(false);
       setSearchError(null);
       setSearchSections([]);
+      return;
+    }
+
+    const cachedSections = searchCacheRef.current.get(deferredSearchQuery);
+    if (cachedSections) {
+      setSearchLoading(false);
+      setSearchError(null);
+      setSearchSections(cachedSections);
       return;
     }
 
@@ -327,7 +336,9 @@ export function AppShell({
           throw new Error("Não foi possível consultar a busca global.");
         }
 
-        setSearchSections(result?.sections ?? []);
+        const nextSections = result?.sections ?? [];
+        searchCacheRef.current.set(deferredSearchQuery, nextSections);
+        setSearchSections(nextSections);
         setSearchLoading(false);
       })
       .catch((error) => {
@@ -483,7 +494,7 @@ export function AppShell({
                 setQuickActionsOpen(false);
               }}
               onKeyDown={handleSearchSubmit}
-              placeholder="Buscar clientes, pets, agendamentos ou orçamentos"
+              placeholder="Buscar clientes, pets, agenda ou orçamentos"
             />
           </label>
 
@@ -491,13 +502,19 @@ export function AppShell({
             <div className={styles.panelSurface}>
               <div className={styles.panelHeader}>
                 <strong>Busca global</strong>
-                <span>Digite pelo menos 2 caracteres</span>
+                <span>Digite pelo menos 3 caracteres</span>
               </div>
 
               {searchLoading ? (
                 <div className={styles.panelEmpty}>
                   <Loader2 size={16} className={styles.spin} />
                   <span>Buscando resultados...</span>
+                </div>
+              ) : null}
+
+              {!searchLoading && !searchError && deferredSearchQuery.length > 0 && deferredSearchQuery.length < 3 ? (
+                <div className={styles.panelEmpty}>
+                  <span>Continue digitando para buscar com pelo menos 3 caracteres.</span>
                 </div>
               ) : null}
 
@@ -509,7 +526,7 @@ export function AppShell({
 
               {!searchLoading &&
               !searchError &&
-              deferredSearchQuery.length >= 2 &&
+              deferredSearchQuery.length >= 3 &&
               searchSections.length === 0 ? (
                 <div className={styles.panelEmpty}>
                   <span>Nenhum resultado encontrado para este termo.</span>

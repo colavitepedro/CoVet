@@ -19,21 +19,19 @@ import {
   permissionDefinitions,
   resolvePermissionEnabled
 } from "@/lib/permissions";
+import {
+  buildRoleOptions,
+  filterPrimaryRoles,
+  getDefaultRoleId,
+  getRoleDisplayName,
+  sortRolesByPriority,
+  SUPPORTED_ROLE_CODES
+} from "@/lib/roles";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { isMissingFunctionError, isMissingRelationError } from "@/lib/supabase-errors";
 import styles from "./configuracoes.module.css";
 
 type SupabaseRelation<T> = T | T[] | null;
-
-const SUPPORTED_ROLE_CODES = [
-  "ADMIN",
-  "RECEPCAO",
-  "VETERINARIO",
-  "BANHO_TOSA",
-  "FINANCEIRO",
-  "FUNCIONARIO",
-  "ESTAGIARIO"
-] as const;
 
 interface RoleRow {
   id: string;
@@ -108,33 +106,6 @@ function invitationStatusVariant(value: InvitationRow["status"]) {
   return "red";
 }
 
-function sortRolesByPriority(roles: RoleRow[]) {
-  const order: Record<string, number> = {
-    ADMIN: 0,
-    RECEPCAO: 1,
-    VETERINARIO: 2,
-    BANHO_TOSA: 3,
-    FINANCEIRO: 4,
-    FUNCIONARIO: 5,
-    ESTAGIARIO: 6
-  };
-
-  return [...roles].sort((a, b) => {
-    const diff = (order[a.code] ?? 99) - (order[b.code] ?? 99);
-    if (diff !== 0) return diff;
-    return a.name.localeCompare(b.name);
-  });
-}
-
-function getDefaultInviteRoleId(roles: RoleRow[]) {
-  return (
-    roles.find((role) => role.code === "RECEPCAO")?.id ??
-    roles.find((role) => role.code !== "ADMIN")?.id ??
-    roles[0]?.id ??
-    ""
-  );
-}
-
 function buildInviteLink(token: string) {
   return buildBrowserAppUrl(`/login?invite=${token}`);
 }
@@ -148,7 +119,7 @@ function permissionMetaLabel(baseEnabled: boolean, overrideEnabled?: boolean | n
     return overrideEnabled ? "Liberado nesta clínica" : "Bloqueado nesta clínica";
   }
 
-  return baseEnabled ? "Padrão do papel" : "Sem acesso por padrão";
+  return baseEnabled ? "Padrão do perfil" : "Sem acesso por padrão";
 }
 
 export function AccessControlPanel({
@@ -245,7 +216,7 @@ export function AccessControlPanel({
           overridesMissing ? [] : ((clinicPermissionsResult.data ?? []) as ClinicRolePermissionRow[])
         );
         setPermissionOverridesAvailable(!overridesMissing);
-        setInviteRoleId((current) => current || getDefaultInviteRoleId(loadedRoles));
+        setInviteRoleId((current) => current || getDefaultRoleId(loadedRoles));
       }
 
       setLoading(false);
@@ -259,12 +230,11 @@ export function AccessControlPanel({
   }, [loadData]);
 
   const roleOptions = useMemo(
-    () => [
-      { value: "", label: "Selecione o papel" },
-      ...roles.map((role) => ({ value: role.id, label: role.name }))
-    ],
+    () => [{ value: "", label: "Selecione o perfil" }, ...buildRoleOptions(roles)],
     [roles]
   );
+
+  const matrixRoles = useMemo(() => filterPrimaryRoles(roles), [roles]);
 
   const groupedPermissions = useMemo(() => {
     const basePermissionMap = new Map<string, Set<string>>();
@@ -290,7 +260,7 @@ export function AccessControlPanel({
       ...group,
       items: group.items.map((item) => ({
         ...item,
-        roles: roles.map((role) => {
+        roles: matrixRoles.map((role) => {
           const baseEnabled = basePermissionMap.get(role.id)?.has(item.code) ?? false;
           const overrideEnabled = overridePermissionMap.get(role.id)?.get(item.code);
           const enabled = resolvePermissionEnabled(baseEnabled, overrideEnabled);
@@ -298,7 +268,7 @@ export function AccessControlPanel({
           return {
             roleId: role.id,
             roleCode: role.code,
-            roleName: role.name,
+            roleName: getRoleDisplayName(role.code, role.name),
             baseEnabled,
             overrideEnabled,
             enabled,
@@ -307,7 +277,7 @@ export function AccessControlPanel({
         })
       }))
     }));
-  }, [clinicRolePermissions, rolePermissions, roles]);
+  }, [clinicRolePermissions, matrixRoles, rolePermissions]);
 
   async function handleCreateInvitation() {
     setErrorMessage(null);
@@ -315,7 +285,7 @@ export function AccessControlPanel({
     setGeneratedLink(null);
 
     if (!inviteRoleId || !inviteEmail.trim()) {
-      setErrorMessage("Informe o e-mail e o papel para enviar o convite.");
+      setErrorMessage("Informe o e-mail e o perfil para enviar o convite.");
       return;
     }
 
@@ -413,8 +383,8 @@ export function AccessControlPanel({
 
     setFeedbackMessage(
       enabled
-        ? "Permissão liberada para este papel na clínica atual."
-        : "Permissão bloqueada para este papel na clínica atual."
+        ? "Permissão liberada para este perfil na clínica atual."
+        : "Permissão bloqueada para este perfil na clínica atual."
     );
     await loadData(true);
   }
@@ -433,7 +403,7 @@ export function AccessControlPanel({
       <Card>
         <CardHeader
           title="Convites de acesso"
-          description="Envie convites por e-mail com link seguro de ativação e mantenha o link manual como contingência."
+          description="Perfis enxutos para a rotina: Administrador, Operação, Clínico, Banho e tosa e Financeiro."
           actions={
             <Button
               type="button"
@@ -446,6 +416,9 @@ export function AccessControlPanel({
           }
         />
         <CardBody>
+          <p className={styles.info}>
+            Os perfis antigos continuam válidos por compatibilidade, mas novos convites usam a versão simplificada.
+          </p>
           <div className={styles.clinicGrid}>
             <Input
               id="invite-email"
@@ -456,7 +429,7 @@ export function AccessControlPanel({
             />
             <Select
               id="invite-role"
-              label="Papel"
+              label="Perfil"
               value={inviteRoleId}
               onChange={(event) => setInviteRoleId(event.target.value)}
               options={roleOptions}
@@ -480,6 +453,7 @@ export function AccessControlPanel({
         title="Convites emitidos"
         description="Histórico de convites pendentes, aceitos ou revogados."
         storageKey="config.convites"
+        defaultCollapsed
       >
         <DataTable
           data={invitations}
@@ -489,8 +463,11 @@ export function AccessControlPanel({
             { key: "email", header: "E-mail" },
             {
               key: "roles",
-              header: "Papel",
-              render: (row) => firstRelationItem(row.roles)?.name ?? "-"
+              header: "Perfil",
+              render: (row) => {
+                const role = firstRelationItem(row.roles);
+                return getRoleDisplayName(role?.code, role?.name);
+              }
             },
             {
               key: "status",
@@ -538,9 +515,10 @@ export function AccessControlPanel({
       </CollapsibleCardSection>
 
       <CollapsibleCardSection
-        title="Matriz de permissões"
-        description="Permissões efetivas por papel nesta clínica. Os ajustes feitos aqui afetam apenas a clínica atual."
+        title="Controle avançado de permissões"
+        description="Perfis prontos cobrem a maior parte da operação. Abra esta matriz apenas para ajustes finos na clínica atual."
         storageKey="config.matriz-permissoes"
+        defaultCollapsed
       >
         <div className={styles.actionsInline}>
           {permissions.map((permission) => (
@@ -554,13 +532,16 @@ export function AccessControlPanel({
             Esta base ainda não recebeu a tabela de personalização de permissões. A matriz continua visível em modo leitura.
           </p>
         ) : null}
+        <p className={styles.info}>
+          Perfis legados continuam válidos por compatibilidade, mas a matriz mostra apenas os perfis simplificados para manter a gestão mais clara.
+        </p>
         <div className={styles.matrixWrap}>
           <table className={styles.matrixTable}>
             <thead>
               <tr>
                 <th>Permissão</th>
-                {roles.map((role) => (
-                  <th key={role.id}>{role.name}</th>
+                {matrixRoles.map((role) => (
+                  <th key={role.id}>{getRoleDisplayName(role.code, role.name)}</th>
                 ))}
               </tr>
             </thead>
@@ -568,7 +549,7 @@ export function AccessControlPanel({
               {groupedPermissions.map((group) => (
                 <React.Fragment key={group.group}>
                   <tr>
-                    <td colSpan={roles.length + 1} className={styles.matrixGroup}>
+                    <td colSpan={matrixRoles.length + 1} className={styles.matrixGroup}>
                       {group.group}
                     </td>
                   </tr>

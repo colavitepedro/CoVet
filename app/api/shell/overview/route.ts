@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getRequestAppContext } from "@/lib/request-app-context";
+import { getRoleDisplayName } from "@/lib/roles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type SupabaseRelation<T> = T | T[] | null;
@@ -74,7 +75,7 @@ export async function GET() {
     canManageUsers
       ? supabase
           .from("clinic_invitations")
-          .select("id, email, expires_at, roles(name)", { count: "exact" })
+          .select("id, email, expires_at, roles(code, name)", { count: "exact" })
           .eq("clinic_id", clinicId)
           .eq("status", "pending")
           .order("created_at", { ascending: false })
@@ -104,10 +105,11 @@ export async function GET() {
   const items: OverviewItem[] = [];
 
   for (const invite of pendingInvitesResult.data ?? []) {
+    const role = firstRelationItem(invite.roles);
     items.push({
       id: `invite:${invite.id}`,
       title: `Convite pendente para ${invite.email}`,
-      description: `${firstRelationItem(invite.roles)?.name ?? "Papel não informado"} • expira em ${formatDateTime(invite.expires_at)}`,
+      description: `${getRoleDisplayName(role?.code, role?.name)} • expira em ${formatDateTime(invite.expires_at)}`,
       href: "/configuracoes",
       tone: "warning"
     });
