@@ -3,7 +3,18 @@
 import { ChevronLeft, ChevronRight, Download, ExternalLink, Printer, RefreshCw } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge, Button, Card, CardBody, CardHeader, CollapsibleCardSection, Input, Select } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CollapsibleCardSection,
+  Input,
+  Modal,
+  Select,
+  Textarea
+} from "@/components/ui";
 import { exportTablePdf } from "@/lib/pdf-export";
 import { buildCsvContent, buildIcsCalendar } from "@/lib/schedule-export";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -33,6 +44,8 @@ interface AppointmentRow {
   status: AppointmentStatus;
   scheduled_start: string;
   scheduled_end: string;
+  notes: string | null;
+  cancellation_reason: string | null;
   pets: SupabaseRelation<{ name: string }>;
   customers: SupabaseRelation<{ full_name: string }>;
 }
@@ -72,6 +85,7 @@ interface CustomerPackageRow {
 
 interface CalendarEvent {
   id: string;
+  recordId: string;
   source: CalendarSource;
   dateKey: string;
   date: Date;
@@ -81,6 +95,12 @@ interface CalendarEvent {
   statusLabel: string;
   sourceLabel: string;
   timeLabel: string;
+  customerName?: string;
+  petName?: string;
+  notes?: string | null;
+  cancellationReason?: string | null;
+  appointmentType?: AppointmentType;
+  appointmentStatus?: AppointmentStatus;
 }
 
 interface DaySummary {
@@ -250,11 +270,36 @@ function sourceLabel(source: CalendarSource) {
   return "Pacotes";
 }
 
+function sourceOpenLabel(source: CalendarSource) {
+  if (source === "appointment") return "Abrir agenda";
+  if (source === "vaccine") return "Abrir vacinas";
+  if (source === "exam") return "Abrir exames";
+  return "Abrir clientes";
+}
+
 function sourceBadgeVariant(source: CalendarSource): "blue" | "green" | "orange" | "gray" {
   if (source === "appointment") return "blue";
   if (source === "vaccine") return "green";
   if (source === "exam") return "orange";
   return "gray";
+}
+
+function appointmentStatusVariant(
+  status: AppointmentStatus
+): "blue" | "orange" | "green" | "red" {
+  if (status === "scheduled") return "blue";
+  if (status === "in_progress") return "orange";
+  if (status === "completed") return "green";
+  return "red";
+}
+
+function appointmentStatusOptions() {
+  return [
+    { value: "scheduled", label: "Agendado" },
+    { value: "in_progress", label: "Em atendimento" },
+    { value: "completed", label: "Concluído" },
+    { value: "cancelled", label: "Cancelado" }
+  ];
 }
 
 function buildAppointmentEvent(row: AppointmentRow): CalendarEvent | null {
@@ -267,6 +312,7 @@ function buildAppointmentEvent(row: AppointmentRow): CalendarEvent | null {
 
   return {
     id: `appointment-${row.id}`,
+    recordId: row.id,
     source: "appointment",
     dateKey: toDateKey(start),
     date: start,
@@ -275,7 +321,13 @@ function buildAppointmentEvent(row: AppointmentRow): CalendarEvent | null {
     subtitle: `${tutor}${end ? ` | ${formatTimeLabel(start)} - ${formatTimeLabel(end)}` : ""}`,
     statusLabel: appointmentStatusLabel(row.status),
     sourceLabel: sourceLabel("appointment"),
-    timeLabel: formatTimeLabel(start)
+    timeLabel: formatTimeLabel(start),
+    customerName: tutor,
+    petName: pet,
+    notes: row.notes,
+    cancellationReason: row.cancellation_reason,
+    appointmentType: row.appointment_type,
+    appointmentStatus: row.status
   };
 }
 
@@ -289,6 +341,7 @@ function buildVaccinationEvents(row: VaccinationRow) {
   if (applicationDate) {
     events.push({
       id: `vaccine-applied-${row.id}`,
+      recordId: row.id,
       source: "vaccine",
       dateKey: toDateKey(applicationDate),
       date: applicationDate,
@@ -297,7 +350,9 @@ function buildVaccinationEvents(row: VaccinationRow) {
       subtitle,
       statusLabel: vaccinationStatusLabel(row.status),
       sourceLabel: sourceLabel("vaccine"),
-      timeLabel: "--:--"
+      timeLabel: "--:--",
+      customerName: tutor,
+      petName: pet
     });
   }
 
@@ -305,6 +360,7 @@ function buildVaccinationEvents(row: VaccinationRow) {
   if (dueDate) {
     events.push({
       id: `vaccine-due-${row.id}`,
+      recordId: row.id,
       source: "vaccine",
       dateKey: toDateKey(dueDate),
       date: dueDate,
@@ -313,7 +369,9 @@ function buildVaccinationEvents(row: VaccinationRow) {
       subtitle,
       statusLabel: vaccinationStatusLabel(row.status),
       sourceLabel: sourceLabel("vaccine"),
-      timeLabel: "--:--"
+      timeLabel: "--:--",
+      customerName: tutor,
+      petName: pet
     });
   }
 
@@ -330,6 +388,7 @@ function buildExamEvents(row: ExamRow) {
   if (requested) {
     events.push({
       id: `exam-requested-${row.id}`,
+      recordId: row.id,
       source: "exam",
       dateKey: toDateKey(requested),
       date: requested,
@@ -338,7 +397,9 @@ function buildExamEvents(row: ExamRow) {
       subtitle,
       statusLabel: examStatusLabel(row.status),
       sourceLabel: sourceLabel("exam"),
-      timeLabel: "--:--"
+      timeLabel: "--:--",
+      customerName: tutor,
+      petName: pet
     });
   }
 
@@ -346,6 +407,7 @@ function buildExamEvents(row: ExamRow) {
   if (collection) {
     events.push({
       id: `exam-collected-${row.id}`,
+      recordId: row.id,
       source: "exam",
       dateKey: toDateKey(collection),
       date: collection,
@@ -354,7 +416,9 @@ function buildExamEvents(row: ExamRow) {
       subtitle,
       statusLabel: examStatusLabel(row.status),
       sourceLabel: sourceLabel("exam"),
-      timeLabel: "--:--"
+      timeLabel: "--:--",
+      customerName: tutor,
+      petName: pet
     });
   }
 
@@ -362,6 +426,7 @@ function buildExamEvents(row: ExamRow) {
   if (resultDue) {
     events.push({
       id: `exam-due-${row.id}`,
+      recordId: row.id,
       source: "exam",
       dateKey: toDateKey(resultDue),
       date: resultDue,
@@ -370,7 +435,9 @@ function buildExamEvents(row: ExamRow) {
       subtitle,
       statusLabel: examStatusLabel(row.status),
       sourceLabel: sourceLabel("exam"),
-      timeLabel: "--:--"
+      timeLabel: "--:--",
+      customerName: tutor,
+      petName: pet
     });
   }
 
@@ -378,6 +445,7 @@ function buildExamEvents(row: ExamRow) {
   if (resultDate) {
     events.push({
       id: `exam-result-${row.id}`,
+      recordId: row.id,
       source: "exam",
       dateKey: toDateKey(resultDate),
       date: resultDate,
@@ -386,7 +454,9 @@ function buildExamEvents(row: ExamRow) {
       subtitle,
       statusLabel: examStatusLabel(row.status),
       sourceLabel: sourceLabel("exam"),
-      timeLabel: "--:--"
+      timeLabel: "--:--",
+      customerName: tutor,
+      petName: pet
     });
   }
 
@@ -404,6 +474,7 @@ function buildPackageEvents(row: CustomerPackageRow) {
   if (startDate) {
     events.push({
       id: `package-start-${row.id}`,
+      recordId: row.id,
       source: "package",
       dateKey: toDateKey(startDate),
       date: startDate,
@@ -412,7 +483,8 @@ function buildPackageEvents(row: CustomerPackageRow) {
       subtitle,
       statusLabel,
       sourceLabel: sourceLabel("package"),
-      timeLabel: "--:--"
+      timeLabel: "--:--",
+      customerName: tutor
     });
   }
 
@@ -420,6 +492,7 @@ function buildPackageEvents(row: CustomerPackageRow) {
   if (expiresAt) {
     events.push({
       id: `package-expire-${row.id}`,
+      recordId: row.id,
       source: "package",
       dateKey: toDateKey(expiresAt),
       date: expiresAt,
@@ -428,7 +501,8 @@ function buildPackageEvents(row: CustomerPackageRow) {
       subtitle,
       statusLabel,
       sourceLabel: sourceLabel("package"),
-      timeLabel: "--:--"
+      timeLabel: "--:--",
+      customerName: tutor
     });
   }
 
@@ -436,6 +510,7 @@ function buildPackageEvents(row: CustomerPackageRow) {
   if (completedAt) {
     events.push({
       id: `package-completed-${row.id}`,
+      recordId: row.id,
       source: "package",
       dateKey: toDateKey(completedAt),
       date: completedAt,
@@ -444,7 +519,8 @@ function buildPackageEvents(row: CustomerPackageRow) {
       subtitle,
       statusLabel,
       sourceLabel: sourceLabel("package"),
-      timeLabel: formatTimeLabel(completedAt)
+      timeLabel: formatTimeLabel(completedAt),
+      customerName: tutor
     });
   }
 
@@ -452,6 +528,7 @@ function buildPackageEvents(row: CustomerPackageRow) {
   if (cancelledAt) {
     events.push({
       id: `package-cancelled-${row.id}`,
+      recordId: row.id,
       source: "package",
       dateKey: toDateKey(cancelledAt),
       date: cancelledAt,
@@ -460,7 +537,8 @@ function buildPackageEvents(row: CustomerPackageRow) {
       subtitle,
       statusLabel,
       sourceLabel: sourceLabel("package"),
-      timeLabel: formatTimeLabel(cancelledAt)
+      timeLabel: formatTimeLabel(cancelledAt),
+      customerName: tutor
     });
   }
 
@@ -485,6 +563,14 @@ export function CalendarioPanel({
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("todos");
   const [selectedMonth, setSelectedMonth] = useState(() => startOfMonth(new Date()));
   const [selectedDateKey, setSelectedDateKey] = useState(() => toDateKey(new Date()));
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [editingEvent, setEditingEvent] = useState(false);
+  const [savingAppointment, setSavingAppointment] = useState(false);
+  const [eventStartInput, setEventStartInput] = useState("");
+  const [eventEndInput, setEventEndInput] = useState("");
+  const [eventStatusInput, setEventStatusInput] = useState<AppointmentStatus>("scheduled");
+  const [eventNotesInput, setEventNotesInput] = useState("");
+  const [eventCancellationReason, setEventCancellationReason] = useState("");
   const todayKey = useMemo(() => toDateKey(new Date()), []);
   const cacheRef = useRef(new Map<string, CalendarEvent[]>());
   const requestIdRef = useRef(0);
@@ -528,7 +614,7 @@ export function CalendarioPanel({
         ? supabase
             .from("appointments")
             .select(
-              "id, appointment_type, status, scheduled_start, scheduled_end, pets!appointments_pet_clinic_fk(name), customers(full_name)"
+              "id, appointment_type, status, scheduled_start, scheduled_end, notes, cancellation_reason, pets!appointments_pet_clinic_fk(name), customers(full_name)"
             )
             .eq("clinic_id", clinicId)
             .gte("scheduled_start", queryRange.startIso)
@@ -649,6 +735,44 @@ export function CalendarioPanel({
       return haystack.includes(normalizedTerm);
     });
   }, [deferredSearchTerm, events, sourceFilter]);
+
+  const activeEvent = useMemo(
+    () => filteredEvents.find((event) => event.id === selectedEventId) ?? null,
+    [filteredEvents, selectedEventId]
+  );
+
+  useEffect(() => {
+    if (!activeEvent) {
+      setEditingEvent(false);
+      setSavingAppointment(false);
+      setEventStartInput("");
+      setEventEndInput("");
+      setEventStatusInput("scheduled");
+      setEventNotesInput("");
+      setEventCancellationReason("");
+      return;
+    }
+
+    if (activeEvent.source !== "appointment" || !activeEvent.appointmentStatus) {
+      setEditingEvent(false);
+      setSavingAppointment(false);
+      setEventStartInput("");
+      setEventEndInput("");
+      setEventStatusInput("scheduled");
+      setEventNotesInput(activeEvent.notes ?? "");
+      setEventCancellationReason(activeEvent.cancellationReason ?? "");
+      return;
+    }
+
+    setSavingAppointment(false);
+    setEventStartInput(toLocalDateTimeQuery(activeEvent.date));
+    setEventEndInput(
+      toLocalDateTimeQuery(activeEvent.endDate ?? new Date(activeEvent.date.getTime() + 30 * 60 * 1000))
+    );
+    setEventStatusInput(activeEvent.appointmentStatus);
+    setEventNotesInput(activeEvent.notes ?? "");
+    setEventCancellationReason(activeEvent.cancellationReason ?? "");
+  }, [activeEvent]);
 
   const monthLabel = useMemo(
     () =>
@@ -774,10 +898,46 @@ export function CalendarioPanel({
     setSelectedDateKey(toDateKey(today));
   }
 
+  function openEventDetail(event: CalendarEvent) {
+    setSelectedDateKey(event.dateKey);
+    setSelectedEventId(event.id);
+    setEditingEvent(false);
+  }
+
+  function closeEventDetail() {
+    setSelectedEventId(null);
+    setEditingEvent(false);
+    setSavingAppointment(false);
+  }
+
   function openAgendaForDay(dayKey: string) {
     if (typeof window === "undefined") return;
     const queryDate = encodeURIComponent(dayKey);
     window.location.href = `/agenda?data=${queryDate}`;
+  }
+
+  function openSourceModule(event: CalendarEvent) {
+    if (typeof window === "undefined") return;
+
+    if (event.source === "appointment") {
+      const params = new URLSearchParams({
+        data: event.dateKey
+      });
+      window.location.href = `/agenda?${params.toString()}`;
+      return;
+    }
+
+    if (event.source === "vaccine") {
+      window.location.href = "/vacinas";
+      return;
+    }
+
+    if (event.source === "exam") {
+      window.location.href = "/exames";
+      return;
+    }
+
+    window.location.href = "/clientes";
   }
 
   function openCreateForDay(dayKey: string) {
@@ -805,6 +965,52 @@ export function CalendarioPanel({
     });
 
     window.location.href = `/agenda?${params.toString()}`;
+  }
+
+  async function handleSaveAppointmentDetails() {
+    if (!supabase || !canWriteAgenda || !activeEvent || activeEvent.source !== "appointment") {
+      return;
+    }
+
+    const start = parseDate(eventStartInput);
+    const end = parseDate(eventEndInput);
+
+    if (!start || !end || end <= start) {
+      setErrorMessage("Defina um intervalo válido para o agendamento.");
+      return;
+    }
+
+    if (eventStatusInput === "cancelled" && eventCancellationReason.trim().length < 3) {
+      setErrorMessage("Informe um motivo de cancelamento com pelo menos 3 caracteres.");
+      return;
+    }
+
+    setSavingAppointment(true);
+    setErrorMessage(null);
+
+    const { error } = await supabase
+      .from("appointments")
+      .update({
+        scheduled_start: start.toISOString(),
+        scheduled_end: end.toISOString(),
+        status: eventStatusInput,
+        notes: eventNotesInput.trim() || null,
+        cancellation_reason:
+          eventStatusInput === "cancelled" ? eventCancellationReason.trim() || null : null
+      })
+      .eq("clinic_id", clinicId)
+      .eq("id", activeEvent.recordId);
+
+    if (error) {
+      setSavingAppointment(false);
+      setErrorMessage("Não foi possível atualizar o agendamento do calendário.");
+      return;
+    }
+
+    cacheRef.current.clear();
+    setSavingAppointment(false);
+    setEditingEvent(false);
+    await loadData(true, true);
   }
 
   function buildEventRows(sourceEvents: CalendarEvent[]) {
@@ -952,6 +1158,8 @@ Status: ${event.statusLabel}`,
   const selectedDateLabel = formatDateLabel(fromDateOnly(selectedDateKey) ?? new Date());
   const exportLabel = monthFileLabel(selectedMonth);
   const hasActiveFilters = sourceFilter !== "todos" || searchTerm.trim().length > 0;
+  const canEditActiveAppointment =
+    Boolean(activeEvent) && activeEvent?.source === "appointment" && canWriteAgenda;
 
   return (
     <div className={styles.page}>
@@ -1129,7 +1337,7 @@ Status: ${event.statusLabel}`,
                             key={preview.id}
                             type="button"
                             className={`${styles.previewItem} ${styles[`preview${preview.source}`]}`}
-                            onClick={() => setSelectedDateKey(dayKey)}
+                            onClick={() => openEventDetail(preview)}
                           >
                             <span className={styles.previewTime}>{preview.timeLabel}</span>
                             <span className={styles.previewTitle}>{preview.title}</span>
@@ -1181,7 +1389,12 @@ Status: ${event.statusLabel}`,
               </p>
             ) : (
               selectedDateEvents.map((event) => (
-                <article key={event.id} className={`${styles.eventCard} ${styles[`event${event.source}`]}`}>
+                <button
+                  key={event.id}
+                  type="button"
+                  className={`${styles.eventCard} ${styles.eventCardButton} ${styles[`event${event.source}`]}`}
+                  onClick={() => openEventDetail(event)}
+                >
                   <div className={styles.eventTop}>
                     <div>
                       <strong>{event.title}</strong>
@@ -1193,11 +1406,190 @@ Status: ${event.statusLabel}`,
                     <span>{event.timeLabel}</span>
                     <span>{event.statusLabel}</span>
                   </div>
-                </article>
+                </button>
               ))
             )}
           </div>
       </CollapsibleCardSection>
+
+      <Modal
+        open={Boolean(activeEvent)}
+        title={activeEvent ? activeEvent.title : "Detalhes do evento"}
+        onClose={closeEventDetail}
+        panelClassName={styles.detailModalPanel}
+        bodyClassName={styles.detailModalBody}
+        footer={
+          activeEvent ? (
+            <>
+              <Button type="button" variant="secondary" onClick={closeEventDetail}>
+                Fechar
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => openSourceModule(activeEvent)}
+              >
+                <ExternalLink size={14} /> {sourceOpenLabel(activeEvent.source)}
+              </Button>
+              {canEditActiveAppointment ? (
+                editingEvent ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setEditingEvent(false)}
+                      disabled={savingAppointment}
+                    >
+                      Cancelar edição
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => void handleSaveAppointmentDetails()}
+                      disabled={savingAppointment}
+                    >
+                      {savingAppointment ? "Salvando..." : "Salvar alterações"}
+                    </Button>
+                  </>
+                ) : (
+                  <Button type="button" onClick={() => setEditingEvent(true)}>
+                    Editar
+                  </Button>
+                )
+              ) : null}
+            </>
+          ) : undefined
+        }
+      >
+        {activeEvent ? (
+          <div className={styles.eventDetailStack}>
+            <section className={styles.eventDetailHero}>
+              <div className={styles.eventDetailHeroText}>
+                <p className={styles.eventDetailEyebrow}>{activeEvent.sourceLabel}</p>
+                <strong>{activeEvent.title}</strong>
+                <span>{activeEvent.subtitle}</span>
+              </div>
+              <div className={styles.eventDetailHeroBadges}>
+                <Badge variant={sourceBadgeVariant(activeEvent.source)}>{activeEvent.sourceLabel}</Badge>
+                <Badge
+                  variant={
+                    activeEvent.source === "appointment" && activeEvent.appointmentStatus
+                      ? appointmentStatusVariant(activeEvent.appointmentStatus)
+                      : "gray"
+                  }
+                >
+                  {activeEvent.statusLabel}
+                </Badge>
+              </div>
+            </section>
+
+            <section className={styles.eventDetailGrid}>
+              <article className={styles.detailInfoCard}>
+                <span>Data</span>
+                <strong>{formatLongDateLabel(activeEvent.date)}</strong>
+              </article>
+              <article className={styles.detailInfoCard}>
+                <span>Horário</span>
+                <strong>
+                  {activeEvent.endDate
+                    ? `${formatTimeLabel(activeEvent.date)} - ${formatTimeLabel(activeEvent.endDate)}`
+                    : activeEvent.timeLabel}
+                </strong>
+              </article>
+              <article className={styles.detailInfoCard}>
+                <span>Tutor</span>
+                <strong>{activeEvent.customerName ?? "Não informado"}</strong>
+              </article>
+              <article className={styles.detailInfoCard}>
+                <span>Pet</span>
+                <strong>{activeEvent.petName ?? "Não informado"}</strong>
+              </article>
+              {activeEvent.appointmentType ? (
+                <article className={styles.detailInfoCard}>
+                  <span>Tipo</span>
+                  <strong>{appointmentTypeLabel(activeEvent.appointmentType)}</strong>
+                </article>
+              ) : null}
+            </section>
+
+            {activeEvent.notes ? (
+              <section className={styles.eventDetailSection}>
+                <h4>Observações</h4>
+                <p>{activeEvent.notes}</p>
+              </section>
+            ) : null}
+
+            {activeEvent.cancellationReason ? (
+              <section className={styles.eventDetailSection}>
+                <h4>Motivo do cancelamento</h4>
+                <p>{activeEvent.cancellationReason}</p>
+              </section>
+            ) : null}
+
+            {canEditActiveAppointment ? (
+              editingEvent ? (
+                <section className={styles.eventDetailEditor}>
+                  <div className={styles.eventDetailSectionHeader}>
+                    <h4>Editar agendamento</h4>
+                    <p>Ajuste data, horário, status e observações deste item.</p>
+                  </div>
+                  <div className={styles.eventEditorGrid}>
+                    <Input
+                      id="calendar-event-start"
+                      type="datetime-local"
+                      label="Início"
+                      value={eventStartInput}
+                      onChange={(event) => setEventStartInput(event.target.value)}
+                      required
+                    />
+                    <Input
+                      id="calendar-event-end"
+                      type="datetime-local"
+                      label="Fim"
+                      value={eventEndInput}
+                      onChange={(event) => setEventEndInput(event.target.value)}
+                      required
+                    />
+                    <Select
+                      id="calendar-event-status"
+                      label="Status"
+                      value={eventStatusInput}
+                      onChange={(event) =>
+                        setEventStatusInput(event.target.value as AppointmentStatus)
+                      }
+                      options={appointmentStatusOptions()}
+                    />
+                    <Textarea
+                      id="calendar-event-notes"
+                      label="Observações"
+                      value={eventNotesInput}
+                      onChange={(event) => setEventNotesInput(event.target.value)}
+                      rows={4}
+                    />
+                    {eventStatusInput === "cancelled" ? (
+                      <Textarea
+                        id="calendar-event-cancel-reason"
+                        label="Motivo do cancelamento"
+                        value={eventCancellationReason}
+                        onChange={(event) => setEventCancellationReason(event.target.value)}
+                        rows={3}
+                        required
+                      />
+                    ) : null}
+                  </div>
+                </section>
+              ) : (
+                <section className={styles.eventDetailSection}>
+                  <h4>Edição rápida</h4>
+                  <p>
+                    Este evento pode ser ajustado sem sair do calendário. Use o botão
+                    editar para atualizar horários, status e observações.
+                  </p>
+                </section>
+              )
+            ) : null}
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }
