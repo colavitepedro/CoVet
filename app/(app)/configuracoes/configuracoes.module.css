@@ -40,6 +40,10 @@
   gap: 6px;
 }
 
+.inviteActions {
+  margin-top: 8px;
+}
+
 .passwordGrid {
   display: grid;
   gap: 12px;

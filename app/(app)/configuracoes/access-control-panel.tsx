@@ -435,7 +435,7 @@ export function AccessControlPanel({
               options={roleOptions}
             />
           </div>
-          <div className={styles.actionsInline}>
+          <div className={`${styles.actionsInline} ${styles.inviteActions}`}>
             <Button type="button" onClick={() => void handleCreateInvitation()} disabled={submitting || loading}>
               <MailPlus size={14} /> {submitting ? "Enviando..." : "Enviar convite"}
             </Button>
