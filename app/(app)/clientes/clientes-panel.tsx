@@ -113,7 +113,7 @@ export function ClientesPanel({
     async (showRefreshState: boolean) => {
       if (!supabase) {
         setErrorMessage(
-          "Supabase nao configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
+          "Supabase não configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
         );
         setLoading(false);
         setRefreshing(false);
@@ -150,7 +150,7 @@ export function ClientesPanel({
       if (customersResult.error) {
         setCustomers([]);
         setErrorMessage(
-          "Nao foi possivel carregar os clientes. Verifique se voce possui permissao para visualizar clientes."
+          "Não foi possível carregar os clientes. Verifique se você possui permissão para visualizar clientes."
         );
         setLoading(false);
         setRefreshing(false);
@@ -229,13 +229,13 @@ export function ClientesPanel({
     setFeedbackMessage(null);
 
     if (!canWriteCustomers) {
-      setErrorMessage("Seu perfil nao possui permissao para criar clientes.");
+      setErrorMessage("Seu perfil não possui permissão para criar clientes.");
       return;
     }
 
     if (!supabase) {
       setErrorMessage(
-        "Supabase nao configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
+        "Supabase não configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
       );
       return;
     }
@@ -278,8 +278,8 @@ export function ClientesPanel({
     if (error) {
       setErrorMessage(
         editingCustomerId
-          ? "Nao foi possivel atualizar o cliente. Confira os dados e tente novamente."
-          : "Nao foi possivel criar o cliente. Confira os dados e tente novamente."
+          ? "Não foi possível atualizar o cliente. Confira os dados e tente novamente."
+          : "Não foi possível criar o cliente. Confira os dados e tente novamente."
       );
       return;
     }
@@ -311,7 +311,7 @@ export function ClientesPanel({
     setProcessingCustomerId(null);
 
     if (error) {
-      setErrorMessage("Nao foi possivel atualizar o status do cliente.");
+      setErrorMessage("Não foi possível atualizar o status do cliente.");
       return;
     }
 
@@ -363,7 +363,7 @@ export function ClientesPanel({
           description={
             editingCustomerId
               ? "Atualize os dados cadastrais do tutor selecionado."
-              : "Registre o tutor na base da clinica."
+              : "Registre o tutor na base da clínica."
           }
         />
         <CardBody>
@@ -390,7 +390,7 @@ export function ClientesPanel({
               id="customer-phone"
               type="tel"
               label="Telefone"
-              helpText="Contato principal para confirmacoes, lembretes e retorno da equipe."
+              helpText="Contato principal para confirmações, lembretes e retorno da equipe."
               mask="phone"
               value={customerPhone}
               onChange={(event) => setCustomerPhone(event.target.value)}
@@ -400,7 +400,7 @@ export function ClientesPanel({
               id="customer-email"
               type="email"
               label="E-mail"
-              helpText="Canal alternativo de contato para envio de informacoes e historico."
+              helpText="Canal alternativo para envio de informações e histórico."
               value={customerEmail}
               onChange={(event) => setCustomerEmail(event.target.value)}
               placeholder="cliente@email.com"
@@ -409,7 +409,7 @@ export function ClientesPanel({
               <Select
                 id="customer-loyalty-rule"
                 label="Regra de fidelidade"
-                helpText="Deixe vazio para usar a regra padrao da clinica ou escolha uma regra especifica para este cliente."
+                helpText="Deixe vazio para usar a regra padrão da clínica ou escolha uma regra específica para este cliente."
                 value={customerLoyaltyRuleId}
                 onChange={(event) => setCustomerLoyaltyRuleId(event.target.value)}
                 options={loyaltyRuleSelectOptions}
@@ -417,12 +417,12 @@ export function ClientesPanel({
             ) : null}
             <Textarea
               id="customer-notes"
-              label="Observacoes"
-              helpText="Preferencias de atendimento, restricoes de contato e contexto relevante."
+              label="Observações"
+              helpText="Preferências de atendimento, restrições de contato e contexto relevante."
               className={styles.textarea}
               value={customerNotes}
               onChange={(event) => setCustomerNotes(event.target.value)}
-              placeholder="Informacoes adicionais do cliente"
+              placeholder="Informações adicionais do cliente"
               rows={3}
             />
             <div className={styles.formActions}>
@@ -431,7 +431,7 @@ export function ClientesPanel({
                 {submittingCustomer
                   ? "Salvando..."
                   : editingCustomerId
-                    ? "Salvar alteracoes"
+                    ? "Salvar alterações"
                     : "Criar cliente"}
               </Button>
               {editingCustomerId ? (
@@ -441,11 +441,11 @@ export function ClientesPanel({
                   onClick={resetCustomerForm}
                   disabled={submittingCustomer}
                 >
-                  Cancelar edicao
+                  Cancelar edição
                 </Button>
               ) : null}
               {!canWriteCustomers ? (
-                <span className={styles.muted}>Sem permissao `customers.write`</span>
+                <span className={styles.muted}>Sem permissão `customers.write`</span>
               ) : null}
             </div>
           </form>
@@ -524,7 +524,7 @@ export function ClientesPanel({
             },
             {
               key: "id",
-              header: "Acoes",
+              header: "Ações",
               render: (row) => (
                 <div className={styles.actionsInline}>
                   <Button

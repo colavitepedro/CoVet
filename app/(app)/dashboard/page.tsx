@@ -2,9 +2,11 @@
 
 import { Download, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge, Button, Card, CardBody, CardHeader, Select } from "@/components/ui";
+import { ACTIVE_CLINIC_COOKIE } from "@/lib/active-clinic";
 import { buildCsvContent } from "@/lib/schedule-export";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./dashboard.module.css";
@@ -175,6 +177,24 @@ function periodLabel(period: PeriodFilter) {
   return "Mês atual";
 }
 
+function readCookieValue(name: string) {
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  const cookie = document.cookie
+    .split(";")
+    .map((chunk) => chunk.trim())
+    .find((chunk) => chunk.startsWith(`${name}=`));
+
+  if (!cookie) {
+    return null;
+  }
+
+  const value = cookie.slice(name.length + 1);
+  return value ? decodeURIComponent(value) : null;
+}
+
 function buildDayBuckets(start: Date, end: Date) {
   const formatter = new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
@@ -200,7 +220,9 @@ function buildDayBuckets(start: Date, end: Date) {
 }
 
 export default function DashboardPage() {
+  const router = useRouter();
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const [resolvedClinicId, setResolvedClinicId] = useState<string | null>(null);
   const [period, setPeriod] = useState<PeriodFilter>("today");
   const [kpis, setKpis] = useState<KpiTile[]>([]);
   const [chartData, setChartData] = useState<ChartPoint[]>([]);
@@ -280,6 +302,68 @@ export default function DashboardPage() {
   useEffect(() => {
     let alive = true;
 
+    async function resolveClinicId() {
+      if (!supabase) {
+        if (!alive) return;
+        setResolvedClinicId(null);
+        setSyncState("erro");
+        setSyncMessage(
+          "Integração de dados não configurada. Defina as variáveis de ambiente para carregar o painel."
+        );
+        return;
+      }
+
+      const {
+        data: { user },
+        error: userError
+      } = await supabase.auth.getUser();
+
+      if (!alive) return;
+
+      if (userError || !user) {
+        setResolvedClinicId(null);
+        setSyncState("erro");
+        setSyncMessage("Sessão não encontrada. Faça login para acessar o painel.");
+        return;
+      }
+
+      const cookieClinicId = readCookieValue(ACTIVE_CLINIC_COOKIE);
+      const { data: memberships, error: membershipError } = await supabase
+        .from("clinic_memberships")
+        .select("clinic_id")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .limit(20);
+
+      if (!alive) return;
+
+      const activeMembership =
+        memberships?.find((membership) => membership.clinic_id === cookieClinicId) ??
+        memberships?.[0] ??
+        null;
+
+      if (membershipError || !activeMembership?.clinic_id) {
+        setResolvedClinicId(null);
+        setSyncState("erro");
+        setSyncMessage(
+          "Usuário sem vínculo ativo com a clínica. Solicite liberação ao administrador."
+        );
+        return;
+      }
+
+      setResolvedClinicId(activeMembership.clinic_id);
+    }
+
+    void resolveClinicId();
+
+    return () => {
+      alive = false;
+    };
+  }, [supabase]);
+
+  useEffect(() => {
+    let alive = true;
+
     async function loadDashboard() {
       if (!supabase) {
         if (!alive) return;
@@ -297,41 +381,12 @@ export default function DashboardPage() {
         return;
       }
 
+      if (!resolvedClinicId) {
+        return;
+      }
+
       setSyncState("carregando");
       setSyncMessage("Carregando painel...");
-
-      const {
-        data: { user },
-        error: userError
-      } = await supabase.auth.getUser();
-
-      if (!alive) return;
-
-      if (userError || !user) {
-        setSyncState("erro");
-        setSyncMessage("Sessão não encontrada. Faça login para acessar o painel.");
-        return;
-      }
-
-      const { data: membership, error: membershipError } = await supabase
-        .from("clinic_memberships")
-        .select("clinic_id")
-        .eq("user_id", user.id)
-        .eq("status", "active")
-        .limit(1)
-        .maybeSingle();
-
-      if (!alive) return;
-
-      if (membershipError || !membership?.clinic_id) {
-        setSyncState("erro");
-        setSyncMessage(
-          "Usuário sem vínculo ativo com a clínica. Solicite liberação ao administrador."
-        );
-        return;
-      }
-
-      const clinicId = membership.clinic_id;
       const now = new Date();
       const start = periodStart(period, now);
       const startIso = start.toISOString();
@@ -353,7 +408,7 @@ export default function DashboardPage() {
         supabase
           .from("appointments")
           .select("id, status, scheduled_start")
-          .eq("clinic_id", clinicId)
+          .eq("clinic_id", resolvedClinicId)
           .gte("scheduled_start", startIso)
           .lte("scheduled_start", nowIso)
           .limit(2500),
@@ -362,39 +417,39 @@ export default function DashboardPage() {
           .select(
             "id, appointment_type, status, scheduled_start, professional_id, pets!appointments_pet_clinic_fk(name), customers(full_name)"
           )
-          .eq("clinic_id", clinicId)
+          .eq("clinic_id", resolvedClinicId)
           .gte("scheduled_start", nowIso)
           .order("scheduled_start", { ascending: true })
           .limit(6),
         supabase
           .from("quotes")
           .select("id, total, status, created_at")
-          .eq("clinic_id", clinicId)
+          .eq("clinic_id", resolvedClinicId)
           .gte("created_at", startIso)
           .lte("created_at", nowIso)
           .limit(2500),
         supabase
           .from("customers")
           .select("id, full_name, created_at")
-          .eq("clinic_id", clinicId)
+          .eq("clinic_id", resolvedClinicId)
           .gte("created_at", startIso)
           .lte("created_at", nowIso)
           .limit(2500),
         supabase
           .from("customers")
           .select("id, full_name, created_at")
-          .eq("clinic_id", clinicId)
+          .eq("clinic_id", resolvedClinicId)
           .order("created_at", { ascending: false })
           .limit(5),
         supabase
           .from("vaccinations")
           .select("id", { count: "exact", head: true })
-          .eq("clinic_id", clinicId)
+          .eq("clinic_id", resolvedClinicId)
           .eq("status", "overdue"),
         supabase
           .from("appointments")
           .select("id", { count: "exact", head: true })
-          .eq("clinic_id", clinicId)
+          .eq("clinic_id", resolvedClinicId)
           .eq("status", "scheduled")
           .gte("scheduled_start", todayStart)
           .lt("scheduled_start", tomorrowIso)
@@ -429,7 +484,7 @@ export default function DashboardPage() {
         const { data: petsData, error: petsError } = await supabase
           .from("pets")
           .select("customer_id, name, created_at")
-          .eq("clinic_id", clinicId)
+          .eq("clinic_id", resolvedClinicId)
           .in("customer_id", recentCustomerIds)
           .order("created_at", { ascending: false });
 
@@ -550,7 +605,7 @@ export default function DashboardPage() {
     return () => {
       alive = false;
     };
-  }, [period, supabase]);
+  }, [period, resolvedClinicId, supabase]);
 
   return (
     <div className={styles.grid}>
@@ -578,7 +633,7 @@ export default function DashboardPage() {
             >
               <Download size={15} /> Exportar
             </Button>
-            <Button type="button">
+            <Button type="button" onClick={() => router.push("/agenda?novo=1")}>
               <Plus size={15} /> Novo agendamento
             </Button>
           </>

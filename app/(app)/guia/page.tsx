@@ -472,13 +472,13 @@ export default async function GuiaPage() {
       <PageHeader
         breadcrumbs={["CoVet", "Ajuda", "Guia de uso"]}
         title="Guia de uso do sistema"
-        description={`Manual operacional da ${context.activeMembership.clinicName}, estruturado para treinamento, consulta e padronização da rotina.`}
+        description={`Manual operacional da ${context.activeMembership.clinicName}, organizado por capítulos.`}
       />
 
       <Card>
         <CardHeader
           title="Capítulos do guia"
-          description="Use os capítulos abaixo como índice principal. Cada um explica quando entrar na área, o que ela resolve e como operar sem confusão."
+          description="Use os capítulos abaixo como índice principal."
         />
         <CardBody>
           <div className={styles.chapterIndexGrid}>
@@ -555,13 +555,6 @@ export default async function GuiaPage() {
                   <div className={styles.chapterPanel}>
                     <p className={styles.chapterPanelLabel}>Objetivo do capítulo</p>
                     <p className={styles.chapterPanelValue}>{chapter.goal}</p>
-                  </div>
-
-                  <div className={styles.chapterPanel}>
-                    <p className={styles.chapterPanelLabel}>Resultado esperado</p>
-                    <p className={styles.chapterPanelValue}>
-                      Ao terminar este capítulo, a equipe sabe onde cadastrar, onde operar e onde conferir cada etapa da rotina.
-                    </p>
                   </div>
 
                   <div className={`${styles.chapterPanel} ${styles.flowPanel}`}>

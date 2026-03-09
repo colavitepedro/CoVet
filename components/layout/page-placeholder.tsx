@@ -28,8 +28,8 @@ export function PagePlaceholder({
         }
       />
       <EmptyState
-        title="Módulo em preparo"
-        description="Esta tela segue o novo padrão visual e receberá funcionalidades completas nas próximas etapas."
+        title="Módulo em implantação"
+        description="As funcionalidades desta área ainda estão em preparação."
       />
     </div>
   );

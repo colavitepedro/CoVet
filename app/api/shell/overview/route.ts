@@ -129,7 +129,7 @@ export async function GET() {
     items.push({
       id: "queue:notifications",
       title: `${queuedNotificationsCount} mensagem(ns) aguardando envio`,
-      description: "A fila será processada automaticamente pelo cron configurado na Vercel.",
+      description: "A fila será processada automaticamente pelo agendador configurado.",
       href: "/configuracoes",
       tone: "neutral"
     });

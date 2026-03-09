@@ -86,7 +86,7 @@ const statusLabels: Record<string, string> = {
   converted: "Convertido",
   scheduled: "Agendado",
   in_progress: "Em andamento",
-  completed: "Concluido",
+  completed: "Concluído",
   cancelled: "Cancelado",
   overdue: "Atrasado",
   requested: "Solicitado",
@@ -104,7 +104,7 @@ const channelLabels: Record<string, string> = {
 
 const itemTypeLabels: Record<string, string> = {
   product: "Produto",
-  service: "Servico",
+  service: "Serviço",
   package: "Pacote",
   vaccine: "Vacina",
   reward: "Recompensa",
@@ -120,7 +120,7 @@ const payloadKeyLabels: Record<string, string> = {
   status: "Status",
   total: "Total",
   quantity: "Qtde",
-  unit_price: "Unitario",
+  unit_price: "Unitário",
   item_discount: "Desconto",
   line_total: "Total item",
   channel: "Canal",
@@ -136,7 +136,7 @@ const payloadKeyLabels: Record<string, string> = {
   dose: "Dose",
   points_delta: "Pontos",
   reason: "Motivo",
-  balance_after: "Saldo apos",
+  balance_after: "Saldo após",
   changed_fields: "Campos",
 };
 
@@ -361,10 +361,10 @@ function buildSummary(row: AuditEventRow) {
 
   const details = buildDetailItems(payload);
   if (details.length > 0) {
-    return details.map((item) => `${item.label}: ${item.value}`).join(" ? ");
+    return details.map((item) => `${item.label}: ${item.value}`).join(" • ");
   }
 
-  return "Evento registrado com payload disponivel para consulta.";
+  return "Evento registrado com payload disponível para consulta.";
 }
 
 export function AuditoriaPanel({
@@ -486,9 +486,9 @@ export function AuditoriaPanel({
   return (
     <div className={styles.page}>
       <PageHeader
-        breadcrumbs={["CoVet", "Gestao", "Auditoria"]}
+        breadcrumbs={["CoVet", "Gestão", "Auditoria"]}
         title="Auditoria"
-        description={`Trilha detalhada de eventos sensiveis e alteracoes operacionais da ${clinicName}.`}
+        description={`Trilha de eventos sensíveis e alterações operacionais da ${clinicName}.`}
         actions={
           <Button
             type="button"
@@ -542,7 +542,7 @@ export function AuditoriaPanel({
 
       <CollapsibleCardSection
         title="Eventos"
-        description="Leitura simplificada da trilha auditada. O payload completo continua disponivel em cada linha."
+        description="Leitura simplificada da trilha auditada. O payload completo continua disponível em cada linha."
         storageKey="auditoria.eventos"
       >
         <DataTable
@@ -633,5 +633,4 @@ export function AuditoriaPanel({
     </div>
   );
 }
-
 

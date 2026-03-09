@@ -403,7 +403,7 @@ export function AccessControlPanel({
       <Card>
         <CardHeader
           title="Convites de acesso"
-          description="Perfis enxutos para a rotina: Administrador, Operação, Clínico, Banho e tosa e Financeiro."
+          description="Convide usuários com os perfis simplificados da clínica."
           actions={
             <Button
               type="button"
@@ -416,9 +416,6 @@ export function AccessControlPanel({
           }
         />
         <CardBody>
-          <p className={styles.info}>
-            Os perfis antigos continuam válidos por compatibilidade, mas novos convites usam a versão simplificada.
-          </p>
           <div className={styles.clinicGrid}>
             <Input
               id="invite-email"
@@ -516,7 +513,7 @@ export function AccessControlPanel({
 
       <CollapsibleCardSection
         title="Controle avançado de permissões"
-        description="Perfis prontos cobrem a maior parte da operação. Abra esta matriz apenas para ajustes finos na clínica atual."
+        description="Abra a matriz apenas para ajustes finos na clínica atual."
         storageKey="config.matriz-permissoes"
         defaultCollapsed
       >
@@ -529,12 +526,9 @@ export function AccessControlPanel({
         </div>
         {!permissionOverridesAvailable ? (
           <p className={styles.info}>
-            Esta base ainda não recebeu a tabela de personalização de permissões. A matriz continua visível em modo leitura.
+            Esta base ainda não recebeu a tabela de personalização de permissões. A matriz segue em modo leitura.
           </p>
         ) : null}
-        <p className={styles.info}>
-          Perfis legados continuam válidos por compatibilidade, mas a matriz mostra apenas os perfis simplificados para manter a gestão mais clara.
-        </p>
         <div className={styles.matrixWrap}>
           <table className={styles.matrixTable}>
             <thead>

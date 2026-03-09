@@ -93,6 +93,9 @@ interface QuickAction {
   icon: LucideIcon;
 }
 
+const SEARCH_CACHE_LIMIT = 12;
+const OVERVIEW_TTL_MS = 60_000;
+
 function buildInitials(value: string) {
   const normalized = value.includes("@") ? value.split("@")[0] ?? "U" : value;
   const compact = normalized.replace(/[^a-zA-Z]/g, "").slice(0, 2).toUpperCase();
@@ -137,6 +140,7 @@ export function AppShell({
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
+  const [overviewLoadedAt, setOverviewLoadedAt] = useState<number | null>(null);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
 
   const deferredSearchQuery = useDeferredValue(searchQuery.trim());
@@ -264,6 +268,19 @@ export function AppShell({
     searchOpen &&
     (searchQuery.trim().length > 0 || searchLoading || Boolean(searchError) || searchSections.length > 0);
 
+  const cacheSearchSections = useCallback((query: string, sections: SearchSection[]) => {
+    searchCacheRef.current.set(query, sections);
+
+    if (searchCacheRef.current.size <= SEARCH_CACHE_LIMIT) {
+      return;
+    }
+
+    const oldestKey = searchCacheRef.current.keys().next().value;
+    if (oldestKey) {
+      searchCacheRef.current.delete(oldestKey);
+    }
+  }, []);
+
   useEffect(() => {
     setMobileOpen(false);
     setSearchOpen(false);
@@ -337,7 +354,7 @@ export function AppShell({
         }
 
         const nextSections = result?.sections ?? [];
-        searchCacheRef.current.set(deferredSearchQuery, nextSections);
+        cacheSearchSections(deferredSearchQuery, nextSections);
         setSearchSections(nextSections);
         setSearchLoading(false);
       })
@@ -352,7 +369,7 @@ export function AppShell({
       });
 
     return () => controller.abort();
-  }, [deferredSearchQuery]);
+  }, [cacheSearchSections, deferredSearchQuery]);
 
   const loadOverview = useCallback(async () => {
     setOverviewLoading(true);
@@ -369,6 +386,7 @@ export function AppShell({
       }
 
       setOverview(result);
+      setOverviewLoadedAt(Date.now());
     } catch (error) {
       setOverviewError(error instanceof Error ? error.message : "Falha ao carregar alertas.");
     } finally {
@@ -377,10 +395,13 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    if (notificationOpen && !overview && !overviewLoading) {
+    const shouldRefreshOverview =
+      !overviewLoadedAt || Date.now() - overviewLoadedAt > OVERVIEW_TTL_MS;
+
+    if (notificationOpen && !overviewLoading && (!overview || shouldRefreshOverview)) {
       void loadOverview();
     }
-  }, [loadOverview, notificationOpen, overview, overviewLoading]);
+  }, [loadOverview, notificationOpen, overview, overviewLoadedAt, overviewLoading]);
 
   async function handleClinicChange(nextClinicId: string) {
     if (!nextClinicId || nextClinicId === activeClinicId) return;
@@ -587,7 +608,7 @@ export function AppShell({
                 <div className={styles.panelHeader}>
                   <div>
                     <strong>Central de alertas</strong>
-                    <span>Convites pendentes, falhas de envio e fila operacional.</span>
+                    <span>Convites, falhas de envio e fila operacional.</span>
                   </div>
                   <button
                     type="button"
@@ -681,7 +702,7 @@ export function AppShell({
               <div className={styles.panelSurface}>
                 <div className={styles.panelHeader}>
                   <strong>Ações rápidas</strong>
-                  <span>Atalhos para abrir os fluxos mais usados do sistema.</span>
+                  <span>Atalhos para os fluxos mais usados.</span>
                 </div>
 
                 <div className={styles.quickActionsGrid}>

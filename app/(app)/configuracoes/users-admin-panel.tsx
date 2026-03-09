@@ -1185,9 +1185,6 @@ export function UsersAdminPanel({
 
       {canManageUsers ? (
         <>
-          <p className={styles.info}>
-            Perfis simplificados para o dia a dia: Administrador, Operação, Clínico, Banho e tosa e Financeiro. Perfis antigos continuam válidos por compatibilidade.
-          </p>
           <CollapsibleCardSection
             title="Solicitações pendentes"
             description="Contas aguardando liberação do administrador."
