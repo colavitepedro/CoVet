@@ -142,7 +142,7 @@ function formatDateTime(value: string | null) {
 function packageStatusLabel(status: CustomerPackageStatus) {
   if (status === "active") return "Ativo";
   if (status === "paused") return "Pausado";
-  if (status === "completed") return "ConcluÃƒÂ­do";
+  if (status === "completed") return "Concluído";
   return "Cancelado";
 }
 
@@ -154,9 +154,9 @@ function packageStatusVariant(status: CustomerPackageStatus) {
 }
 
 function entryLabel(type: LoyaltyEntryType) {
-  if (type === "earn") return "CrÃƒÂ©dito";
+  if (type === "earn") return "Crédito";
   if (type === "redeem") return "Resgate";
-  if (type === "expire") return "ExpiraÃƒÂ§ÃƒÂ£o";
+  if (type === "expire") return "Expiração";
   return "Ajuste";
 }
 
@@ -238,7 +238,7 @@ export function ClienteProfilePanel({
           : Promise.resolve({ data: [] as LoyaltyRuleRow[], error: null })
       ]);
       if (customerResult.error || !customerResult.data) {
-        setErrorMessage("NÃƒÂ£o foi possÃƒÂ­vel carregar os dados do cliente.");
+        setErrorMessage("Não foi possível carregar os dados do cliente.");
         setLoading(false);
         setRefreshing(false);
         return;
@@ -334,7 +334,7 @@ export function ClienteProfilePanel({
     }
     const { error } = await supabase.from("customers").update({ full_name: fullName.trim(), document: document.trim() || null, email: email.trim().toLowerCase() || null, phone: phone.trim() || null, notes: notes.trim() || null, loyalty_rule_id: canManageLoyalty ? customerLoyaltyRuleId || null : customer.loyalty_rule_id }).eq("clinic_id", clinicId).eq("id", customer.id);
     if (error) {
-      setErrorMessage("NÃƒÂ£o foi possÃƒÂ­vel atualizar o cliente.");
+      setErrorMessage("Não foi possível atualizar o cliente.");
       return;
     }
     setSuccessMessage("Dados do cliente atualizados.");
@@ -352,12 +352,12 @@ export function ClienteProfilePanel({
     }
     const weight = petWeight.trim() ? Number(petWeight.replace(",", ".")) : null;
     if (weight !== null && (!Number.isFinite(weight) || weight <= 0)) {
-      setErrorMessage("Peso invÃƒÂ¡lido.");
+      setErrorMessage("Peso inválido.");
       return;
     }
     const { error } = await supabase.from("pets").insert({ clinic_id: clinicId, customer_id: customerId, name: petName.trim(), species: petSpecies.trim(), birth_date: petBirthDate || null, weight_kg: weight, created_by: currentUserId });
     if (error) {
-      setErrorMessage("NÃƒÂ£o foi possÃƒÂ­vel cadastrar o pet.");
+      setErrorMessage("Não foi possível cadastrar o pet.");
       return;
     }
     setPetName("");
@@ -392,11 +392,11 @@ export function ClienteProfilePanel({
     const defaultExpires = selected?.validity_days ? (() => { const date = new Date(`${packageStartDate}T00:00:00`); date.setDate(date.getDate() + selected.validity_days); return date.toISOString().slice(0, 10); })() : null;
     const { error } = await supabase.from("customer_packages").insert({ clinic_id: clinicId, customer_id: customerId, package_id: selectedPackageId, status: "active", start_date: packageStartDate || todayDate(), expires_at: packageExpiresAt || defaultExpires, notes: packageNotes.trim() || null, created_by: currentUserId });
     if (error && isDuplicateKeyError(error)) {
-      setErrorMessage("Este pacote jÃƒÂ¡ estÃƒÂ¡ ativo ou pausado para o cliente.");
+      setErrorMessage("Este pacote já está ativo ou pausado para o cliente.");
       return;
     }
     if (error) {
-      setErrorMessage("NÃƒÂ£o foi possÃƒÂ­vel vincular o pacote.");
+      setErrorMessage("Não foi possível vincular o pacote.");
       return;
     }
     setSelectedPackageId("");
@@ -424,7 +424,7 @@ export function ClienteProfilePanel({
       <PageHeader
         breadcrumbs={["CoVet", "Cadastros", "Clientes", "Perfil"]}
         title={customer?.full_name ?? initialCustomerName}
-        description={`VisÃƒÂ£o completa do cliente na ${clinicName}.`}
+        description={`Visão completa do cliente na ${clinicName}.`}
         actions={
           <div className={styles.headerActions}>
             <Link href="/clientes" className="ui-button secondary">
@@ -481,23 +481,23 @@ export function ClienteProfilePanel({
               <Input id="profile-name" label="Nome completo" helpText="Nome principal do tutor." value={fullName} onChange={(event) => setFullName(event.target.value)} required />
               <Input id="profile-document" label="CPF" helpText="CPF do tutor." mask="cpf" value={document} onChange={(event) => setDocument(event.target.value)} placeholder="000.000.000-00" />
               <Input id="profile-phone" type="tel" label="Telefone" helpText="Contato principal para retorno." mask="phone" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="(00) 00000-0000" />
-              <Input id="profile-email" label="E-mail" type="email" helpText="Contato secundario para comunicacoes." value={email} onChange={(event) => setEmail(event.target.value)} />
+              <Input id="profile-email" label="E-mail" type="email" helpText="Contato secundário para comunicações." value={email} onChange={(event) => setEmail(event.target.value)} />
               {canManageLoyalty ? (
                 <Select
                   id="profile-loyalty-rule"
                   label="Regra de fidelidade"
-                  helpText="Deixe vazio para usar a regra padrao da clinica ou escolha uma regra especifica para este cliente."
+                  helpText="Deixe vazio para usar a regra padrão da clínica ou escolha uma regra específica para este cliente."
                   value={customerLoyaltyRuleId}
                   onChange={(event) => setCustomerLoyaltyRuleId(event.target.value)}
                   options={loyaltyRuleSelectOptions}
                 />
               ) : null}
-              <Textarea id="profile-notes" label="ObservaÃƒÂ§ÃƒÂµes" helpText="AnotaÃƒÂ§ÃƒÂµes relevantes para a equipe." value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
+              <Textarea id="profile-notes" label="Observações" helpText="Anotações relevantes para a equipe." value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
               <div className={styles.formActions}>
                 <Button type="submit" disabled={!canWriteCustomers || loading}>
                   Salvar cliente
                 </Button>
-                {!canWriteCustomers ? <span className={styles.muted}>Sem permissÃƒÂ£o `customers.write`</span> : null}
+                {!canWriteCustomers ? <span className={styles.muted}>Sem permissão `customers.write`</span> : null}
               </div>
             </form>
             <div className={styles.statusLine}>
@@ -514,13 +514,13 @@ export function ClienteProfilePanel({
         <>
           {canWritePets ? (
             <Card>
-              <CardHeader title="Cadastrar pet deste cliente" description="Cadastro rÃƒÂ¡pido no prÃƒÂ³prio perfil." />
+              <CardHeader title="Cadastrar pet deste cliente" description="Cadastro rápido no próprio perfil." />
               <CardBody>
                 <form className={styles.formGrid} onSubmit={createPet}>
                   <Input id="profile-pet-name" label="Nome do pet" helpText="Nome principal de atendimento." value={petName} onChange={(event) => setPetName(event.target.value)} required />
-                  <Select id="profile-pet-species" label="EspÃƒÂ©cie" helpText="EspÃƒÂ©cie para protocolos clÃƒÂ­nicos." value={petSpecies} onChange={(event) => setPetSpecies(event.target.value)} options={[{ value: "Canino", label: "Canino" }, { value: "Felino", label: "Felino" }, { value: "Ave", label: "Ave" }, { value: "Roedor", label: "Roedor" }, { value: "RÃƒÂ©ptil", label: "RÃƒÂ©ptil" }, { value: "Outro", label: "Outro" }]} />
+                  <Select id="profile-pet-species" label="Espécie" helpText="Espécie para protocolos clínicos." value={petSpecies} onChange={(event) => setPetSpecies(event.target.value)} options={[{ value: "Canino", label: "Canino" }, { value: "Felino", label: "Felino" }, { value: "Ave", label: "Ave" }, { value: "Roedor", label: "Roedor" }, { value: "Réptil", label: "Réptil" }, { value: "Outro", label: "Outro" }]} />
                   <Input id="profile-pet-birth" type="date" label="Nascimento" helpText="Data estimada ou exata do pet." value={petBirthDate} onChange={(event) => setPetBirthDate(event.target.value)} />
-                  <Input id="profile-pet-weight" label="Peso (kg)" helpText="Peso atual para dosagens e evoluÃƒÂ§ÃƒÂ£o." value={petWeight} onChange={(event) => setPetWeight(event.target.value)} />
+                  <Input id="profile-pet-weight" label="Peso (kg)" helpText="Peso atual para dosagens e evolução." value={petWeight} onChange={(event) => setPetWeight(event.target.value)} />
                   <div className={styles.formActions}>
                     <Button type="submit" disabled={loading}>Cadastrar pet</Button>
                   </div>
@@ -538,20 +538,20 @@ export function ClienteProfilePanel({
                 emptyMessage={loading ? "Carregando pets..." : "Nenhum pet vinculado."}
                 columns={[
                   { key: "name", header: "Pet" },
-                  { key: "species", header: "EspÃƒÂ©cie" },
+                  { key: "species", header: "Espécie" },
                   { key: "birth_date", header: "Nascimento", render: (row) => formatDate(row.birth_date) },
                   { key: "weight_kg", header: "Peso", render: (row) => (row.weight_kg ? `${toNumber(row.weight_kg)} kg` : "-") },
                   { key: "is_active", header: "Status", render: (row) => <Badge variant={row.is_active ? "green" : "red"}>{row.is_active ? "Ativo" : "Inativo"}</Badge> },
                   {
                     key: "id",
-                    header: "AÃƒÂ§ÃƒÂµes",
+                    header: "Ações",
                     render: (row) =>
                       canWritePets ? (
                         <Button type="button" size="sm" variant={row.is_active ? "danger" : "secondary"} onClick={() => void togglePetStatus(row)} disabled={processingPetId === row.id}>
                           {row.is_active ? "Inativar" : "Reativar"}
                         </Button>
                       ) : (
-                        <span className={styles.muted}>Sem aÃƒÂ§ÃƒÂ£o</span>
+                        <span className={styles.muted}>Sem ação</span>
                       )
                   }
                 ]}
@@ -569,9 +569,9 @@ export function ClienteProfilePanel({
               <CardBody>
                 <form className={styles.formGrid} onSubmit={assignPackage}>
                                     <AutocompleteSelect id="profile-package-id" label="Pacote" helpText="Selecione um pacote ativo para vincular ao cliente." value={selectedPackageId} selectedLabel={selectedPackageLabel} onSelectedLabelChange={setSelectedPackageLabel} onChange={setSelectedPackageId} options={packageAutocompleteOptions} onSearch={loadPackageOptions} placeholder="Digite o nome do pacote" required />
-                  <Input id="profile-package-start" type="date" label="InÃƒÂ­cio" helpText="Data de inÃƒÂ­cio da vigÃƒÂªncia." value={packageStartDate} onChange={(event) => setPackageStartDate(event.target.value)} required />
+                  <Input id="profile-package-start" type="date" label="Início" helpText="Data de início da vigência." value={packageStartDate} onChange={(event) => setPackageStartDate(event.target.value)} required />
                   <Input id="profile-package-expires" type="date" label="Vencimento" helpText="Opcional. Se vazio, o sistema calcula pela validade do pacote." value={packageExpiresAt} onChange={(event) => setPackageExpiresAt(event.target.value)} />
-                  <Textarea id="profile-package-notes" label="ObservaÃƒÂ§ÃƒÂµes" helpText="CondiÃƒÂ§ÃƒÂµes comerciais e detalhes da contrataÃƒÂ§ÃƒÂ£o." value={packageNotes} onChange={(event) => setPackageNotes(event.target.value)} rows={3} />
+                  <Textarea id="profile-package-notes" label="Observações" helpText="Condições comerciais e detalhes da contratação." value={packageNotes} onChange={(event) => setPackageNotes(event.target.value)} rows={3} />
                   <div className={styles.formActions}>
                     <Button type="submit" disabled={loading}>Vincular pacote</Button>
                   </div>
@@ -580,12 +580,12 @@ export function ClienteProfilePanel({
             </Card>
           ) : (
             <Card>
-              <CardHeader title="Pacotes do cliente" description="Seu perfil nÃƒÂ£o tem permissÃƒÂ£o para editar pacotes." />
+              <CardHeader title="Pacotes do cliente" description="Seu perfil não tem permissão para editar pacotes." />
             </Card>
           )}
 
           <Card>
-            <CardHeader title="HistÃƒÂ³rico de pacotes" description="Acompanhe status e vigÃƒÂªncia dos pacotes contratados." />
+            <CardHeader title="Histórico de pacotes" description="Acompanhe status e vigência dos pacotes contratados." />
             <CardBody>
               <DataTable
                 data={customerPackages}
@@ -601,11 +601,11 @@ export function ClienteProfilePanel({
                     }
                   },
                   { key: "status", header: "Status", render: (row) => <Badge variant={packageStatusVariant(row.status)}>{packageStatusLabel(row.status)}</Badge> },
-                  { key: "start_date", header: "InÃƒÂ­cio", render: (row) => formatDate(row.start_date) },
+                  { key: "start_date", header: "Início", render: (row) => formatDate(row.start_date) },
                   { key: "expires_at", header: "Vencimento", render: (row) => formatDate(row.expires_at) },
                   {
                     key: "id",
-                    header: "AÃƒÂ§ÃƒÂµes",
+                    header: "Ações",
                     render: (row) =>
                       canManagePackages ? (
                         <div className={styles.actionsInline}>
@@ -622,10 +622,10 @@ export function ClienteProfilePanel({
                               <Button type="button" size="sm" variant="danger" onClick={() => void changePackageStatus(row.id, "cancelled")} disabled={processingPackageId === row.id}><XCircle size={14} /> Cancelar</Button>
                             </>
                           ) : null}
-                          {row.status === "completed" || row.status === "cancelled" ? <span className={styles.muted}>Sem aÃƒÂ§ÃƒÂµes</span> : null}
+                          {row.status === "completed" || row.status === "cancelled" ? <span className={styles.muted}>Sem ações</span> : null}
                         </div>
                       ) : (
-                        <span className={styles.muted}>Sem aÃƒÂ§ÃƒÂ£o</span>
+                        <span className={styles.muted}>Sem ação</span>
                       )
                   }
                 ]}
@@ -690,12 +690,12 @@ export function ClienteProfilePanel({
             </Card>
 
             <Card>
-              <CardHeader title="HistÃƒÂ³rico de pontos" description="ÃƒÅ¡ltimos lanÃƒÂ§amentos de fidelidade." />
+              <CardHeader title="Histórico de pontos" description="Últimos lançamentos de fidelidade." />
               <CardBody>
                 <DataTable
                   data={loyaltyEntries}
-                  totalLabel={`${loyaltyEntries.length} lanÃƒÂ§amento(s)`}
-                  emptyMessage={loading ? "Carregando fidelidade..." : "Sem lanÃƒÂ§amentos de fidelidade."}
+                  totalLabel={`${loyaltyEntries.length} lançamento(s)`}
+                  emptyMessage={loading ? "Carregando fidelidade..." : "Sem lançamentos de fidelidade."}
                   columns={[
                     { key: "entry_type", header: "Tipo", render: (row) => entryLabel(row.entry_type) },
                     { key: "points_delta", header: "Pontos" },
@@ -708,13 +708,10 @@ export function ClienteProfilePanel({
           </>
         ) : (
           <Card>
-            <CardHeader title="Fidelidade" description="Sem permissÃƒÂ£o para visualizar fidelidade deste cliente." />
+            <CardHeader title="Fidelidade" description="Sem permissão para visualizar fidelidade deste cliente." />
           </Card>
         )
       ) : null}
     </div>
   );
 }
-
-
-

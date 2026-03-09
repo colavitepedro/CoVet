@@ -768,7 +768,7 @@ export function CatalogoPanel({
     if (!canManageLoyalty || !supabase) return;
 
     if (rule.is_default && rule.is_active) {
-      setErrorMessage("Defina outra regra padrao antes de inativar a regra padrao atual.");
+      setErrorMessage("Defina outra regra padrão antes de inativar a regra padrão atual.");
       setSuccessMessage(null);
       return;
     }
@@ -786,7 +786,7 @@ export function CatalogoPanel({
     setProcessingLoyaltyRuleId(null);
 
     if (error) {
-      setErrorMessage("Nao foi possivel atualizar o status da regra de fidelidade.");
+      setErrorMessage("Não foi possível atualizar o status da regra de fidelidade.");
       return;
     }
 
@@ -812,11 +812,11 @@ export function CatalogoPanel({
     setProcessingLoyaltyRuleId(null);
 
     if (error) {
-      setErrorMessage(error.message || "Nao foi possivel definir a regra padrao.");
+      setErrorMessage(error.message || "Não foi possível definir a regra padrão.");
       return;
     }
 
-    setSuccessMessage("Regra padrao atualizada.");
+    setSuccessMessage("Regra padrão atualizada.");
     await loadData(true);
   }
 
@@ -845,37 +845,37 @@ export function CatalogoPanel({
     }
 
     if (pointsFactor === null || pointsFactor < 0) {
-      setErrorMessage("Fator de pontos invalido.");
+      setErrorMessage("Fator de pontos inválido.");
       return;
     }
 
     if (packageMultiplier === null || packageMultiplier < 0) {
-      setErrorMessage("Multiplicador para pacotes invalido.");
+      setErrorMessage("Multiplicador para pacotes inválido.");
       return;
     }
 
     if (redeemPercentCap === null || redeemPercentCap < 0 || redeemPercentCap > 100) {
-      setErrorMessage("Limite de resgate invalido.");
+      setErrorMessage("Limite de resgate inválido.");
       return;
     }
 
     if (redeemValuePerPoint === null || redeemValuePerPoint <= 0) {
-      setErrorMessage("Desconto por ponto invalido.");
+      setErrorMessage("Desconto por ponto inválido.");
       return;
     }
 
     if (expirationDays === null || expirationDays <= 0) {
-      setErrorMessage("Expiracao em dias invalida.");
+      setErrorMessage("Expiração em dias inválida.");
       return;
     }
 
     if (ruleIsDefault && !ruleIsActive) {
-      setErrorMessage("A regra padrao precisa ficar ativa.");
+      setErrorMessage("A regra padrão precisa ficar ativa.");
       return;
     }
 
     if (editingRule?.is_default && !ruleIsDefault && !hasOtherDefaultRule) {
-      setErrorMessage("Defina outra regra padrao antes de remover a atual.");
+      setErrorMessage("Defina outra regra padrão antes de remover a atual.");
       return;
     }
 
@@ -899,7 +899,7 @@ export function CatalogoPanel({
         .eq("id", editingLoyaltyRuleId);
 
       if (error) {
-        setErrorMessage("Nao foi possivel salvar a regra de fidelidade.");
+        setErrorMessage("Não foi possível salvar a regra de fidelidade.");
         return;
       }
     } else {
@@ -914,7 +914,7 @@ export function CatalogoPanel({
         .single();
 
       if (error || !data?.id) {
-        setErrorMessage("Nao foi possivel criar a regra de fidelidade.");
+        setErrorMessage("Não foi possível criar a regra de fidelidade.");
         return;
       }
 
@@ -930,7 +930,7 @@ export function CatalogoPanel({
       });
 
       if (error) {
-        setErrorMessage(error.message || "A regra foi salva, mas nao foi possivel definir o padrao.");
+        setErrorMessage(error.message || "A regra foi salva, mas não foi possível definir o padrão.");
         return;
       }
     }
@@ -1312,18 +1312,18 @@ export function CatalogoPanel({
           <section className={styles.sectionBlock}>
             <div className={styles.sectionHeader}>
               <div>
-                <h3 className={styles.sectionTitle}>Regras de acumulacao e resgate</h3>
+                <h3 className={styles.sectionTitle}>Regras de acumulação e resgate</h3>
                 <p className={styles.sectionDescription}>
-                  Cadastre varias regras, mantenha uma como padrao da clinica e vincule regras
-                  especificas apenas aos clientes que precisarem de um tratamento diferente.
+                  Cadastre várias regras, mantenha uma como padrão da clínica e vincule regras
+                  específicas apenas aos clientes que precisarem de um tratamento diferente.
                 </p>
               </div>
               <Badge variant="blue">{activeLoyaltyRuleCount} ativa(s)</Badge>
             </div>
             <p className={styles.infoCallout}>
-              A regra padrao entra automaticamente para todo cliente sem regra propria. Se um
-              cliente tiver uma regra vinculada, essa regra passa a valer para acumulo, resgate e
-              expiracao dos pontos dele.
+              A regra padrão entra automaticamente para todo cliente sem regra própria. Se um
+              cliente tiver uma regra vinculada, essa regra passa a valer para acúmulo, resgate e
+              expiração dos pontos dele.
             </p>
             <div className={styles.summaryGrid}>
               <article className={styles.summaryCard}>
@@ -1335,8 +1335,8 @@ export function CatalogoPanel({
                 <p className={styles.summaryValue}>{activeLoyaltyRuleCount}</p>
               </article>
               <article className={styles.summaryCard}>
-                <p className={styles.summaryLabel}>Regra padrao</p>
-                <p className={styles.summaryValue}>{defaultLoyaltyRule?.name ?? "Nao definida"}</p>
+                <p className={styles.summaryLabel}>Regra padrão</p>
+                <p className={styles.summaryValue}>{defaultLoyaltyRule?.name ?? "Não definida"}</p>
               </article>
             </div>
             <DataTable
@@ -1363,7 +1363,7 @@ export function CatalogoPanel({
                 },
                 {
                   key: "expiration_days",
-                  header: "Expiracao",
+                  header: "Expiração",
                   render: (row) => `${row.expiration_days} dia(s)`
                 },
                 {
@@ -1374,13 +1374,13 @@ export function CatalogoPanel({
                       <Badge variant={row.is_active ? "green" : "red"}>
                         {row.is_active ? "Ativa" : "Inativa"}
                       </Badge>
-                      {row.is_default ? <Badge variant="blue">Padrao</Badge> : null}
+                      {row.is_default ? <Badge variant="blue">Padrão</Badge> : null}
                     </div>
                   )
                 },
                 {
                   key: "id",
-                  header: "Acoes",
+                  header: "Ações",
                   render: (row) => (
                     <div className={styles.formActions}>
                       <Button
@@ -1399,7 +1399,7 @@ export function CatalogoPanel({
                         onClick={() => void handleMarkDefaultLoyaltyRule(row.id)}
                         disabled={!canManageLoyalty || row.is_default || !row.is_active || processingLoyaltyRuleId === row.id}
                       >
-                        Padrao
+                        Padrão
                       </Button>
                       <Button
                         type="button"
@@ -1421,7 +1421,7 @@ export function CatalogoPanel({
                   {editingLoyaltyRuleId ? "Editar regra" : "Nova regra"}
                 </h3>
                 <p className={styles.sectionDescription}>
-                  Use a regra padrao como politica base da clinica e crie regras extras apenas para excecoes comerciais.
+                  Use a regra padrão como política base da clínica e crie regras extras apenas para exceções comerciais.
                 </p>
               </div>
             </div>
@@ -1429,13 +1429,13 @@ export function CatalogoPanel({
               <HelpField
                 id="rule-name"
                 label="Nome da regra"
-                helpText="Nome interno para diferenciar a regra padrao de campanhas, contratos especiais ou clientes VIP."
+                helpText="Nome interno para diferenciar a regra padrão de campanhas, contratos especiais ou clientes VIP."
               >
                 <Input
                   id="rule-name"
                   value={ruleName}
                   onChange={(e) => setRuleName(e.target.value)}
-                  placeholder="Ex.: Padrao, VIP grooming, Parceiros"
+                  placeholder="Ex.: Padrão, VIP grooming, Parceiros"
                 />
               </HelpField>
               <HelpField
@@ -1452,7 +1452,7 @@ export function CatalogoPanel({
               <HelpField
                 id="rule-package-multiplier"
                 label="Multiplicador para pacotes"
-                helpText="Bonus de acumulacao para vendas em pacote. Ex.: 1.2 gera 20% mais pontos no pacote."
+                helpText="Bônus de acumulação para vendas em pacote. Ex.: 1,2 gera 20% mais pontos no pacote."
               >
                 <Input
                   id="rule-package-multiplier"
@@ -1463,7 +1463,7 @@ export function CatalogoPanel({
               <HelpField
                 id="rule-redeem-cap"
                 label="Limite de resgate (%)"
-                helpText="Percentual maximo do valor do orcamento que pode ser abatido com pontos."
+                helpText="Percentual máximo do valor do orçamento que pode ser abatido com pontos."
               >
                 <Input
                   id="rule-redeem-cap"
@@ -1484,8 +1484,8 @@ export function CatalogoPanel({
               </HelpField>
               <HelpField
                 id="rule-expiration-days"
-                label="Expiracao (dias)"
-                helpText="Quantidade de dias para os pontos vencerem depois do credito."
+                label="Expiração (dias)"
+                helpText="Quantidade de dias para os pontos vencerem depois do crédito."
               >
                 <Input
                   id="rule-expiration-days"
@@ -1513,7 +1513,7 @@ export function CatalogoPanel({
                     checked={ruleIsDefault}
                     onChange={(e) => setRuleIsDefault(e.target.checked)}
                   />
-                  Definir como regra padrao
+                  Definir como regra padrão
                 </label>
               </div>
               <div className={styles.formActions}>
@@ -1722,6 +1722,3 @@ export function CatalogoPanel({
     </div>
   );
 }
-
-
-

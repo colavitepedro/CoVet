@@ -438,12 +438,12 @@ function itemTypeConfig(type: QuoteItemType): QuoteItemTypeConfig {
   if (type === "grooming") {
     return {
       label: "Banho e Tosa",
-      stepHint: "Busque o item de Banho e Tosa no catÃ¡logo e ajuste preÃ§o/desconto.",
+      stepHint: "Busque o item de Banho e Tosa no catálogo e ajuste preço/desconto.",
       referenceLabel: "Banho e Tosa",
       referencePlaceholder: "Digite para buscar item de banho e tosa",
       descriptionPlaceholder:
-        "DescriÃ§Ã£o opcional para o PDF (se vazio, usa o nome do item de Banho e Tosa).",
-      quantityHelp: "Quantidade de atendimentos ou composiÃ§Ãµes."
+        "Descrição opcional para o PDF (se vazio, usa o nome do item de Banho e Tosa).",
+      quantityHelp: "Quantidade de atendimentos ou composições."
     };
   }
 
@@ -613,7 +613,7 @@ function buildCustomerAddress(clinic: ClinicQuoteSettings | null) {
 }
 
 function buildShareMessage(quote: QuoteRow, clinic: ClinicQuoteSettings | null) {
-  const context = resolveQuoteSnapshotContext(quote, clinic, clinic?.name ?? "Clinica");
+  const context = resolveQuoteSnapshotContext(quote, clinic, clinic?.name ?? "Clínica");
   return buildQuoteShareMessage({
     clinicName: context.clinicName,
     clinicEmail: normalizeOptionalValue(context.clinicEmail),
@@ -667,7 +667,7 @@ function resolveQuoteSnapshotContext(
     quoteFooter: normalizeOptionalValue(clinicSnapshot?.quoteFooter) ?? clinic?.quote_footer ?? "",
     customerName: normalizeDisplayValue(
       customerSnapshot?.fullName,
-      customer?.full_name ?? "Nao informado"
+      customer?.full_name ?? "Não informado"
     ),
     customerDocument: normalizeDisplayValue(customerSnapshot?.document, "-"),
     customerEmail: normalizeDisplayValue(customerSnapshot?.email, customer?.email ?? "-"),
@@ -2437,7 +2437,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                   <div className={`${styles.readOnlyInfo} ${styles.fullWidth}`}>
                     <p>
                       <strong>Cliente fixado na criacao:</strong>{" "}
-                      {selectedQuoteContext?.customerName ?? "Nao informado"}
+                      {selectedQuoteContext?.customerName ?? "Não informado"}
                     </p>
                     <p>
                       <strong>Pet fixado na criacao:</strong>{" "}
@@ -2448,8 +2448,8 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                       {formatDateTime(selectedQuote.created_at)}
                     </p>
                     <p>
-                      <strong>Regra:</strong> cliente, pet e dados da clinica usados no PDF e no
-                      envio nao acompanham alteracoes futuras do cadastro.
+                      <strong>Regra:</strong> cliente, pet e dados da clínica usados no PDF e no
+                      envio não acompanham alterações futuras do cadastro.
                     </p>
                   </div>
                   <Input
@@ -2494,7 +2494,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                 <div className={styles.readOnlyInfo}>
                   <p>
                     <strong>Cliente:</strong>{" "}
-                    {selectedQuoteContext?.customerName ?? "Nao informado"}
+                    {selectedQuoteContext?.customerName ?? "Não informado"}
                   </p>
                   <p>
                     <strong>Documento:</strong> {selectedQuoteContext?.customerDocument ?? "-"}
@@ -2845,7 +2845,3 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
     </div>
   );
 }
-
-
-
-
