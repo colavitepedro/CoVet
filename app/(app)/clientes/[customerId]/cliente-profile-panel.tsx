@@ -19,6 +19,12 @@ import {
 } from "@/components/ui";
 import { searchPackageOptions } from "@/lib/fk-autocomplete";
 import {
+  formatPackageBalanceSummary,
+  groupCustomerPackageBalances,
+  packageDisplayName,
+  type CustomerPackageBalanceRow
+} from "@/lib/package-balances";
+import {
   loyaltyRuleAssignmentSource,
   loyaltyRulePlaceholderLabel,
   resolveEffectiveLoyaltyRule
@@ -73,12 +79,14 @@ interface PackageCatalogRow {
 interface CustomerPackageRow {
   id: string;
   package_id: string;
+  pet_id: string | null;
   status: CustomerPackageStatus;
   assigned_at: string;
   start_date: string;
   expires_at: string | null;
   notes: string | null;
   packages: SupabaseRelation<{ name: string; code: string | null; total_price: number | string | null }>;
+  pets: SupabaseRelation<{ name: string }>;
 }
 
 interface LoyaltyAccountRow {
@@ -195,6 +203,7 @@ export function ClienteProfilePanel({
   const [pets, setPets] = useState<PetRow[]>([]);
   const [packageCatalog, setPackageCatalog] = useState<PackageCatalogRow[]>([]);
   const [customerPackages, setCustomerPackages] = useState<CustomerPackageRow[]>([]);
+  const [packageBalances, setPackageBalances] = useState<CustomerPackageBalanceRow[]>([]);
   const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>([]);
   const [loyaltyAccount, setLoyaltyAccount] = useState<LoyaltyAccountRow | null>(null);
   const [loyaltyEntries, setLoyaltyEntries] = useState<LoyaltyEntryRow[]>([]);
@@ -213,6 +222,7 @@ export function ClienteProfilePanel({
 
   const [selectedPackageId, setSelectedPackageId] = useState("");
   const [selectedPackageLabel, setSelectedPackageLabel] = useState("");
+  const [selectedPackagePetId, setSelectedPackagePetId] = useState("");
   const [packageStartDate, setPackageStartDate] = useState(todayDate());
   const [packageExpiresAt, setPackageExpiresAt] = useState("");
   const [packageNotes, setPackageNotes] = useState("");
@@ -227,11 +237,24 @@ export function ClienteProfilePanel({
         canReadPets || canWritePets
           ? supabase.from("pets").select("id, name, species, birth_date, weight_kg, is_active").eq("clinic_id", clinicId).eq("customer_id", customerId).order("created_at", { ascending: false })
           : Promise.resolve({ data: [] as PetRow[], error: null });
-      const [customerResult, petsResult, packageCatalogResult, customerPackagesResult, loyaltyAccountResult, loyaltyRulesResult] = await Promise.all([
+      const [
+        customerResult,
+        petsResult,
+        packageCatalogResult,
+        customerPackagesResult,
+        packageBalancesResult,
+        loyaltyAccountResult,
+        loyaltyRulesResult
+      ] = await Promise.all([
         supabase.from("customers").select("id, full_name, document, email, phone, notes, loyalty_rule_id, is_active, created_at").eq("clinic_id", clinicId).eq("id", customerId).maybeSingle(),
         petsPromise,
         supabase.from("packages").select("id, name, code, validity_days").eq("clinic_id", clinicId).eq("is_active", true).order("name", { ascending: true }),
-        supabase.from("customer_packages").select("id, package_id, status, assigned_at, start_date, expires_at, notes, packages(name, code, total_price)").eq("clinic_id", clinicId).eq("customer_id", customerId).order("assigned_at", { ascending: false }),
+        supabase.from("customer_packages").select("id, package_id, pet_id, status, assigned_at, start_date, expires_at, notes, packages(name, code, total_price), pets!customer_packages_pet_clinic_fk(name)").eq("clinic_id", clinicId).eq("customer_id", customerId).order("assigned_at", { ascending: false }),
+        supabase.rpc("list_customer_package_balances", {
+          p_clinic_id: clinicId,
+          p_customer_id: customerId,
+          p_pet_id: null
+        }),
         canReadLoyalty ? supabase.from("loyalty_accounts").select("id, points_balance, lifetime_earned, lifetime_redeemed").eq("clinic_id", clinicId).eq("customer_id", customerId).maybeSingle() : Promise.resolve({ data: null, error: null }),
         canReadLoyalty || canManageLoyalty
           ? supabase.from("loyalty_rules").select("id, name, is_active, is_default, points_factor, redeem_percent_cap, redeem_value_per_point, expiration_days").eq("clinic_id", clinicId).order("is_default", { ascending: false }).order("name", { ascending: true })
@@ -247,6 +270,7 @@ export function ClienteProfilePanel({
       setPets((petsResult.data ?? []) as PetRow[]);
       setPackageCatalog((packageCatalogResult.data ?? []) as PackageCatalogRow[]);
       setCustomerPackages((customerPackagesResult.data ?? []) as CustomerPackageRow[]);
+      setPackageBalances((packageBalancesResult.data ?? []) as CustomerPackageBalanceRow[]);
       setLoyaltyRules((loyaltyRulesResult.data ?? []) as LoyaltyRuleRow[]);
       setLoyaltyAccount((loyaltyAccountResult.data ?? null) as LoyaltyAccountRow | null);
       if (canReadLoyalty && loyaltyAccountResult.data?.id) {
@@ -282,6 +306,21 @@ export function ClienteProfilePanel({
         label: `${pkg.name}${pkg.code ? ` (${pkg.code})` : ""}`
       })),
     [packageCatalog]
+  );
+
+  const petSelectOptions = useMemo(
+    () => [
+      { value: "", label: "Sem vínculo exclusivo" },
+      ...pets
+        .filter((pet) => pet.is_active)
+        .map((pet) => ({ value: pet.id, label: pet.name }))
+    ],
+    [pets]
+  );
+
+  const groupedPackageBalances = useMemo(
+    () => groupCustomerPackageBalances(packageBalances),
+    [packageBalances]
   );
 
   const loyaltyRuleSelectOptions = useMemo(
@@ -390,7 +429,7 @@ export function ClienteProfilePanel({
     }
     const selected = packageCatalog.find((item) => item.id === selectedPackageId) ?? null;
     const defaultExpires = selected?.validity_days ? (() => { const date = new Date(`${packageStartDate}T00:00:00`); date.setDate(date.getDate() + selected.validity_days); return date.toISOString().slice(0, 10); })() : null;
-    const { error } = await supabase.from("customer_packages").insert({ clinic_id: clinicId, customer_id: customerId, package_id: selectedPackageId, status: "active", start_date: packageStartDate || todayDate(), expires_at: packageExpiresAt || defaultExpires, notes: packageNotes.trim() || null, created_by: currentUserId });
+    const { error } = await supabase.from("customer_packages").insert({ clinic_id: clinicId, customer_id: customerId, package_id: selectedPackageId, pet_id: selectedPackagePetId || null, status: "active", start_date: packageStartDate || todayDate(), expires_at: packageExpiresAt || defaultExpires, notes: packageNotes.trim() || null, created_by: currentUserId });
     if (error && isDuplicateKeyError(error)) {
       setErrorMessage("Este pacote já está ativo ou pausado para o cliente.");
       return;
@@ -401,6 +440,7 @@ export function ClienteProfilePanel({
     }
     setSelectedPackageId("");
     setSelectedPackageLabel("");
+    setSelectedPackagePetId("");
     setPackageStartDate(todayDate());
     setPackageExpiresAt("");
     setPackageNotes("");
@@ -568,7 +608,15 @@ export function ClienteProfilePanel({
               <CardHeader title="Vincular pacote" description="Gerencie pacotes contratados por este cliente." />
               <CardBody>
                 <form className={styles.formGrid} onSubmit={assignPackage}>
-                                    <AutocompleteSelect id="profile-package-id" label="Pacote" helpText="Selecione um pacote ativo para vincular ao cliente." value={selectedPackageId} selectedLabel={selectedPackageLabel} onSelectedLabelChange={setSelectedPackageLabel} onChange={setSelectedPackageId} options={packageAutocompleteOptions} onSearch={loadPackageOptions} placeholder="Digite o nome do pacote" required />
+                  <AutocompleteSelect id="profile-package-id" label="Pacote" helpText="Selecione um pacote ativo para vincular ao cliente." value={selectedPackageId} selectedLabel={selectedPackageLabel} onSelectedLabelChange={setSelectedPackageLabel} onChange={setSelectedPackageId} options={packageAutocompleteOptions} onSearch={loadPackageOptions} placeholder="Digite o nome do pacote" required />
+                  <Select
+                    id="profile-package-pet"
+                    label="Pet vinculado"
+                    helpText="Opcional. Se definido, apenas este pet poderá consumir o pacote."
+                    value={selectedPackagePetId}
+                    onChange={(event) => setSelectedPackagePetId(event.target.value)}
+                    options={petSelectOptions}
+                  />
                   <Input id="profile-package-start" type="date" label="Início" helpText="Data de início da vigência." value={packageStartDate} onChange={(event) => setPackageStartDate(event.target.value)} required />
                   <Input id="profile-package-expires" type="date" label="Vencimento" helpText="Opcional. Se vazio, o sistema calcula pela validade do pacote." value={packageExpiresAt} onChange={(event) => setPackageExpiresAt(event.target.value)} />
                   <Textarea id="profile-package-notes" label="Observações" helpText="Condições comerciais e detalhes da contratação." value={packageNotes} onChange={(event) => setPackageNotes(event.target.value)} rows={3} />
@@ -584,11 +632,39 @@ export function ClienteProfilePanel({
             </Card>
           )}
 
-          <Card>
-            <CardHeader title="Histórico de pacotes" description="Acompanhe status e vigência dos pacotes contratados." />
-            <CardBody>
-              <DataTable
-                data={customerPackages}
+            <Card>
+              <CardHeader title="Saldo dos pacotes" description="Acompanhe o que ainda resta de cada pacote por pet." />
+              <CardBody>
+                <DataTable
+                  data={groupedPackageBalances}
+                  totalLabel={`${groupedPackageBalances.length} pacote(s) com saldo`}
+                  emptyMessage={loading ? "Carregando saldos..." : "Nenhum saldo disponível."}
+                  columns={[
+                    {
+                      key: "customerPackageId",
+                      header: "Pacote",
+                      render: (row) => packageDisplayName(row)
+                    },
+                    {
+                      key: "petName",
+                      header: "Pet",
+                      render: (row) => row.petName ?? "Cliente"
+                    },
+                    {
+                      key: "items",
+                      header: "Saldo restante",
+                      render: (row) => formatPackageBalanceSummary(row)
+                    }
+                  ]}
+                />
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardHeader title="Histórico de pacotes" description="Acompanhe status e vigência dos pacotes contratados." />
+              <CardBody>
+                <DataTable
+                  data={customerPackages}
                 totalLabel={`${customerPackages.length} pacote(s)`}
                 emptyMessage={loading ? "Carregando pacotes..." : "Nenhum pacote contratado."}
                 columns={[
@@ -601,6 +677,11 @@ export function ClienteProfilePanel({
                     }
                   },
                   { key: "status", header: "Status", render: (row) => <Badge variant={packageStatusVariant(row.status)}>{packageStatusLabel(row.status)}</Badge> },
+                  {
+                    key: "pet_id",
+                    header: "Pet",
+                    render: (row) => firstRelationItem(row.pets)?.name ?? "Cliente"
+                  },
                   { key: "start_date", header: "Início", render: (row) => formatDate(row.start_date) },
                   { key: "expires_at", header: "Vencimento", render: (row) => formatDate(row.expires_at) },
                   {

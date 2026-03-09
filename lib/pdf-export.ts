@@ -2,6 +2,7 @@ import type { jsPDF } from "jspdf";
 import type { RowInput } from "jspdf-autotable";
 
 type PdfOrientation = "portrait" | "landscape";
+export type QuotePdfLayout = "complete" | "simple";
 
 interface PdfMargin {
   top: number;
@@ -62,6 +63,7 @@ export interface QuotePdfExportOptions {
   quoteLabel: string;
   clinicName: string;
   statusLabel: string;
+  layout?: QuotePdfLayout;
   proposalTitle?: string;
   leadText?: string;
   meta: QuotePdfMetaLine[];
@@ -125,12 +127,14 @@ async function loadPdfFontAssets() {
         if (!response.ok) {
           throw new Error(`Falha ao carregar ${PDF_FONT_REGULAR_FILE}`);
         }
+
         return arrayBufferToBase64(await response.arrayBuffer());
       }),
       fetch(`/fonts/${PDF_FONT_BOLD_FILE}`).then(async (response) => {
         if (!response.ok) {
           throw new Error(`Falha ao carregar ${PDF_FONT_BOLD_FILE}`);
         }
+
         return arrayBufferToBase64(await response.arrayBuffer());
       })
     ]).then(([regular, bold]) => ({ regular, bold }));
@@ -199,6 +203,13 @@ function cleanSectionLines(lines: string[]) {
     .filter((line) => !/:\s*-$/.test(line));
 }
 
+function buildQuotePdfFooterLabel(options: QuotePdfExportOptions) {
+  return [
+    `Or\u00e7amento ${options.quoteLabel}`,
+    `Emitido por ${options.signatures[0]?.name ?? options.clinicName}`
+  ].join(" - ");
+}
+
 function drawPageFooter(
   doc: jsPDF,
   pageNumber: number,
@@ -211,16 +222,25 @@ function drawPageFooter(
   const footerY = pageHeight - 12;
 
   doc.setDrawColor(...COLORS.line);
-  doc.line(margin.left, pageHeight - margin.bottom + 2, pageWidth - margin.right, pageHeight - margin.bottom + 2);
+  doc.line(
+    margin.left,
+    pageHeight - margin.bottom + 2,
+    pageWidth - margin.right,
+    pageHeight - margin.bottom + 2
+  );
 
   doc.setFont(PDF_FONT_FAMILY, "normal");
   doc.setFontSize(9);
   doc.setTextColor(...COLORS.muted);
   if (footerLabel?.trim()) {
-    const lines = doc.splitTextToSize(footerLabel.trim(), pageWidth - margin.left - margin.right - 100);
+    const lines = doc.splitTextToSize(
+      footerLabel.trim(),
+      pageWidth - margin.left - margin.right - 100
+    );
     doc.text(lines[0] ?? "", margin.left, footerY);
   }
-  doc.text(`Página ${pageNumber} de ${totalPages}`, pageWidth - margin.right, footerY, {
+
+  doc.text(`P\u00e1gina ${pageNumber} de ${totalPages}`, pageWidth - margin.right, footerY, {
     align: "right"
   });
 }
@@ -235,17 +255,37 @@ function ensureSpace(doc: jsPDF, currentY: number, requiredHeight: number, margi
   return margin.top;
 }
 
-function estimateSectionHeight(doc: jsPDF, title: string, lines: string[], width: number) {
-  let height = 26;
-  const contentWidth = width - 24;
-  const sanitizedLines = cleanSectionLines(lines);
-  height += Math.max(1, doc.splitTextToSize(title, contentWidth).length) * 13;
+function drawSectionHeading(
+  doc: jsPDF,
+  title: string,
+  subtitle: string,
+  y: number,
+  margin: PdfMargin
+) {
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(11.5);
+  doc.setTextColor(...COLORS.primaryDark);
+  doc.text(title, margin.left, y);
 
+  doc.setFont(PDF_FONT_FAMILY, "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...COLORS.muted);
+  doc.text(subtitle, margin.left, y + 14);
+
+  return y + 24;
+}
+
+function estimateSectionHeight(doc: jsPDF, title: string, lines: string[], width: number) {
+  const contentWidth = width - 24;
+  let height = 24;
+  const sanitizedLines = cleanSectionLines(lines);
+
+  height += Math.max(1, doc.splitTextToSize(title, contentWidth).length) * 13;
   for (const line of sanitizedLines) {
-    height += Math.max(1, doc.splitTextToSize(line, contentWidth).length) * 12;
+    height += Math.max(1, doc.splitTextToSize(line, contentWidth).length) * 11.5 + 2;
   }
 
-  return Math.max(height + 10, 96);
+  return Math.max(height + 10, 78);
 }
 
 function drawSectionCard(
@@ -258,25 +298,24 @@ function drawSectionCard(
 ) {
   const contentWidth = width - 24;
   const sanitizedLines = cleanSectionLines(section.lines);
-  let cursorY = y + 22;
+  let cursorY = y + 18;
 
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(...COLORS.lineStrong);
   doc.roundedRect(x, y, width, height, 6, 6, "FD");
 
   doc.setFont(PDF_FONT_FAMILY, "bold");
-  doc.setFontSize(11);
+  doc.setFontSize(10.5);
   doc.setTextColor(...COLORS.primaryDark);
-  cursorY = addWrappedText(doc, section.title, x + 12, cursorY, contentWidth, 13);
-  cursorY += 6;
+  cursorY = addWrappedText(doc, section.title, x + 12, cursorY, contentWidth, 12.5);
+  cursorY += 4;
 
   doc.setFont(PDF_FONT_FAMILY, "normal");
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setTextColor(...COLORS.text);
-
   for (const line of sanitizedLines) {
-    cursorY = addWrappedText(doc, line, x + 12, cursorY, contentWidth, 12);
-    cursorY += 2;
+    cursorY = addWrappedText(doc, line, x + 12, cursorY, contentWidth, 10.5);
+    cursorY += 1.5;
   }
 }
 
@@ -311,54 +350,6 @@ function drawDetailBlock(
   addWrappedText(doc, content, margin.left + 12, cursorY, contentWidth, 12);
 
   return nextY + height + 14;
-}
-
-function estimateMetaPanelHeight(doc: jsPDF, meta: QuotePdfMetaLine[], width: number) {
-  const contentWidth = width - 28;
-  let height = 26;
-
-  for (const item of meta) {
-    height += Math.max(1, doc.splitTextToSize(item.value, contentWidth).length) * 13 + 12;
-  }
-
-  return Math.max(height + 18, 118);
-}
-
-function drawMetaPanel(doc: jsPDF, meta: QuotePdfMetaLine[], x: number, y: number, width: number, height: number) {
-  const contentWidth = width - 28;
-  let cursorY = y + 20;
-
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(...COLORS.lineStrong);
-  doc.roundedRect(x, y, width, height, 6, 6, "FD");
-
-  for (const item of meta) {
-    doc.setFont(PDF_FONT_FAMILY, "bold");
-    doc.setFontSize(8.5);
-    doc.setTextColor(...COLORS.primary);
-    cursorY = addWrappedText(doc, item.label.toUpperCase(), x + 14, cursorY, contentWidth, 10);
-    cursorY += 3;
-
-    doc.setFont(PDF_FONT_FAMILY, "normal");
-    doc.setFontSize(10);
-    doc.setTextColor(...COLORS.text);
-    cursorY = addWrappedText(doc, item.value, x + 14, cursorY, contentWidth, 12);
-    cursorY += 7;
-  }
-}
-
-function drawSectionHeading(doc: jsPDF, title: string, subtitle: string, y: number, margin: PdfMargin) {
-  doc.setFont(PDF_FONT_FAMILY, "bold");
-  doc.setFontSize(11.5);
-  doc.setTextColor(...COLORS.primaryDark);
-  doc.text(title, margin.left, y);
-
-  doc.setFont(PDF_FONT_FAMILY, "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(...COLORS.muted);
-  doc.text(subtitle, margin.left, y + 14);
-
-  return y + 24;
 }
 
 function drawSignatureBlock(
@@ -435,6 +426,506 @@ function drawSignatureBlock(
   return cursorY + (signatures.length > 0 ? signatureHeight + 14 : 0);
 }
 
+function drawQuoteWatermark(
+  doc: jsPDF,
+  pageWidth: number,
+  pageHeight: number,
+  isDraft: boolean | undefined
+) {
+  if (!isDraft) {
+    return;
+  }
+
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(44);
+  doc.setTextColor(...COLORS.draft);
+  doc.text("RASCUNHO", pageWidth / 2, pageHeight / 2, {
+    align: "center",
+    angle: 28
+  });
+}
+
+async function createQuoteDocument(options: QuotePdfExportOptions) {
+  const { jsPDF, autoTable } = await loadPdfRuntime();
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "pt",
+    format: "a4",
+    compress: true
+  }) as PdfDocument;
+
+  await ensurePdfFonts(doc);
+
+  const margin = DEFAULT_MARGIN;
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const contentWidth = pageWidth - margin.left - margin.right;
+  const footerLabel = buildQuotePdfFooterLabel(options);
+
+  doc.setProperties({
+    title: `Or\u00e7amento ${options.quoteLabel}`,
+    subject: options.proposalTitle?.trim() || options.clinicName,
+    author: options.signatures[0]?.name ?? "CoVet"
+  });
+
+  drawQuoteWatermark(doc, pageWidth, pageHeight, options.isDraft);
+
+  return {
+    doc,
+    autoTable,
+    margin,
+    pageWidth,
+    pageHeight,
+    contentWidth,
+    footerLabel
+  };
+}
+
+function drawTotalsCard(
+  doc: jsPDF,
+  totals: QuotePdfSummaryLine[],
+  x: number,
+  y: number,
+  width: number
+) {
+  const height = 36 + Math.max(1, totals.length) * 18 + 12;
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(...COLORS.lineStrong);
+  doc.roundedRect(x, y, width, height, 6, 6, "FD");
+
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(11);
+  doc.setTextColor(...COLORS.primaryDark);
+  doc.text("Resumo financeiro", x + 12, y + 22);
+
+  let cursorY = y + 42;
+  for (const line of totals) {
+    const textColor = line.emphasize ? COLORS.primaryDark : COLORS.text;
+    doc.setFont(PDF_FONT_FAMILY, line.emphasize ? "bold" : "normal");
+    doc.setFontSize(line.emphasize ? 11 : 10);
+    doc.setTextColor(textColor[0], textColor[1], textColor[2]);
+    doc.text(line.label, x + 12, cursorY);
+    doc.text(line.value, x + width - 12, cursorY, { align: "right" });
+    cursorY += line.emphasize ? 20 : 18;
+  }
+
+  return height;
+}
+
+async function buildCompleteQuotePdfDocument(options: QuotePdfExportOptions) {
+  const { doc, autoTable, margin, pageWidth, pageHeight, contentWidth, footerLabel } =
+    await createQuoteDocument(options);
+  let cursorY = margin.top;
+
+  const clinicLines = cleanSectionLines(options.clinicSection.lines).filter(
+    (line) => line !== options.clinicName
+  );
+  const customerLines = cleanSectionLines(options.customerSection.lines);
+  const metaWidth = 188;
+  const headerTextWidth = contentWidth - metaWidth - 28;
+  const renderedClinicLines = clinicLines.slice(0, 5);
+  const clinicInfoHeight = renderedClinicLines.reduce(
+    (sum, line) => sum + Math.max(1, doc.splitTextToSize(line, headerTextWidth).length) * 10.5 + 2,
+    0
+  );
+  const leadText = options.leadText?.trim() ?? "";
+  const leadHeight = leadText
+    ? Math.max(1, doc.splitTextToSize(leadText, headerTextWidth).length) * 11 + 8
+    : 0;
+  const metaHeight = Math.max(
+    96,
+    26 +
+      options.meta.reduce(
+        (sum, item) => sum + Math.max(1, doc.splitTextToSize(item.value, metaWidth - 28).length) * 12 + 10,
+        0
+      ) +
+      12
+  );
+  const headerHeight = Math.max(112, metaHeight + 14, 38 + clinicInfoHeight + leadHeight);
+  const metaX = pageWidth - margin.right - metaWidth;
+  const metaY = cursorY + 10;
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(...COLORS.lineStrong);
+  doc.roundedRect(margin.left, cursorY, contentWidth, headerHeight, 6, 6, "FD");
+  doc.line(metaX - 10, cursorY + 10, metaX - 10, cursorY + headerHeight - 10);
+  drawSectionCard(
+    doc,
+    {
+      title: "Dados do documento",
+      lines: options.meta.map((item) => `${item.label}: ${item.value}`)
+    },
+    metaX,
+    metaY,
+    metaWidth,
+    headerHeight - 20
+  );
+
+  let headerY = cursorY + 24;
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(17);
+  doc.setTextColor(...COLORS.primaryDark);
+  headerY = addWrappedText(doc, options.clinicName, margin.left + 16, headerY, headerTextWidth, 18);
+
+  doc.setFont(PDF_FONT_FAMILY, "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...COLORS.text);
+  for (const line of renderedClinicLines) {
+    headerY = addWrappedText(doc, line, margin.left + 16, headerY + 5, headerTextWidth, 11);
+  }
+
+  if (leadText) {
+    doc.setTextColor(...COLORS.muted);
+    addWrappedText(doc, leadText, margin.left + 16, headerY + 9, headerTextWidth, 11.5);
+  }
+
+  cursorY += headerHeight + 14;
+
+  doc.setFillColor(...COLORS.headFill);
+  doc.setDrawColor(...COLORS.lineStrong);
+  doc.roundedRect(margin.left, cursorY, contentWidth, 44, 4, 4, "FD");
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(16);
+  doc.setTextColor(...COLORS.primaryDark);
+  doc.text("Orçamento", pageWidth / 2, cursorY + 20, { align: "center" });
+
+  if (options.proposalTitle?.trim()) {
+    doc.setFont(PDF_FONT_FAMILY, "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...COLORS.text);
+    doc.text(options.proposalTitle.trim(), pageWidth / 2, cursorY + 34, { align: "center" });
+  }
+
+  cursorY += 58;
+
+  const sectionGap = 12;
+  const sectionWidth = (contentWidth - sectionGap) / 2;
+  const clinicHeight = estimateSectionHeight(
+    doc,
+    options.clinicSection.title,
+    options.clinicSection.lines,
+    sectionWidth
+  );
+  const customerHeight = estimateSectionHeight(
+    doc,
+    options.customerSection.title,
+    options.customerSection.lines,
+    sectionWidth
+  );
+  const sectionHeight = Math.max(clinicHeight, customerHeight);
+
+  cursorY = drawSectionHeading(
+    doc,
+    "Informações do orçamento",
+    "Dados da clínica emissora, do cliente e do atendimento vinculados a este documento.",
+    cursorY,
+    margin
+  );
+  cursorY = ensureSpace(doc, cursorY, sectionHeight, margin);
+  drawSectionCard(doc, options.clinicSection, margin.left, cursorY, sectionWidth, sectionHeight);
+  drawSectionCard(
+    doc,
+    options.customerSection,
+    margin.left + sectionWidth + sectionGap,
+    cursorY,
+    sectionWidth,
+    sectionHeight
+  );
+
+  cursorY += sectionHeight + 22;
+  cursorY = drawSectionHeading(
+    doc,
+    "Itens or\u00e7ados",
+    customerLines[0]
+      ? `${customerLines[0]}${customerLines[1] ? ` \u2022 ${customerLines[1]}` : ""}`
+      : "Escopo comercial considerado para esta proposta.",
+    cursorY,
+    margin
+  );
+
+  const itemBody: RowInput[] =
+    options.items.length > 0
+      ? options.items.map((item) => [
+          `${item.description}\n${item.type}`,
+          item.quantity,
+          item.unitPrice,
+          item.discount,
+          item.total
+        ])
+      : [[
+          {
+            content: "Sem itens cadastrados.",
+            colSpan: 5,
+            styles: {
+              halign: "center" as const,
+              fontStyle: "italic" as const,
+              textColor: COLORS.muted
+            }
+          }
+        ]];
+
+  autoTable(doc, {
+    startY: cursorY,
+    margin,
+    head: [["Produto / servi\u00e7o", "Qtd.", "Unit\u00e1rio", "Desconto", "Valor"]],
+    body: itemBody,
+    theme: "grid",
+    tableWidth: contentWidth,
+    styles: {
+      font: PDF_FONT_FAMILY,
+      fontSize: 8.5,
+      cellPadding: 3.5,
+      minCellWidth: 0,
+      overflow: "linebreak",
+      textColor: COLORS.text,
+      lineColor: COLORS.line,
+      lineWidth: 0.6,
+      valign: "top"
+    },
+    headStyles: {
+      fillColor: COLORS.headFill,
+      textColor: COLORS.primary,
+      fontStyle: "bold",
+      lineColor: COLORS.lineStrong
+    },
+    alternateRowStyles: {
+      fillColor: COLORS.alternateFill
+    },
+    columnStyles: {
+      0: { cellWidth: 255 },
+      1: { cellWidth: 36, halign: "right" },
+      2: { cellWidth: 76, halign: "right" },
+      3: { cellWidth: 72, halign: "right" },
+      4: { cellWidth: 72, halign: "right" }
+    }
+  });
+
+  cursorY = (doc.lastAutoTable?.finalY ?? cursorY) + 18;
+  const totalsWidth = 252;
+  const totalsHeight = drawTotalsCard(
+    doc,
+    options.totals,
+    pageWidth - margin.right - totalsWidth,
+    cursorY,
+    totalsWidth
+  );
+  cursorY += totalsHeight + 16;
+
+  const detailSections = [
+    options.terms?.trim()
+      ? { title: "Condi\u00e7\u00f5es comerciais", content: options.terms.trim() }
+      : null,
+    options.notes?.trim()
+      ? { title: "Observa\u00e7\u00f5es do respons\u00e1vel", content: options.notes.trim() }
+      : null,
+    options.footer?.trim()
+      ? { title: "Orienta\u00e7\u00f5es finais", content: options.footer.trim() }
+      : null
+  ].filter((section): section is { title: string; content: string } => Boolean(section));
+
+  for (const section of detailSections) {
+    cursorY = drawDetailBlock(doc, section.title, section.content, cursorY, pageWidth, margin);
+  }
+
+  cursorY = drawSignatureBlock(
+    doc,
+    options.signatures,
+    options.acceptanceNote,
+    cursorY,
+    pageWidth,
+    margin
+  );
+
+  const totalPages = doc.getNumberOfPages();
+  for (let page = 1; page <= totalPages; page += 1) {
+    doc.setPage(page);
+    drawPageFooter(doc, page, totalPages, margin, footerLabel);
+  }
+
+  return doc;
+}
+
+async function buildSimpleQuotePdfDocument(options: QuotePdfExportOptions) {
+  const { doc, autoTable, margin, pageWidth, pageHeight, contentWidth, footerLabel } =
+    await createQuoteDocument(options);
+  let cursorY = margin.top;
+
+  const clinicLines = cleanSectionLines(options.clinicSection.lines).filter(
+    (line) => line !== options.clinicName
+  );
+  const customerLines = cleanSectionLines(options.customerSection.lines);
+  const responsible = options.signatures[0];
+
+  doc.setDrawColor(...COLORS.lineStrong);
+  doc.rect(margin.left, cursorY, contentWidth, 58);
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(...COLORS.primaryDark);
+  doc.text(options.clinicName, margin.left + 14, cursorY + 25);
+
+  doc.setFont(PDF_FONT_FAMILY, "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...COLORS.text);
+  const clinicHeaderText = clinicLines.slice(0, 4).join(" | ");
+  if (clinicHeaderText) {
+    const headerLines = doc.splitTextToSize(clinicHeaderText, 240);
+    doc.text(headerLines, pageWidth - margin.right - 240, cursorY + 20);
+  }
+
+  cursorY += 70;
+
+  doc.setDrawColor(...COLORS.lineStrong);
+  doc.rect(margin.left, cursorY, contentWidth, 28);
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(14);
+  doc.setTextColor(...COLORS.primaryDark);
+  doc.text("Orçamento", pageWidth / 2, cursorY + 18, { align: "center" });
+
+  cursorY += 40;
+
+  const leftWidth = 220;
+  const rightWidth = contentWidth - leftWidth - 24;
+  const leftX = margin.left;
+  const rightX = margin.left + leftWidth + 24;
+  const customerBlock = customerLines.slice(0, 6);
+  const leftInfo = [
+    `C\u00f3digo: ${options.quoteLabel}`,
+    `Data: ${options.meta.find((item) => item.label.toLowerCase().includes("emiss\u00e3o"))?.value ?? "-"}`,
+    `Status: ${options.statusLabel}`,
+    `Usu\u00e1rio: ${responsible?.name ?? options.clinicName}`
+  ];
+  const rightInfo = [
+    `Respons\u00e1vel: ${responsible?.name ?? options.clinicName}`,
+    ...customerBlock,
+    responsible?.detail ? `Emiss\u00e3o: ${responsible.detail}` : ""
+  ].filter(Boolean);
+
+  let blockCursor = cursorY;
+  doc.setFont(PDF_FONT_FAMILY, "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(...COLORS.text);
+  for (const line of leftInfo) {
+    const [label, ...rest] = line.split(": ");
+    doc.setFont(PDF_FONT_FAMILY, "bold");
+    doc.text(`${label}:`, leftX, blockCursor);
+    doc.setFont(PDF_FONT_FAMILY, "normal");
+    doc.text(rest.join(": "), leftX + 52, blockCursor);
+    blockCursor += 16;
+  }
+
+  blockCursor = cursorY;
+  for (const line of rightInfo) {
+    blockCursor = addWrappedText(doc, line, rightX, blockCursor, rightWidth, 12);
+    blockCursor += 2;
+  }
+
+  cursorY = Math.max(cursorY + 76, blockCursor + 10);
+  doc.setDrawColor(...COLORS.lineStrong);
+  doc.line(margin.left, cursorY, pageWidth - margin.right, cursorY);
+  cursorY += 14;
+
+  const itemBody: RowInput[] =
+    options.items.length > 0
+      ? options.items.map((item) => [
+          `${item.description}${item.type ? `\n${item.type}` : ""}`,
+          item.quantity,
+          item.unitPrice,
+          item.total
+        ])
+      : [[
+          {
+            content: "Sem itens cadastrados.",
+            colSpan: 4,
+            styles: {
+              halign: "center" as const,
+              fontStyle: "italic" as const,
+              textColor: COLORS.muted
+            }
+          }
+        ]];
+
+  autoTable(doc, {
+    startY: cursorY,
+    margin,
+    head: [["Produto / servi\u00e7o", "Qtd.", "Unit\u00e1rio", "Valor"]],
+    body: itemBody,
+    theme: "grid",
+    tableWidth: contentWidth,
+    styles: {
+      font: PDF_FONT_FAMILY,
+      fontSize: 9,
+      cellPadding: 4,
+      minCellWidth: 0,
+      overflow: "linebreak",
+      textColor: COLORS.text,
+      lineColor: COLORS.line,
+      lineWidth: 0.6,
+      valign: "top"
+    },
+    headStyles: {
+      fillColor: COLORS.headFill,
+      textColor: COLORS.primary,
+      fontStyle: "bold",
+      lineColor: COLORS.lineStrong
+    },
+    alternateRowStyles: {
+      fillColor: COLORS.alternateFill
+    },
+    columnStyles: {
+      0: { cellWidth: 294 },
+      1: { cellWidth: 40, halign: "right" },
+      2: { cellWidth: 86, halign: "right" },
+      3: { cellWidth: 88, halign: "right" }
+    }
+  });
+
+  cursorY = (doc.lastAutoTable?.finalY ?? cursorY) + 16;
+  const totalsWidth = 240;
+  const totalsHeight = drawTotalsCard(
+    doc,
+    options.totals,
+    pageWidth - margin.right - totalsWidth,
+    cursorY,
+    totalsWidth
+  );
+  cursorY += totalsHeight + 16;
+
+  const compactSections = [
+    options.terms?.trim()
+      ? { title: "Condi\u00e7\u00f5es comerciais", content: options.terms.trim() }
+      : null,
+    options.notes?.trim()
+      ? { title: "Observações", content: options.notes.trim() }
+      : null
+  ].filter((section): section is { title: string; content: string } => Boolean(section));
+
+  for (const section of compactSections) {
+    cursorY = drawDetailBlock(doc, section.title, section.content, cursorY, pageWidth, margin);
+  }
+
+  cursorY = drawSignatureBlock(
+    doc,
+    options.signatures,
+    options.acceptanceNote,
+    cursorY,
+    pageWidth,
+    margin
+  );
+
+  if (options.footer?.trim()) {
+    cursorY = drawDetailBlock(doc, "Orienta\u00e7\u00f5es finais", options.footer.trim(), cursorY, pageWidth, margin);
+  }
+
+  const totalPages = doc.getNumberOfPages();
+  for (let page = 1; page <= totalPages; page += 1) {
+    doc.setPage(page);
+    drawPageFooter(doc, page, totalPages, margin, footerLabel);
+  }
+
+  return doc;
+}
+
 export async function exportTablePdf(options: TablePdfExportOptions) {
   const { jsPDF, autoTable } = await loadPdfRuntime();
   const margin = DEFAULT_MARGIN;
@@ -444,7 +935,9 @@ export async function exportTablePdf(options: TablePdfExportOptions) {
     format: "a4",
     compress: true
   });
+
   await ensurePdfFonts(doc);
+
   const pageWidth = doc.internal.pageSize.getWidth();
   const contentWidth = pageWidth - margin.left - margin.right;
   let cursorY = margin.top;
@@ -522,262 +1015,11 @@ export async function exportTablePdf(options: TablePdfExportOptions) {
 }
 
 async function buildQuotePdfDocument(options: QuotePdfExportOptions) {
-  const { jsPDF, autoTable } = await loadPdfRuntime();
-  const margin = DEFAULT_MARGIN;
-  const doc = new jsPDF({
-    orientation: "portrait",
-    unit: "pt",
-    format: "a4",
-    compress: true
-  }) as PdfDocument;
-  await ensurePdfFonts(doc);
-
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const contentWidth = pageWidth - margin.left - margin.right;
-  const footerLabel = [
-    `Orçamento ${options.quoteLabel}`,
-    `Emitido por ${options.signatures[0]?.name ?? options.clinicName}`
-  ].join(" - ");
-  let cursorY = margin.top;
-
-  doc.setProperties({
-    title: `Orçamento ${options.quoteLabel}`,
-    subject: options.proposalTitle?.trim() || options.clinicName,
-    author: options.signatures[0]?.name ?? "CoVet"
-  });
-
-  if (options.isDraft) {
-    doc.setFont(PDF_FONT_FAMILY, "bold");
-    doc.setFontSize(44);
-    doc.setTextColor(...COLORS.draft);
-    doc.text("RASCUNHO", pageWidth / 2, pageHeight / 2, {
-      align: "center",
-      angle: 28
-    });
+  if (options.layout === "simple") {
+    return buildSimpleQuotePdfDocument(options);
   }
 
-  const clinicLines = cleanSectionLines(options.clinicSection.lines).filter(
-    (line) => line !== options.clinicName
-  );
-  const customerLines = cleanSectionLines(options.customerSection.lines);
-  const metaWidth = 214;
-  const headerTextWidth = contentWidth - metaWidth - 40;
-  const renderedClinicLines = clinicLines.slice(0, 5);
-  const clinicInfoHeight = renderedClinicLines.reduce(
-    (sum, line) => sum + Math.max(1, doc.splitTextToSize(line, headerTextWidth).length) * 11,
-    0
-  );
-  const leadText = options.leadText?.trim() ?? "";
-  const leadHeight = leadText
-    ? Math.max(1, doc.splitTextToSize(leadText, headerTextWidth).length) * 11.5 + 8
-    : 0;
-  const metaHeight = estimateMetaPanelHeight(doc, options.meta, metaWidth);
-  const headerHeight = Math.max(150, metaHeight + 24, 48 + clinicInfoHeight + leadHeight);
-  const metaX = pageWidth - margin.right - metaWidth - 12;
-  const metaY = cursorY + 12;
-
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(...COLORS.lineStrong);
-  doc.roundedRect(margin.left, cursorY, contentWidth, headerHeight, 6, 6, "FD");
-  doc.line(metaX - 12, cursorY + 12, metaX - 12, cursorY + headerHeight - 12);
-  drawMetaPanel(doc, options.meta, metaX, metaY, metaWidth, headerHeight - 24);
-
-  let headerY = cursorY + 24;
-  doc.setFont(PDF_FONT_FAMILY, "bold");
-  doc.setFontSize(16);
-  doc.setTextColor(...COLORS.primaryDark);
-  headerY = addWrappedText(doc, options.clinicName, margin.left + 16, headerY, headerTextWidth, 18);
-
-  doc.setFont(PDF_FONT_FAMILY, "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(...COLORS.text);
-  for (const line of renderedClinicLines) {
-    headerY = addWrappedText(doc, line, margin.left + 16, headerY + 6, headerTextWidth, 11);
-  }
-
-  if (leadText) {
-    doc.setFont(PDF_FONT_FAMILY, "normal");
-    doc.setFontSize(9.5);
-    doc.setTextColor(...COLORS.muted);
-    addWrappedText(doc, leadText, margin.left + 16, headerY + 10, headerTextWidth, 11.5);
-  }
-
-  cursorY += headerHeight + 14;
-
-  doc.setFillColor(...COLORS.headFill);
-  doc.setDrawColor(...COLORS.lineStrong);
-  doc.roundedRect(margin.left, cursorY, contentWidth, 44, 4, 4, "FD");
-  doc.setFont(PDF_FONT_FAMILY, "bold");
-  doc.setFontSize(16);
-  doc.setTextColor(...COLORS.primaryDark);
-  doc.text("Orçamento", pageWidth / 2, cursorY + 20, { align: "center" });
-
-  if (options.proposalTitle?.trim()) {
-    doc.setFont(PDF_FONT_FAMILY, "normal");
-    doc.setFontSize(9.5);
-    doc.setTextColor(...COLORS.text);
-    doc.text(options.proposalTitle.trim(), pageWidth / 2, cursorY + 34, { align: "center" });
-  }
-
-  cursorY += 58;
-
-  const sectionGap = 12;
-  const sectionWidth = (contentWidth - sectionGap) / 2;
-  const clinicHeight = estimateSectionHeight(doc, options.clinicSection.title, options.clinicSection.lines, sectionWidth);
-  const customerHeight = estimateSectionHeight(doc, options.customerSection.title, options.customerSection.lines, sectionWidth);
-  const sectionHeight = Math.max(clinicHeight, customerHeight);
-
-  cursorY = drawSectionHeading(
-    doc,
-    "Informações do orçamento",
-    "Dados da clínica emissora, do cliente e do atendimento vinculados a este documento.",
-    cursorY,
-    margin
-  );
-  cursorY = ensureSpace(doc, cursorY, sectionHeight, margin);
-  drawSectionCard(doc, options.clinicSection, margin.left, cursorY, sectionWidth, sectionHeight);
-  drawSectionCard(
-    doc,
-    options.customerSection,
-    margin.left + sectionWidth + sectionGap,
-    cursorY,
-    sectionWidth,
-    sectionHeight
-  );
-
-  cursorY += sectionHeight + 22;
-  cursorY = drawSectionHeading(
-    doc,
-    "Itens orçados",
-    customerLines[0]
-      ? `${customerLines[0]}${customerLines[1] ? ` ? ${customerLines[1]}` : ""}`
-      : "Escopo comercial considerado para esta proposta.",
-    cursorY,
-    margin
-  );
-
-  const itemBody: RowInput[] =
-    options.items.length > 0
-      ? options.items.map((item) => [
-          `${item.description}
-${item.type}`,
-          item.quantity,
-          item.unitPrice,
-          item.discount,
-          item.total
-        ])
-      : [[
-          {
-            content: "Sem itens cadastrados.",
-            colSpan: 5,
-            styles: {
-              halign: "center" as const,
-              fontStyle: "italic" as const,
-              textColor: COLORS.muted
-            }
-          }
-        ]];
-
-  autoTable(doc, {
-    startY: cursorY,
-    margin,
-    head: [["Produto / serviço", "Qtd.", "Unitário", "Desconto", "Valor"]],
-    body: itemBody,
-    theme: "grid",
-    tableWidth: contentWidth,
-    styles: {
-      font: PDF_FONT_FAMILY,
-      fontSize: 8.5,
-      cellPadding: 3.5,
-      minCellWidth: 0,
-      overflow: "linebreak",
-      textColor: COLORS.text,
-      lineColor: COLORS.line,
-      lineWidth: 0.6,
-      valign: "top"
-    },
-    headStyles: {
-      fillColor: COLORS.headFill,
-      textColor: COLORS.primary,
-      fontStyle: "bold",
-      lineColor: COLORS.lineStrong
-    },
-    alternateRowStyles: {
-      fillColor: COLORS.alternateFill
-    },
-    columnStyles: {
-      0: { cellWidth: 255 },
-      1: { cellWidth: 36, halign: "right" },
-      2: { cellWidth: 76, halign: "right" },
-      3: { cellWidth: 72, halign: "right" },
-      4: { cellWidth: 72, halign: "right" }
-    }
-  });
-
-  cursorY = (doc.lastAutoTable?.finalY ?? cursorY) + 18;
-
-  const summaryWidth = 252;
-  const summaryHeight = 40 + Math.max(1, options.totals.length) * 18 + 18;
-  cursorY = ensureSpace(doc, cursorY, summaryHeight, margin);
-
-  const summaryX = pageWidth - margin.right - summaryWidth;
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(...COLORS.lineStrong);
-  doc.roundedRect(summaryX, cursorY, summaryWidth, summaryHeight, 6, 6, "FD");
-
-  doc.setFont(PDF_FONT_FAMILY, "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(...COLORS.primaryDark);
-  doc.text("Resumo financeiro", summaryX + 12, cursorY + 22);
-
-  let summaryY = cursorY + 42;
-  for (const line of options.totals) {
-    const textColor = line.emphasize ? COLORS.primaryDark : COLORS.text;
-    doc.setFont(PDF_FONT_FAMILY, line.emphasize ? "bold" : "normal");
-    doc.setFontSize(line.emphasize ? 11 : 10);
-    doc.setTextColor(textColor[0], textColor[1], textColor[2]);
-    doc.text(line.label, summaryX + 12, summaryY);
-    doc.text(line.value, summaryX + summaryWidth - 12, summaryY, { align: "right" });
-    summaryY += line.emphasize ? 20 : 18;
-  }
-
-  cursorY += summaryHeight + 16;
-
-  const detailSections = [
-    options.terms?.trim()
-      ? {
-          title: "Condições comerciais",
-          content: options.terms.trim()
-        }
-      : null,
-    options.notes?.trim()
-      ? {
-          title: "Observações do responsável",
-          content: options.notes.trim()
-        }
-      : null,
-    options.footer?.trim()
-      ? {
-          title: "Orienta??es finais",
-          content: options.footer.trim()
-        }
-      : null
-  ].filter((section): section is { title: string; content: string } => Boolean(section));
-
-  for (const section of detailSections) {
-    cursorY = drawDetailBlock(doc, section.title, section.content, cursorY, pageWidth, margin);
-  }
-
-  cursorY = drawSignatureBlock(doc, options.signatures, options.acceptanceNote, cursorY, pageWidth, margin);
-
-  const totalPages = doc.getNumberOfPages();
-  for (let page = 1; page <= totalPages; page += 1) {
-    doc.setPage(page);
-    drawPageFooter(doc, page, totalPages, margin, footerLabel);
-  }
-
-  return doc;
+  return buildCompleteQuotePdfDocument(options);
 }
 
 export async function createQuotePdfFile(options: QuotePdfExportOptions) {

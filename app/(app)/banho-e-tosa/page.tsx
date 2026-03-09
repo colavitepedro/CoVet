@@ -7,6 +7,12 @@ interface BanhoETosaPageProps {
     novo?: string;
     inicio?: string;
     fim?: string;
+    customerId?: string;
+    customerLabel?: string;
+    petId?: string;
+    petLabel?: string;
+    type?: string;
+    followUpOf?: string;
   };
 }
 
@@ -16,6 +22,23 @@ export default async function BanhoETosaPage({ searchParams }: BanhoETosaPagePro
   const openCreateOnLoad = searchParams?.novo === "1";
   const initialStart = typeof searchParams?.inicio === "string" ? searchParams.inicio : null;
   const initialEnd = typeof searchParams?.fim === "string" ? searchParams.fim : null;
+  const initialCustomerId =
+    typeof searchParams?.customerId === "string" ? searchParams.customerId : null;
+  const initialCustomerLabel =
+    typeof searchParams?.customerLabel === "string" ? searchParams.customerLabel : null;
+  const initialPetId = typeof searchParams?.petId === "string" ? searchParams.petId : null;
+  const initialPetLabel =
+    typeof searchParams?.petLabel === "string" ? searchParams.petLabel : null;
+  const initialAppointmentType =
+    searchParams?.type === "consultation" ||
+    searchParams?.type === "vaccine" ||
+    searchParams?.type === "exam" ||
+    searchParams?.type === "surgery" ||
+    searchParams?.type === "grooming"
+      ? searchParams.type
+      : null;
+  const initialFollowUpOfAppointmentId =
+    typeof searchParams?.followUpOf === "string" ? searchParams.followUpOf : null;
 
   return (
     <AgendaPanel
@@ -31,6 +54,12 @@ export default async function BanhoETosaPage({ searchParams }: BanhoETosaPagePro
       openCreateOnLoad={openCreateOnLoad}
       initialStart={initialStart}
       initialEnd={initialEnd}
+      initialCustomerId={initialCustomerId}
+      initialCustomerLabel={initialCustomerLabel}
+      initialPetId={initialPetId}
+      initialPetLabel={initialPetLabel}
+      initialAppointmentType={initialAppointmentType}
+      initialFollowUpOfAppointmentId={initialFollowUpOfAppointmentId}
     />
   );
 }

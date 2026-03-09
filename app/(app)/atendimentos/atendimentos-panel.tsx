@@ -3,8 +3,10 @@
 import {
   CheckCircle2,
   Clock3,
+  ExternalLink,
   FileText,
   Play,
+  Plus,
   RefreshCw,
   Stethoscope,
   XCircle
@@ -43,6 +45,9 @@ interface AppointmentRow {
   status: AppointmentStatus;
   cancellation_reason: string | null;
   notes: string | null;
+  customer_package_id: string | null;
+  financial_quote_id: string | null;
+  follow_up_of_appointment_id: string | null;
   created_at: string;
   customers: SupabaseRelation<{ full_name: string }>;
   pets: SupabaseRelation<{ name: string }>;
@@ -96,7 +101,7 @@ function typeLabel(type: AppointmentType) {
 function statusLabel(status: AppointmentStatus | null) {
   if (status === "scheduled") return "Agendado";
   if (status === "in_progress") return "Em atendimento";
-  if (status === "completed") return "Concluído";
+  if (status === "completed") return "Conclu�do";
   if (status === "cancelled") return "Cancelado";
   return "-";
 }
@@ -201,7 +206,7 @@ export function AtendimentosPanel({
       const appointmentsPromise = supabase
         .from("appointments")
         .select(
-          "id, customer_id, pet_id, professional_id, appointment_type, scheduled_start, scheduled_end, status, cancellation_reason, notes, created_at, customers(full_name), pets!appointments_pet_clinic_fk(name)"
+          "id, customer_id, pet_id, professional_id, appointment_type, scheduled_start, scheduled_end, status, cancellation_reason, notes, customer_package_id, financial_quote_id, follow_up_of_appointment_id, created_at, customers(full_name), pets!appointments_pet_clinic_fk(name)"
         )
         .eq("clinic_id", clinicId)
         .order("scheduled_start", { ascending: false })
@@ -427,24 +432,55 @@ export function AtendimentosPanel({
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    const { error } = await supabase
-      .from("appointments")
-      .update({
-        status: nextStatus,
-        cancellation_reason: nextStatus === "cancelled" ? cancellationReason : null
-      })
-      .eq("clinic_id", clinicId)
-      .eq("id", appointment.id);
+    const { data, error } = await supabase.rpc("set_appointment_workflow_status", {
+      p_appointment_id: appointment.id,
+      p_next_status: nextStatus,
+      p_cancellation_reason: nextStatus === "cancelled" ? cancellationReason : null
+    });
 
     setProcessingAppointmentId(null);
 
     if (error) {
-      setErrorMessage("Não foi possível atualizar o status do atendimento.");
+      setErrorMessage(error.message || "Não foi possível atualizar o status do atendimento.");
       return;
     }
 
-    setSuccessMessage("Status do atendimento atualizado.");
+    const result = (data ?? null) as
+      | {
+          financialQuoteId?: string | null;
+          customerPackageId?: string | null;
+        }
+      | null;
+    const successParts = ["Status do atendimento atualizado."];
+    if (result?.financialQuoteId) {
+      successParts.push("O financeiro foi lançado automaticamente.");
+    }
+    if (result?.customerPackageId) {
+      successParts.push("O pacote do cliente foi consumido.");
+    }
+    setSuccessMessage(successParts.join(" "));
     await loadData(true);
+  }
+
+  function openFinancialQuote(quoteId: string) {
+    if (typeof window === "undefined") return;
+    window.location.assign(`/orcamentos?quoteId=${quoteId}&mode=view`);
+  }
+
+  function openFollowUpDraft(appointment: AppointmentRow) {
+    if (typeof window === "undefined") return;
+    const pet = firstRelationItem(appointment.pets)?.name ?? "";
+    const tutor = firstRelationItem(appointment.customers)?.full_name ?? "";
+    const params = new URLSearchParams({
+      novo: "1",
+      customerId: appointment.customer_id,
+      customerLabel: tutor,
+      petId: appointment.pet_id,
+      petLabel: pet,
+      type: "consultation",
+      followUpOf: appointment.id
+    });
+    window.location.assign(`/agenda?${params.toString()}`);
   }
 
   async function handleCreateClinicalNote(event: FormEvent<HTMLFormElement>) {
@@ -554,7 +590,7 @@ export function AtendimentosPanel({
               noResultsText={
                 canReadCustomers
                   ? "Nenhum tutor encontrado"
-                  : "Sem permissão para ler clientes"
+                  : "Sem permiss??o para ler clientes"
               }
               required
             />
@@ -684,9 +720,9 @@ export function AtendimentosPanel({
                 key: "pet_id",
                 header: "Paciente",
                 render: (row) => {
-                  const pet = firstRelationItem(row.pets)?.name ?? "Pet não encontrado";
+                  const pet = firstRelationItem(row.pets)?.name ?? "Pet n�o encontrado";
                   const tutor =
-                    firstRelationItem(row.customers)?.full_name ?? "Tutor não encontrado";
+                    firstRelationItem(row.customers)?.full_name ?? "Tutor n�o encontrado";
                   return (
                     <div className={styles.entityCell}>
                       <strong>{pet}</strong>
@@ -725,6 +761,16 @@ export function AtendimentosPanel({
                 header: "Ações",
                 render: (row) => (
                   <div className={styles.actionsInline}>
+                    {row.financial_quote_id ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openFinancialQuote(row.financial_quote_id!)}
+                      >
+                        <ExternalLink size={13} /> Financeiro
+                      </Button>
+                    ) : null}
                     {canWriteAgenda ? (
                       <>
                         {row.status === "scheduled" ? (
@@ -769,6 +815,16 @@ export function AtendimentosPanel({
                             <Clock3 size={13} /> Reabrir
                           </Button>
                         ) : null}
+                        {row.status === "completed" && row.appointment_type === "consultation" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => openFollowUpDraft(row)}
+                          >
+                            <Plus size={13} /> Retorno
+                          </Button>
+                        ) : null}
                       </>
                     ) : (
                       <span className={styles.muted}>Sem ação</span>
@@ -792,8 +848,8 @@ export function AtendimentosPanel({
         title="Prontuário e rastreabilidade"
         description={
           selectedAppointment
-            ? `Histórico clínico e de status do atendimento de ${firstRelationItem(selectedAppointment.pets)?.name ?? "pet"}.`
-            : "Selecione um atendimento para visualizar prontuário e histórico."
+            ? `Hist???rico cl???nico e de status do atendimento de ${firstRelationItem(selectedAppointment.pets)?.name ?? "pet"}.`
+            : "Selecione um atendimento para visualizar prontu??rio e hist??rico."
         }
         storageKey="atendimentos.prontuario"
       >
@@ -833,8 +889,8 @@ export function AtendimentosPanel({
             totalLabel={`${clinicalNotes.length} nota(s) clínica(s) listada(s)`}
             emptyMessage={
               notesLoading
-                ? "Carregando prontuário..."
-                : "Sem registros clínicos para o atendimento selecionado."
+                ? "Carregando prontu??rio..."
+                : "Sem registros cl??nicos para o atendimento selecionado."
             }
             columns={[
               {
@@ -865,7 +921,7 @@ export function AtendimentosPanel({
             totalLabel={`${statusHistory.length} evento(s) listado(s)`}
             emptyMessage={
               historyLoading
-                ? "Carregando histórico..."
+                ? "Carregando hist??rico..."
                 : "Sem eventos de rastreabilidade para o atendimento selecionado."
             }
             columns={[

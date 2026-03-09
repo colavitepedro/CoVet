@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CircleX,
   Download,
+  ExternalLink,
   Play,
   Plus,
   RefreshCw,
@@ -35,6 +36,14 @@ import {
   type GroomingCatalogKind
 } from "@/lib/catalog";
 import {
+  formatPackageBalanceSummary,
+  formatPackageItemBalanceLabel,
+  groupCustomerPackageBalances,
+  packageDisplayName,
+  type CustomerPackageBalanceRow,
+  type GroupedCustomerPackageBalance
+} from "@/lib/package-balances";
+import {
   searchCatalogItemOptions,
   searchCustomerOptions,
   searchPetOptions,
@@ -60,6 +69,7 @@ import styles from "./agenda.module.css";
 
 type AppointmentStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
 type AppointmentType = "consultation" | "vaccine" | "exam" | "surgery" | "grooming";
+type AppointmentBillingMode = "none" | "service" | "package" | "grooming";
 type AgendaModuleVariant = "agenda" | "grooming";
 type ViewMode = "board" | "list" | "timeline";
 type DateFilter = "today" | "tomorrow" | "week" | "month" | "specific" | "all";
@@ -77,6 +87,16 @@ interface AppointmentRow extends GroomingAppointmentFields {
   status: AppointmentStatus;
   cancellation_reason: string | null;
   notes: string | null;
+  billing_mode: AppointmentBillingMode;
+  service_catalog_item_id: string | null;
+  service_label: string | null;
+  service_unit_price: number | string | null;
+  customer_package_id: string | null;
+  package_item_id: string | null;
+  package_item_label: string | null;
+  package_usage_quantity: number | string | null;
+  financial_quote_id: string | null;
+  follow_up_of_appointment_id: string | null;
   created_at: string;
   customers: SupabaseRelation<{ full_name: string }>;
   pets: SupabaseRelation<{ name: string }>;
@@ -95,6 +115,12 @@ interface AgendaPanelProps {
   openCreateOnLoad?: boolean;
   initialStart?: string | null;
   initialEnd?: string | null;
+  initialCustomerId?: string | null;
+  initialCustomerLabel?: string | null;
+  initialPetId?: string | null;
+  initialPetLabel?: string | null;
+  initialAppointmentType?: AppointmentType | null;
+  initialFollowUpOfAppointmentId?: string | null;
 }
 
 interface AppointmentViewModel extends AppointmentRow {
@@ -108,6 +134,7 @@ interface AppointmentViewModel extends AppointmentRow {
   typeName: string;
   displayNotes: string | null;
   groomingMeta: GroomingServiceMeta | null;
+  billingSummary: string | null;
   searchIndex: string;
 }
 
@@ -119,7 +146,7 @@ interface GroomingCatalogItem {
 }
 
 const APPOINTMENT_SELECT_BASE =
-  "id, customer_id, pet_id, professional_id, appointment_type, scheduled_start, scheduled_end, status, cancellation_reason, notes, created_at, customers(full_name), pets!appointments_pet_clinic_fk(name)";
+  "id, customer_id, pet_id, professional_id, appointment_type, scheduled_start, scheduled_end, status, cancellation_reason, notes, billing_mode, service_catalog_item_id, service_label, service_unit_price, customer_package_id, package_item_id, package_item_label, package_usage_quantity, financial_quote_id, follow_up_of_appointment_id, created_at, customers(full_name), pets!appointments_pet_clinic_fk(name)";
 const APPOINTMENT_SELECT_WITH_GROOMING = `${APPOINTMENT_SELECT_BASE}, grooming_service_mode, grooming_bath_catalog_item_id, grooming_bath_label, grooming_bath_price, grooming_trim_catalog_item_id, grooming_trim_label, grooming_trim_price`;
 const GROOMING_STRUCTURED_COLUMNS = [
   "grooming_service_mode",
@@ -129,6 +156,18 @@ const GROOMING_STRUCTURED_COLUMNS = [
   "grooming_trim_catalog_item_id",
   "grooming_trim_label",
   "grooming_trim_price"
+];
+const APPOINTMENT_WORKFLOW_COLUMNS = [
+  "billing_mode",
+  "service_catalog_item_id",
+  "service_label",
+  "service_unit_price",
+  "customer_package_id",
+  "package_item_id",
+  "package_item_label",
+  "package_usage_quantity",
+  "financial_quote_id",
+  "follow_up_of_appointment_id"
 ];
 const GROOMING_MODE_OPTIONS: Array<{
   value: GroomingServiceMode;
@@ -315,13 +354,24 @@ function queueLabel(type: AppointmentType) {
   return "Banho e Tosa";
 }
 
+function billingModeLabel(mode: AppointmentBillingMode) {
+  if (mode === "service") return "Serviço avulso";
+  if (mode === "package") return "Consumo de pacote";
+  if (mode === "grooming") return "Banho e tosa";
+  return "Sem cobrança automática";
+}
+
+function appointmentRouteForType(type: AppointmentType) {
+  return type === "grooming" ? "/banho-e-tosa" : "/agenda";
+}
+
 function statusLabel(status: AppointmentStatus, moduleVariant: AgendaModuleVariant = "agenda") {
   if (status === "scheduled") return "Agendado";
   if (status === "in_progress") {
-    return moduleVariant === "grooming" ? "Em execução" : "Em atendimento";
+    return moduleVariant === "grooming" ? "Em execu��o" : "Em atendimento";
   }
   if (status === "completed") {
-    return moduleVariant === "grooming" ? "Finalizado" : "Concluído";
+    return moduleVariant === "grooming" ? "Finalizado" : "Conclu�do";
   }
   return "Cancelado";
 }
@@ -452,9 +502,7 @@ function buildCreateWindow(
   return {
     start: toLocalDateTimeInput(startDate),
     end: toLocalDateTimeInput(
-      endDate && endDate > startDate
-        ? endDate
-        : new Date(startDate.getTime() + 30 * 60 * 1000)
+      endDate && endDate > startDate ? endDate : new Date(startDate.getTime() + 30 * 60 * 1000)
     )
   };
 }
@@ -572,7 +620,13 @@ export function AgendaPanel({
   initialDate,
   openCreateOnLoad = false,
   initialStart,
-  initialEnd
+  initialEnd,
+  initialCustomerId,
+  initialCustomerLabel,
+  initialPetId,
+  initialPetLabel,
+  initialAppointmentType,
+  initialFollowUpOfAppointmentId
 }: AgendaPanelProps) {
   const moduleConfig = useMemo(() => getAgendaModuleConfig(moduleVariant), [moduleVariant]);
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
@@ -589,8 +643,10 @@ export function AgendaPanel({
   const requestIdRef = useRef(0);
   const autoCreateSignatureRef = useRef<string | null>(null);
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
+  const [packageBalances, setPackageBalances] = useState<CustomerPackageBalanceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingPackageBalances, setLoadingPackageBalances] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [creatingQuoteId, setCreatingQuoteId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -610,8 +666,17 @@ export function AgendaPanel({
   const [petId, setPetId] = useState("");
   const [petLabel, setPetLabel] = useState("");
   const [appointmentType, setAppointmentType] = useState<AppointmentType>(
-    moduleConfig.fixedType ?? "consultation"
+    moduleConfig.fixedType ?? initialAppointmentType ?? "consultation"
   );
+  const [billingMode, setBillingMode] = useState<AppointmentBillingMode>(
+    moduleVariant === "grooming" ? "grooming" : "none"
+  );
+  const [serviceCatalogItemId, setServiceCatalogItemId] = useState("");
+  const [serviceCatalogItemLabel, setServiceCatalogItemLabel] = useState("");
+  const [serviceUnitPrice, setServiceUnitPrice] = useState("");
+  const [selectedCustomerPackageId, setSelectedCustomerPackageId] = useState("");
+  const [selectedCustomerPackageItemId, setSelectedCustomerPackageItemId] = useState("");
+  const [packageUsageQuantity, setPackageUsageQuantity] = useState("1");
   const [professionalId, setProfessionalId] = useState("");
   const [professionalLabel, setProfessionalLabel] = useState("");
   const [scheduledStart, setScheduledStart] = useState(initialCreateWindow.start);
@@ -624,6 +689,9 @@ export function AgendaPanel({
   const [trimServiceLabel, setTrimServiceLabel] = useState("");
   const [trimServicePrice, setTrimServicePrice] = useState("");
   const [notes, setNotes] = useState("");
+  const [followUpOfAppointmentId, setFollowUpOfAppointmentId] = useState(
+    initialFollowUpOfAppointmentId ?? ""
+  );
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const [rescheduleStart, setRescheduleStart] = useState("");
   const [rescheduleEnd, setRescheduleEnd] = useState("");
@@ -718,6 +786,15 @@ export function AgendaPanel({
     setAppointmentType(moduleConfig.fixedType);
   }, [moduleConfig.fixedType]);
 
+  useEffect(() => {
+    if (moduleVariant === "grooming" || appointmentType === "grooming") {
+      setBillingMode((current) => (current === "package" ? "package" : "grooming"));
+      return;
+    }
+
+    setBillingMode((current) => (current === "grooming" ? "none" : current));
+  }, [appointmentType, moduleVariant]);
+
   const loadCustomerOptions = useCallback(
     async (term: string) => {
       if (!supabase || !canReadCustomers) return [];
@@ -732,6 +809,41 @@ export function AgendaPanel({
       return searchPetOptions(supabase, clinicId, term, { customerId });
     },
     [canReadPets, clinicId, customerId, supabase]
+  );
+
+  const loadPackageBalances = useCallback(
+    async (nextCustomerId: string, nextPetId: string) => {
+      if (!supabase || !nextCustomerId) {
+        setPackageBalances([]);
+        return;
+      }
+
+      setLoadingPackageBalances(true);
+      const { data, error } = await supabase.rpc("list_customer_package_balances", {
+        p_clinic_id: clinicId,
+        p_customer_id: nextCustomerId,
+        p_pet_id: nextPetId || null
+      });
+      setLoadingPackageBalances(false);
+
+      if (error) {
+        setPackageBalances([]);
+        return;
+      }
+
+      setPackageBalances((data ?? []) as CustomerPackageBalanceRow[]);
+    },
+    [clinicId, supabase]
+  );
+
+  const loadServiceOptions = useCallback(
+    async (term: string) => {
+      if (!supabase || moduleVariant === "grooming") return [];
+      return searchCatalogItemOptions(supabase, clinicId, term, {
+        kind: "service"
+      });
+    },
+    [clinicId, moduleVariant, supabase]
   );
 
   const loadProfessionalOptions = useCallback(
@@ -825,6 +937,44 @@ export function AgendaPanel({
     void hydrateTrimService();
   }, [loadGroomingServiceItem, trimServiceId, trimServiceLabel, trimServicePrice]);
 
+  useEffect(() => {
+    async function hydrateServiceItem() {
+      if (!serviceCatalogItemId || !supabase || moduleVariant === "grooming") return;
+      const { data, error } = await supabase
+        .from("catalog_items")
+        .select("id, name, sale_price")
+        .eq("clinic_id", clinicId)
+        .eq("kind", "service")
+        .eq("id", serviceCatalogItemId)
+        .maybeSingle();
+
+      if (error || !data) {
+        return;
+      }
+
+      if (!serviceCatalogItemLabel) {
+        setServiceCatalogItemLabel(data.name ?? "");
+      }
+
+      if (!serviceUnitPrice.trim()) {
+        setServiceUnitPrice(toNumber((data as { sale_price: number | string | null }).sale_price).toFixed(2));
+      }
+    }
+
+    void hydrateServiceItem();
+  }, [clinicId, moduleVariant, serviceCatalogItemId, serviceCatalogItemLabel, serviceUnitPrice, supabase]);
+
+  useEffect(() => {
+    if (!customerId) {
+      setPackageBalances([]);
+      setSelectedCustomerPackageId("");
+      setSelectedCustomerPackageItemId("");
+      return;
+    }
+
+    void loadPackageBalances(customerId, petId);
+  }, [customerId, loadPackageBalances, petId]);
+
   const needsBathService =
     moduleVariant === "grooming" && (groomingMode === "bath" || groomingMode === "bath_trim");
   const needsTrimService =
@@ -870,14 +1020,60 @@ export function AgendaPanel({
     [groomingMode, groomingSelections]
   );
 
+  const groupedPackageBalances = useMemo(
+    () => groupCustomerPackageBalances(packageBalances),
+    [packageBalances]
+  );
+
+  const selectedPackageBalance = useMemo(
+    () =>
+      groupedPackageBalances.find((item) => item.customerPackageId === selectedCustomerPackageId) ?? null,
+    [groupedPackageBalances, selectedCustomerPackageId]
+  );
+
+  const selectedPackageItemBalance = useMemo(
+    () =>
+      selectedPackageBalance?.items.find((item) => item.packageItemId === selectedCustomerPackageItemId) ??
+      null,
+    [selectedCustomerPackageItemId, selectedPackageBalance]
+  );
+
+  const supportsPackageBilling = Boolean(customerId && petId);
+  const supportsServiceBilling = moduleVariant !== "grooming";
+
+  useEffect(() => {
+    if (!selectedCustomerPackageId) {
+      return;
+    }
+
+    if (!groupedPackageBalances.some((item) => item.customerPackageId === selectedCustomerPackageId)) {
+      setSelectedCustomerPackageId("");
+      setSelectedCustomerPackageItemId("");
+    }
+  }, [groupedPackageBalances, selectedCustomerPackageId]);
+
+  useEffect(() => {
+    if (!selectedPackageBalance) {
+      setSelectedCustomerPackageItemId("");
+      return;
+    }
+
+    if (
+      selectedCustomerPackageItemId &&
+      !selectedPackageBalance.items.some((item) => item.packageItemId === selectedCustomerPackageItemId)
+    ) {
+      setSelectedCustomerPackageItemId("");
+    }
+  }, [selectedCustomerPackageItemId, selectedPackageBalance]);
+
   const appointmentViewModels = useMemo(() => {
     return appointments.flatMap((appointment) => {
       const startDate = parseDate(appointment.scheduled_start);
       const endDate = parseDate(appointment.scheduled_end);
       if (!startDate || !endDate) return [];
 
-      const customerName = firstRelationItem(appointment.customers)?.full_name ?? "Tutor não informado";
-      const petName = firstRelationItem(appointment.pets)?.name ?? "Pet não informado";
+      const customerName = firstRelationItem(appointment.customers)?.full_name ?? "Tutor n�o informado";
+      const petName = firstRelationItem(appointment.pets)?.name ?? "Pet n�o informado";
       const queueName = queueLabel(appointment.appointment_type);
       const professionalName = shortProfessional(appointment.professional_id);
       const typeName = typeLabel(appointment.appointment_type);
@@ -886,6 +1082,30 @@ export function AgendaPanel({
             ? parseGroomingRecord(appointment, appointment.notes)
             : { meta: null, freeformNotes: appointment.notes ?? "" };
       const groomingLines = groomingSummaryLines(parsedNotes.meta);
+      const billingSummary =
+        appointment.billing_mode === "service"
+          ? [
+              billingModeLabel("service"),
+              appointment.service_label,
+              appointment.service_unit_price !== null
+                ? formatCurrency(toNumber(appointment.service_unit_price))
+                : null
+            ]
+              .filter((item): item is string => Boolean(item))
+              .join(" | ")
+          : appointment.billing_mode === "package"
+            ? [
+                billingModeLabel("package"),
+                appointment.package_item_label,
+                appointment.package_usage_quantity
+                  ? `${toNumber(appointment.package_usage_quantity)} uso(s)`
+                  : null
+              ]
+                .filter((item): item is string => Boolean(item))
+                .join(" | ")
+            : appointment.billing_mode === "grooming" && parsedNotes.meta
+              ? `${billingModeLabel("grooming")} | ${formatCurrency(parsedNotes.meta.total)}`
+              : null;
       const searchIndex = [
         customerName,
         petName,
@@ -894,6 +1114,7 @@ export function AgendaPanel({
         professionalName,
         parsedNotes.freeformNotes,
         groomingLines.join(" "),
+        billingSummary ?? "",
         appointment.cancellation_reason ?? "",
         toDateLabel(startDate),
         toDateTimeLabel(appointment.scheduled_start)
@@ -914,6 +1135,7 @@ export function AgendaPanel({
           typeName,
           displayNotes: parsedNotes.freeformNotes || null,
           groomingMeta: parsedNotes.meta,
+          billingSummary,
           searchIndex
         } satisfies AppointmentViewModel
       ];
@@ -1047,7 +1269,7 @@ export function AgendaPanel({
     if (dateFilter === "month") return "Este mês";
     if (dateFilter === "specific") {
       const selected = fromDateKey(selectedDate);
-      return selected ? toLongDateLabel(selected) : "Data específica";
+      return selected ? toLongDateLabel(selected) : "Data espec�fica";
     }
     return "Todos os períodos";
   }, [dateFilter, selectedDate]);
@@ -1065,7 +1287,7 @@ export function AgendaPanel({
         statusLabel(appointment.status, moduleConfig.variant),
         [
           ...groomingSummaryLines(appointment.groomingMeta),
-          appointment.displayNotes ? `Observações: ${appointment.displayNotes}` : null
+          appointment.displayNotes ? `Observa��es: ${appointment.displayNotes}` : null
         ]
           .filter((item): item is string => Boolean(item))
           .join(" | "),
@@ -1086,6 +1308,13 @@ export function AgendaPanel({
     setPetId("");
     setPetLabel("");
     setAppointmentType(moduleConfig.fixedType ?? "consultation");
+    setBillingMode(moduleVariant === "grooming" ? "grooming" : "none");
+    setServiceCatalogItemId("");
+    setServiceCatalogItemLabel("");
+    setServiceUnitPrice("");
+    setSelectedCustomerPackageId("");
+    setSelectedCustomerPackageItemId("");
+    setPackageUsageQuantity("1");
     setProfessionalId("");
     setProfessionalLabel("");
     setScheduledStart(nextWindow.start);
@@ -1098,7 +1327,8 @@ export function AgendaPanel({
     setTrimServiceLabel("");
     setTrimServicePrice("");
     setNotes("");
-  }, [moduleConfig.fixedType, selectedDate]);
+    setFollowUpOfAppointmentId("");
+  }, [moduleConfig.fixedType, moduleVariant, selectedDate]);
 
   const openCreateModal = useCallback((options?: {
     dateKey?: string | null;
@@ -1120,7 +1350,11 @@ export function AgendaPanel({
     const signature = JSON.stringify({
       initialDate: normalizeDateInput(initialDate) ?? initialSelectedDate,
       initialStart: normalizeDateTimeInput(initialStart),
-      initialEnd: normalizeDateTimeInput(initialEnd)
+      initialEnd: normalizeDateTimeInput(initialEnd),
+      initialCustomerId,
+      initialPetId,
+      initialAppointmentType,
+      initialFollowUpOfAppointmentId
     });
 
     if (autoCreateSignatureRef.current === signature) return;
@@ -1132,14 +1366,52 @@ export function AgendaPanel({
       endValue: initialEnd
     });
 
+    if (initialCustomerId) {
+      setCustomerId(initialCustomerId);
+      setCustomerLabel(initialCustomerLabel ?? "");
+    }
+
+    if (initialPetId) {
+      setPetId(initialPetId);
+      setPetLabel(initialPetLabel ?? "");
+    }
+
+    if (!moduleConfig.fixedType && initialAppointmentType) {
+      setAppointmentType(initialAppointmentType);
+    }
+
+    if (initialFollowUpOfAppointmentId) {
+      setFollowUpOfAppointmentId(initialFollowUpOfAppointmentId);
+    }
+
     if (typeof window !== "undefined") {
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.delete("novo");
       nextUrl.searchParams.delete("inicio");
       nextUrl.searchParams.delete("fim");
+      nextUrl.searchParams.delete("customerId");
+      nextUrl.searchParams.delete("customerLabel");
+      nextUrl.searchParams.delete("petId");
+      nextUrl.searchParams.delete("petLabel");
+      nextUrl.searchParams.delete("type");
+      nextUrl.searchParams.delete("followUpOf");
       window.history.replaceState({}, "", nextUrl.toString());
     }
-  }, [initialDate, initialEnd, initialSelectedDate, initialStart, openCreateModal, openCreateOnLoad]);
+  }, [
+    initialAppointmentType,
+    initialCustomerId,
+    initialCustomerLabel,
+    initialDate,
+    initialEnd,
+    initialFollowUpOfAppointmentId,
+    initialPetId,
+    initialPetLabel,
+    initialSelectedDate,
+    initialStart,
+    moduleConfig.fixedType,
+    openCreateModal,
+    openCreateOnLoad
+  ]);
 
   function clearFilters() {
     setSearchTerm("");
@@ -1188,7 +1460,7 @@ export function AgendaPanel({
           `Profissional: ${appointment.professionalName}`,
           `Status: ${statusLabel(appointment.status, moduleConfig.variant)}`,
           ...groomingSummaryLines(appointment.groomingMeta),
-            appointment.displayNotes ? `Observações: ${appointment.displayNotes}` : null,
+            appointment.displayNotes ? `Observa��es: ${appointment.displayNotes}` : null,
           appointment.cancellation_reason ? `Motivo do cancelamento: ${appointment.cancellation_reason}` : null
         ]
           .filter((item): item is string => Boolean(item))
@@ -1220,7 +1492,7 @@ export function AgendaPanel({
       await exportTablePdf({
         filename: `${moduleConfig.exportPrefix}-${exportFileLabel}.pdf`,
         title: moduleConfig.exportTitle(clinicName),
-        subtitle: `${periodLabel} ? ${filteredAppointments.length} ${moduleConfig.recordCountLabel} ? Gerado em ${generatedAt}`,
+        subtitle: `${periodLabel} • ${filteredAppointments.length} ${moduleConfig.recordCountLabel} • Gerado em ${generatedAt}`,
         headers: [
           "Início",
           "Fim",
@@ -1243,7 +1515,7 @@ export function AgendaPanel({
           statusLabel(appointment.status, moduleConfig.variant),
           [
             ...groomingSummaryLines(appointment.groomingMeta),
-            appointment.displayNotes ? `Observações: ${appointment.displayNotes}` : null,
+            appointment.displayNotes ? `Observa��es: ${appointment.displayNotes}` : null,
             appointment.cancellation_reason
               ? `Motivo do cancelamento: ${appointment.cancellation_reason}`
               : null
@@ -1270,14 +1542,11 @@ export function AgendaPanel({
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    const { error } = await supabase
-      .from("appointments")
-      .update({
-        status: nextStatus,
-        cancellation_reason: nextStatus === "cancelled" ? reason ?? null : null
-      })
-      .eq("clinic_id", clinicId)
-      .eq("id", appointment.id);
+    const { data, error } = await supabase.rpc("set_appointment_workflow_status", {
+      p_appointment_id: appointment.id,
+      p_next_status: nextStatus,
+      p_cancellation_reason: nextStatus === "cancelled" ? reason ?? null : null
+    });
 
     setProcessingId(null);
 
@@ -1286,7 +1555,20 @@ export function AgendaPanel({
       return;
     }
 
-    setSuccessMessage(`Status atualizado para ${statusLabel(nextStatus, moduleConfig.variant)}.`);
+    const result = (data ?? null) as
+      | {
+          financialQuoteId?: string | null;
+          customerPackageId?: string | null;
+        }
+      | null;
+    const successParts = [`Status atualizado para ${statusLabel(nextStatus, moduleConfig.variant)}.`];
+    if (result?.financialQuoteId) {
+      successParts.push("O financeiro foi lançado automaticamente.");
+    }
+    if (result?.customerPackageId) {
+      successParts.push("O saldo do pacote foi consumido.");
+    }
+    setSuccessMessage(successParts.join(" "));
     cacheRef.current = null;
     await loadData(true);
   }
@@ -1313,7 +1595,38 @@ export function AgendaPanel({
       return;
     }
 
-    if (moduleVariant === "grooming") {
+    const usageQuantity =
+      billingMode === "package" ? parseNonNegativeCurrency(packageUsageQuantity) : null;
+    if (billingMode === "package" && (!usageQuantity || usageQuantity <= 0)) {
+      setErrorMessage("Informe uma quantidade válida para consumir do pacote.");
+      return;
+    }
+
+    if (billingMode === "service") {
+      if (!serviceCatalogItemId || !serviceCatalogItemLabel.trim()) {
+        setErrorMessage("Selecione o serviço do catálogo para lançar no financeiro.");
+        return;
+      }
+
+      if (parseNonNegativeCurrency(serviceUnitPrice) === null) {
+        setErrorMessage("Informe um preço válido para o serviço vinculado.");
+        return;
+      }
+    }
+
+    if (billingMode === "package") {
+      if (!selectedCustomerPackageId || !selectedCustomerPackageItemId || !selectedPackageItemBalance) {
+        setErrorMessage("Selecione o pacote ativo e o item que será consumido.");
+        return;
+      }
+
+      if (selectedPackageItemBalance.remainingQuantity < (usageQuantity ?? 0)) {
+        setErrorMessage("O saldo disponível do pacote não é suficiente para este agendamento.");
+        return;
+      }
+    }
+
+    if (moduleVariant === "grooming" && billingMode !== "package") {
       if (!groomingMode) {
         setErrorMessage("Escolha se o atendimento será Banho, Tosa ou Banho e Tosa.");
         return;
@@ -1347,7 +1660,11 @@ export function AgendaPanel({
 
     const trimmedNotes = notes.trim();
     const structuredGroomingPayload =
-      moduleVariant === "grooming" ? buildStructuredGroomingPayload(groomingPreviewMeta) : null;
+      moduleVariant === "grooming" && billingMode !== "package"
+        ? buildStructuredGroomingPayload(groomingPreviewMeta)
+        : null;
+    const servicePriceValue = parseNonNegativeCurrency(serviceUnitPrice);
+    const packageItemName = selectedPackageItemBalance?.itemName ?? null;
 
     let insertPayload: Record<string, unknown> = {
       clinic_id: clinicId,
@@ -1358,6 +1675,16 @@ export function AgendaPanel({
       scheduled_start: startDate.toISOString(),
       scheduled_end: endDate.toISOString(),
       notes: trimmedNotes || null,
+      billing_mode: billingMode,
+      service_catalog_item_id: billingMode === "service" ? serviceCatalogItemId : null,
+      service_label:
+        billingMode === "service" ? serviceCatalogItemLabel.trim() || null : null,
+      service_unit_price: billingMode === "service" ? servicePriceValue : null,
+      customer_package_id: billingMode === "package" ? selectedCustomerPackageId : null,
+      package_item_id: billingMode === "package" ? selectedCustomerPackageItemId : null,
+      package_item_label: billingMode === "package" ? packageItemName : null,
+      package_usage_quantity: billingMode === "package" ? usageQuantity : null,
+      follow_up_of_appointment_id: followUpOfAppointmentId || null,
       created_by: currentUserId
     };
 
@@ -1391,6 +1718,30 @@ export function AgendaPanel({
       ({ error } = await supabase.from("appointments").insert(legacyPayload));
     }
 
+    if (
+      error &&
+      isMissingColumnError(error, APPOINTMENT_WORKFLOW_COLUMNS) &&
+      billingMode === "none" &&
+      !followUpOfAppointmentId
+    ) {
+      const legacyPayload = {
+        clinic_id: clinicId,
+        customer_id: customerId,
+        pet_id: petId,
+        professional_id: professionalId.trim() || null,
+        appointment_type: appointmentType,
+        scheduled_start: startDate.toISOString(),
+        scheduled_end: endDate.toISOString(),
+        notes:
+          moduleVariant === "grooming"
+            ? serializeGroomingNotes(groomingPreviewMeta, trimmedNotes) || null
+            : trimmedNotes || null,
+        created_by: currentUserId
+      };
+
+      ({ error } = await supabase.from("appointments").insert(legacyPayload));
+    }
+
     if (error) {
       setErrorMessage(mapDbError(error.message, moduleConfig.createErrorMessage));
       return;
@@ -1411,6 +1762,16 @@ export function AgendaPanel({
     const endDate = parseDate(rescheduleEnd);
     if (!startDate || !endDate || endDate <= startDate) {
       setErrorMessage("Horário inválido para remarcação.");
+      return;
+    }
+
+    if (
+      rescheduleAppointment.status === "completed" &&
+      (rescheduleAppointment.financial_quote_id || rescheduleAppointment.customer_package_id)
+    ) {
+      setErrorMessage(
+        "Este atendimento já gerou financeiro ou consumiu pacote. Crie um novo agendamento em vez de remarcar."
+      );
       return;
     }
 
@@ -1539,6 +1900,27 @@ export function AgendaPanel({
     }
   }
 
+  function openFinancialQuote(quoteId: string) {
+    if (typeof window === "undefined") return;
+    window.location.assign(`/orcamentos?quoteId=${quoteId}&mode=view`);
+  }
+
+  function openFollowUpDraft(row: AppointmentViewModel) {
+    if (typeof window === "undefined") return;
+
+    const params = new URLSearchParams({
+      novo: "1",
+      customerId: row.customer_id,
+      customerLabel: row.customerName,
+      petId: row.pet_id,
+      petLabel: row.petName,
+      type: "consultation",
+      followUpOf: row.id
+    });
+
+    window.location.assign(`/agenda?${params.toString()}`);
+  }
+
   function renderGroomingQuoteAction(row: AppointmentViewModel, isProcessing: boolean) {
     if (moduleVariant !== "grooming" || !canWriteQuotes || row.appointment_type !== "grooming") {
       return null;
@@ -1555,11 +1937,11 @@ export function AgendaPanel({
         disabled={!hasPricing || isProcessing || creatingQuoteId === row.id}
         title={
           hasPricing
-            ? "Gerar rascunho de orçamento com os serviços deste atendimento"
-            : "Defina os serviços de banho e tosa para gerar o orçamento"
+            ? "Gerar rascunho de or�amento com os servi�os deste atendimento"
+            : "Defina os servi�os de banho e tosa para gerar o or�amento"
         }
       >
-        <Scissors size={13} /> {creatingQuoteId === row.id ? "Gerando..." : "Orçamento"}
+        <Scissors size={13} /> {creatingQuoteId === row.id ? "Gerando..." : "Or�amento"}
       </Button>
     );
   }
@@ -1567,10 +1949,28 @@ export function AgendaPanel({
   function renderActions(row: AppointmentViewModel) {
     if (!canWriteAgenda) return <span className={styles.muted}>Sem ação</span>;
     const isProcessing = processingId === row.id;
+    const canScheduleFollowUp =
+      row.appointment_type === "consultation" && row.status === "completed";
+    const financeButton = row.financial_quote_id ? (
+      <Button
+        type="button"
+        size="sm"
+        variant="secondary"
+        onClick={() => openFinancialQuote(row.financial_quote_id!)}
+      >
+        <ExternalLink size={13} /> Financeiro
+      </Button>
+    ) : null;
+    const followUpButton = canScheduleFollowUp ? (
+      <Button type="button" size="sm" variant="secondary" onClick={() => openFollowUpDraft(row)}>
+        <Plus size={13} /> Marcar retorno
+      </Button>
+    ) : null;
 
     if (row.status === "scheduled") {
       return (
         <>
+          {financeButton}
           {renderGroomingQuoteAction(row, isProcessing)}
           <Button type="button" size="sm" onClick={() => void updateStatus(row, "in_progress")} disabled={isProcessing}>
             <Play size={13} /> {moduleConfig.actionLabels.start}
@@ -1588,6 +1988,7 @@ export function AgendaPanel({
     if (row.status === "in_progress") {
       return (
         <>
+          {financeButton}
           {renderGroomingQuoteAction(row, isProcessing)}
           <Button type="button" size="sm" onClick={() => void updateStatus(row, "completed")} disabled={isProcessing}>
             <CheckCircle2 size={13} /> {moduleConfig.actionLabels.complete}
@@ -1604,6 +2005,8 @@ export function AgendaPanel({
 
     return (
       <>
+        {financeButton}
+        {followUpButton}
         {renderGroomingQuoteAction(row, isProcessing)}
         <Button type="button" size="sm" variant="secondary" onClick={() => void updateStatus(row, "scheduled")} disabled={isProcessing}>
           <RotateCcw size={13} /> Reabrir
@@ -1647,6 +2050,10 @@ export function AgendaPanel({
             ))}
             <span className={styles.groomingTotal}>{formatCurrency(row.groomingMeta.total)}</span>
           </div>
+        ) : null}
+        {row.billingSummary ? <p className={styles.cardInfo}>Cobran�a: {row.billingSummary}</p> : null}
+        {row.follow_up_of_appointment_id ? (
+          <p className={styles.cardInfo}>Retorno vinculado a um atendimento anterior.</p>
         ) : null}
         {row.displayNotes ? <p className={styles.cardNote}>{row.displayNotes}</p> : null}
         {row.cancellation_reason ? <p className={styles.cardCancel}>Motivo: {row.cancellation_reason}</p> : null}
@@ -1905,6 +2312,7 @@ export function AgendaPanel({
                       {row.groomingMeta ? (
                         <span>{`${groomingModeLabel(row.groomingMeta.mode)} | ${formatCurrency(row.groomingMeta.total)}`}</span>
                       ) : null}
+                      {row.billingSummary ? <span>{row.billingSummary}</span> : null}
                     </div>
                   )
                 },
@@ -2006,7 +2414,7 @@ export function AgendaPanel({
             noResultsText={
               canReadCustomers
                 ? "Nenhum tutor encontrado"
-                : "Sem permissão para ler clientes"
+                : "Sem permiss�o para ler clientes"
             }
           />
           <AutocompleteSelect
@@ -2046,7 +2454,143 @@ export function AgendaPanel({
               ]}
             />
           )}
-          {moduleVariant === "grooming" ? (
+          {followUpOfAppointmentId ? (
+            <div className={`${styles.infoPanel} ${styles.formFullWidth}`}>
+              <strong>Retorno vinculado</strong>
+              <p>Este novo agendamento será registrado como retorno de um atendimento anterior.</p>
+            </div>
+          ) : null}
+          <div className={`${styles.billingPanel} ${styles.formFullWidth}`}>
+            <div className={styles.billingPanelHeader}>
+              <strong>Cobrança e vínculo</strong>
+              <span>
+                Escolha se este item gera lançamento financeiro automático, consome pacote ou fica
+                apenas na agenda.
+              </span>
+            </div>
+            <Select
+              id="agenda-create-billing-mode"
+              label={moduleVariant === "grooming" ? "Como lan�ar o banho e tosa" : "Como lan�ar"}
+              value={billingMode}
+              onChange={(event) => setBillingMode(event.target.value as AppointmentBillingMode)}
+              options={
+                moduleVariant === "grooming"
+                  ? [
+                      { value: "grooming", label: "Lan�ar no financeiro" },
+                      { value: "package", label: "Consumir de pacote" }
+                    ]
+                  : [
+                      { value: "none", label: "Sem cobran�a autom�tica" },
+                      { value: "service", label: "Servi�o avulso" },
+                      { value: "package", label: "Consumir de pacote" }
+                    ]
+              }
+            />
+            {moduleVariant !== "grooming" && billingMode === "none" ? (
+              <p className={styles.billingHint}>
+                Este item ficará apenas na agenda. Nenhum lançamento financeiro será criado ao
+                concluir.
+              </p>
+            ) : null}
+            {moduleVariant === "grooming" && billingMode === "grooming" ? (
+              <p className={styles.billingHint}>
+                Ao concluir, o sistema gera automaticamente um lançamento financeiro com o total do
+                banho e tosa.
+              </p>
+            ) : null}
+            {billingMode === "service" ? (
+              <div className={styles.billingFields}>
+                <AutocompleteSelect
+                  id="agenda-create-service"
+                  label="Serviço do catálogo"
+                  value={serviceCatalogItemId}
+                  selectedLabel={serviceCatalogItemLabel}
+                  onSelectedLabelChange={setServiceCatalogItemLabel}
+                  onChange={(nextValue) => {
+                    setServiceCatalogItemId(nextValue);
+                    setServiceUnitPrice("");
+                  }}
+                  onSearch={loadServiceOptions}
+                  placeholder="Digite para buscar o serviço"
+                  minSearchLength={0}
+                  noResultsText="Nenhum serviço encontrado"
+                  required
+                />
+                <Input
+                  id="agenda-create-service-price"
+                  label="Preço do serviço (R$)"
+                  value={serviceUnitPrice}
+                  onChange={(event) => setServiceUnitPrice(event.target.value)}
+                  placeholder="0,00"
+                  required
+                />
+              </div>
+            ) : null}
+            {billingMode === "package" ? (
+              <>
+                {!supportsPackageBilling ? (
+                  <p className={styles.billingHint}>
+                    Selecione tutor e pet para consultar os pacotes disponíveis para consumo.
+                  </p>
+                ) : loadingPackageBalances ? (
+                  <p className={styles.billingHint}>Carregando saldo de pacotes...</p>
+                ) : groupedPackageBalances.length === 0 ? (
+                  <p className={styles.billingHint}>
+                    Este pet não possui pacote ativo com saldo disponível para consumo.
+                  </p>
+                ) : (
+                  <div className={styles.billingFields}>
+                    <Select
+                      id="agenda-create-package"
+                      label="Pacote ativo"
+                      value={selectedCustomerPackageId}
+                      onChange={(event) => {
+                        setSelectedCustomerPackageId(event.target.value);
+                        setSelectedCustomerPackageItemId("");
+                      }}
+                      options={[
+                        { value: "", label: "Selecione o pacote" },
+                        ...groupedPackageBalances.map((group) => ({
+                          value: group.customerPackageId,
+                          label: group.petName
+                            ? `${packageDisplayName(group)} � ${group.petName}`
+                            : packageDisplayName(group)
+                        }))
+                      ]}
+                    />
+                    <Select
+                      id="agenda-create-package-item"
+                      label="Item consumido"
+                      value={selectedCustomerPackageItemId}
+                      onChange={(event) => setSelectedCustomerPackageItemId(event.target.value)}
+                      options={[
+                        { value: "", label: "Selecione o item do pacote" },
+                        ...(selectedPackageBalance?.items ?? []).map((item) => ({
+                          value: item.packageItemId,
+                          label: formatPackageItemBalanceLabel(item)
+                        }))
+                      ]}
+                      disabled={!selectedCustomerPackageId}
+                    />
+                    <Input
+                      id="agenda-create-package-usage"
+                      label="Quantidade a consumir"
+                      value={packageUsageQuantity}
+                      onChange={(event) => setPackageUsageQuantity(event.target.value)}
+                      placeholder="1"
+                    />
+                  </div>
+                )}
+                {selectedPackageBalance ? (
+                  <div className={styles.packageSummary}>
+                    <strong>{packageDisplayName(selectedPackageBalance)}</strong>
+                    <span>{formatPackageBalanceSummary(selectedPackageBalance)}</span>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          {moduleVariant === "grooming" && billingMode !== "package" ? (
             <div className={`${styles.groomingPanel} ${styles.formFullWidth}`}>
               <div className={styles.groomingPanelHeader}>
                 <strong>Serviço</strong>
@@ -2143,7 +2687,7 @@ export function AgendaPanel({
                 <aside className={styles.groomingSummaryCard}>
                   <div className={styles.groomingSummaryTop}>
                     <span className={styles.groomingSummaryLabel}>Resumo</span>
-                    <strong>{groomingMode ? groomingModeLabel(groomingMode) : "Sem composição definida"}</strong>
+                    <strong>{groomingMode ? groomingModeLabel(groomingMode) : "Sem composi��o definida"}</strong>
                   </div>
                   <div className={styles.groomingSummaryBox}>
                     {groomingMode ? (
@@ -2260,5 +2804,3 @@ export function AgendaPanel({
     </div>
   );
 }
-
-

@@ -22,7 +22,7 @@ import styles from "./calendario.module.css";
 
 type SupabaseRelation<T> = T | T[] | null;
 type CalendarSource = "appointment" | "vaccine" | "exam" | "package";
-type SourceFilter = "todos" | CalendarSource;
+type SourceFilter = "todos" | AppointmentType;
 type AppointmentType = "consultation" | "vaccine" | "exam" | "surgery" | "grooming";
 type AppointmentStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
 type VaccinationStatus = "scheduled" | "completed" | "overdue" | "cancelled";
@@ -40,12 +40,16 @@ interface CalendarioPanelProps {
 
 interface AppointmentRow {
   id: string;
+  customer_id: string;
+  pet_id: string | null;
   appointment_type: AppointmentType;
   status: AppointmentStatus;
   scheduled_start: string;
   scheduled_end: string;
   notes: string | null;
   cancellation_reason: string | null;
+  financial_quote_id: string | null;
+  follow_up_of_appointment_id: string | null;
   pets: SupabaseRelation<{ name: string }>;
   customers: SupabaseRelation<{ full_name: string }>;
 }
@@ -96,19 +100,24 @@ interface CalendarEvent {
   sourceLabel: string;
   timeLabel: string;
   customerName?: string;
+  customerId?: string;
   petName?: string;
+  petId?: string | null;
   notes?: string | null;
   cancellationReason?: string | null;
   appointmentType?: AppointmentType;
   appointmentStatus?: AppointmentStatus;
+  financialQuoteId?: string | null;
+  followUpOfAppointmentId?: string | null;
 }
 
 interface DaySummary {
   total: number;
-  appointment: number;
+  consultation: number;
   vaccine: number;
   exam: number;
-  package: number;
+  surgery: number;
+  grooming: number;
 }
 
 interface QueryRange {
@@ -240,6 +249,12 @@ function appointmentStatusLabel(status: AppointmentStatus) {
   return "Cancelado";
 }
 
+function appointmentEventStatusLabel(type: AppointmentType, status: AppointmentStatus) {
+  if (type === "grooming" && status === "in_progress") return "Em execução";
+  if (type === "grooming" && status === "completed") return "Finalizado";
+  return appointmentStatusLabel(status);
+}
+
 function vaccinationStatusLabel(status: VaccinationStatus) {
   if (status === "scheduled") return "Agendada";
   if (status === "completed") return "Aplicada";
@@ -303,6 +318,7 @@ function appointmentStatusOptions() {
 }
 
 function buildAppointmentEvent(row: AppointmentRow): CalendarEvent | null {
+  if (row.status === "cancelled") return null;
   const start = parseDate(row.scheduled_start);
   if (!start) return null;
 
@@ -319,15 +335,19 @@ function buildAppointmentEvent(row: AppointmentRow): CalendarEvent | null {
     endDate: end ?? null,
     title: `${appointmentTypeLabel(row.appointment_type)} - ${pet}`,
     subtitle: `${tutor}${end ? ` | ${formatTimeLabel(start)} - ${formatTimeLabel(end)}` : ""}`,
-    statusLabel: appointmentStatusLabel(row.status),
-    sourceLabel: sourceLabel("appointment"),
+    statusLabel: appointmentEventStatusLabel(row.appointment_type, row.status),
+    sourceLabel: appointmentTypeLabel(row.appointment_type),
     timeLabel: formatTimeLabel(start),
     customerName: tutor,
+    customerId: row.customer_id,
     petName: pet,
+    petId: row.pet_id,
     notes: row.notes,
     cancellationReason: row.cancellation_reason,
     appointmentType: row.appointment_type,
-    appointmentStatus: row.status
+    appointmentStatus: row.status,
+    financialQuoteId: row.financial_quote_id,
+    followUpOfAppointmentId: row.follow_up_of_appointment_id
   };
 }
 
@@ -549,10 +569,7 @@ export function CalendarioPanel({
   clinicId,
   clinicName,
   canWriteAgenda,
-  canReadAgenda,
-  canReadVaccines,
-  canReadExams,
-  canReadPackages
+  canReadAgenda
 }: CalendarioPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -608,68 +625,27 @@ export function CalendarioPanel({
       else setLoading(true);
       setErrorMessage(null);
 
-      const emptyResult = Promise.resolve({ data: [] as never[], error: null });
-
       const appointmentsPromise = canReadAgenda
         ? supabase
             .from("appointments")
             .select(
-              "id, appointment_type, status, scheduled_start, scheduled_end, notes, cancellation_reason, pets!appointments_pet_clinic_fk(name), customers(full_name)"
+              "id, customer_id, pet_id, appointment_type, status, scheduled_start, scheduled_end, notes, cancellation_reason, financial_quote_id, follow_up_of_appointment_id, pets!appointments_pet_clinic_fk(name), customers(full_name)"
             )
             .eq("clinic_id", clinicId)
+            .neq("status", "cancelled")
             .gte("scheduled_start", queryRange.startIso)
             .lte("scheduled_start", queryRange.endIso)
             .order("scheduled_start", { ascending: true })
             .limit(1200)
-        : emptyResult;
+        : Promise.resolve({ data: [] as never[], error: null });
 
-      const vaccinesPromise = canReadVaccines
-        ? supabase
-            .from("vaccinations")
-            .select(
-              "id, vaccine_name, status, application_date, next_due_date, pets!vaccinations_pet_clinic_fk(name), customers(full_name)"
-            )
-            .eq("clinic_id", clinicId)
-            .or(
-              `and(application_date.gte.${queryRange.startDate},application_date.lte.${queryRange.endDate}),and(next_due_date.gte.${queryRange.startDate},next_due_date.lte.${queryRange.endDate})`
-            )
-            .limit(1200)
-        : emptyResult;
-
-      const examsPromise = canReadExams
-        ? supabase
-            .from("exam_orders")
-            .select(
-              "id, exam_name, status, requested_date, collection_date, result_due_date, result_date, pets!exam_orders_pet_clinic_fk(name), customers(full_name)"
-            )
-            .eq("clinic_id", clinicId)
-            .or(
-              `and(requested_date.gte.${queryRange.startDate},requested_date.lte.${queryRange.endDate}),and(collection_date.gte.${queryRange.startDate},collection_date.lte.${queryRange.endDate}),and(result_due_date.gte.${queryRange.startDate},result_due_date.lte.${queryRange.endDate}),and(result_date.gte.${queryRange.startDate},result_date.lte.${queryRange.endDate})`
-            )
-            .limit(1200)
-        : emptyResult;
-
-      const packagesPromise = canReadPackages
-        ? supabase
-            .from("customer_packages")
-            .select(
-              "id, status, start_date, expires_at, completed_at, cancelled_at, customers(full_name), packages(name)"
-            )
-            .eq("clinic_id", clinicId)
-            .or(
-              `and(start_date.gte.${queryRange.startDate},start_date.lte.${queryRange.endDate}),and(expires_at.gte.${queryRange.startDate},expires_at.lte.${queryRange.endDate}),and(completed_at.gte.${queryRange.startIso},completed_at.lte.${queryRange.endIso}),and(cancelled_at.gte.${queryRange.startIso},cancelled_at.lte.${queryRange.endIso})`
-            )
-            .limit(1200)
-        : emptyResult;
-
-      const [appointmentsResult, vaccinesResult, examsResult, packagesResult] =
-        await Promise.all([appointmentsPromise, vaccinesPromise, examsPromise, packagesPromise]);
+      const appointmentsResult = await appointmentsPromise;
 
       if (requestId !== requestIdRef.current) {
         return;
       }
 
-      if (appointmentsResult.error || vaccinesResult.error || examsResult.error || packagesResult.error) {
+      if (appointmentsResult.error) {
         setErrorMessage("Não foi possível carregar os eventos do calendário.");
       }
 
@@ -677,15 +653,6 @@ export function CalendarioPanel({
       (appointmentsResult.data ?? []).forEach((row) => {
         const event = buildAppointmentEvent(row as AppointmentRow);
         if (event) mergedEvents.push(event);
-      });
-      (vaccinesResult.data ?? []).forEach((row) => {
-        mergedEvents.push(...buildVaccinationEvents(row as VaccinationRow));
-      });
-      (examsResult.data ?? []).forEach((row) => {
-        mergedEvents.push(...buildExamEvents(row as ExamRow));
-      });
-      (packagesResult.data ?? []).forEach((row) => {
-        mergedEvents.push(...buildPackageEvents(row as CustomerPackageRow));
       });
 
       mergedEvents.sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -696,14 +663,9 @@ export function CalendarioPanel({
     },
     [
       canReadAgenda,
-      canReadExams,
-      canReadPackages,
-      canReadVaccines,
       clinicId,
       queryKey,
-      queryRange.endDate,
       queryRange.endIso,
-      queryRange.startDate,
       queryRange.startIso,
       supabase
     ]
@@ -715,12 +677,16 @@ export function CalendarioPanel({
 
   useEffect(() => {
     cacheRef.current.clear();
-  }, [clinicId, canReadAgenda, canReadExams, canReadPackages, canReadVaccines]);
+  }, [clinicId, canReadAgenda]);
   const filteredEvents = useMemo(() => {
     const normalizedTerm = deferredSearchTerm.trim().toLowerCase();
     return events.filter((event) => {
-      const sourceMatches = sourceFilter === "todos" || event.source === sourceFilter;
-      if (!sourceMatches) return false;
+      if (
+        sourceFilter !== "todos" &&
+        (!event.appointmentType || event.appointmentType !== sourceFilter)
+      ) {
+        return false;
+      }
       if (!normalizedTerm) return true;
 
       const haystack = [
@@ -728,7 +694,8 @@ export function CalendarioPanel({
         event.subtitle,
         event.sourceLabel,
         event.statusLabel,
-        event.dateKey
+        event.dateKey,
+        event.appointmentType ? appointmentTypeLabel(event.appointmentType) : ""
       ]
         .join(" ")
         .toLowerCase();
@@ -796,10 +763,11 @@ export function CalendarioPanel({
     const daySummaries = new Map<string, DaySummary>();
     const sourceTotals = {
       total: 0,
-      appointment: 0,
+      consultation: 0,
       vaccine: 0,
       exam: 0,
-      package: 0
+      surgery: 0,
+      grooming: 0
     };
     const monthStart = startOfMonth(selectedMonth);
     const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
@@ -815,17 +783,22 @@ export function CalendarioPanel({
 
       const summary = daySummaries.get(event.dateKey) ?? {
         total: 0,
-        appointment: 0,
+        consultation: 0,
         vaccine: 0,
         exam: 0,
-        package: 0
+        surgery: 0,
+        grooming: 0
       };
       summary.total += 1;
-      summary[event.source] += 1;
+      if (event.appointmentType) {
+        summary[event.appointmentType] += 1;
+      }
       daySummaries.set(event.dateKey, summary);
 
       sourceTotals.total += 1;
-      sourceTotals[event.source] += 1;
+      if (event.appointmentType) {
+        sourceTotals[event.appointmentType] += 1;
+      }
 
       if (event.date >= monthStart && event.date < nextMonthStart) {
         monthTotal += 1;
@@ -845,10 +818,11 @@ export function CalendarioPanel({
     const selectedDateSummary =
       daySummaries.get(selectedDateKey) ?? {
         total: 0,
-        appointment: 0,
+        consultation: 0,
         vaccine: 0,
         exam: 0,
-        package: 0
+        surgery: 0,
+        grooming: 0
       };
     const scopedMonthEvents = monthScopedEvents(filteredEvents, selectedMonth);
 
@@ -916,6 +890,31 @@ export function CalendarioPanel({
     window.location.href = `/agenda?data=${queryDate}`;
   }
 
+  function openFinancialQuote(quoteId: string) {
+    if (typeof window === "undefined") return;
+    window.location.href = `/orcamentos?quoteId=${encodeURIComponent(quoteId)}&mode=view`;
+  }
+
+  function openFollowUpDraft(event: CalendarEvent) {
+    if (typeof window === "undefined" || event.source !== "appointment") return;
+    if (!event.customerId) return;
+
+    const params = new URLSearchParams({
+      novo: "1",
+      customerId: event.customerId,
+      customerLabel: event.customerName ?? "",
+      type: "consultation",
+      followUpOf: event.recordId
+    });
+
+    if (event.petId) {
+      params.set("petId", event.petId);
+      params.set("petLabel", event.petName ?? "");
+    }
+
+    window.location.href = `/agenda?${params.toString()}`;
+  }
+
   function openSourceModule(event: CalendarEvent) {
     if (typeof window === "undefined") return;
 
@@ -923,7 +922,8 @@ export function CalendarioPanel({
       const params = new URLSearchParams({
         data: event.dateKey
       });
-      window.location.href = `/agenda?${params.toString()}`;
+      const path = event.appointmentType === "grooming" ? "/banho-e-tosa" : "/agenda";
+      window.location.href = `${path}?${params.toString()}`;
       return;
     }
 
@@ -987,29 +987,46 @@ export function CalendarioPanel({
 
     setSavingAppointment(true);
     setErrorMessage(null);
+    const cancellationReason =
+      eventStatusInput === "cancelled" ? eventCancellationReason.trim() || null : null;
 
-    const { error } = await supabase
+    const { error: updateError } = await supabase
       .from("appointments")
       .update({
         scheduled_start: start.toISOString(),
         scheduled_end: end.toISOString(),
-        status: eventStatusInput,
         notes: eventNotesInput.trim() || null,
-        cancellation_reason:
-          eventStatusInput === "cancelled" ? eventCancellationReason.trim() || null : null
+        cancellation_reason: cancellationReason
       })
       .eq("clinic_id", clinicId)
       .eq("id", activeEvent.recordId);
 
-    if (error) {
+    if (updateError) {
       setSavingAppointment(false);
       setErrorMessage("Não foi possível atualizar o agendamento do calendário.");
       return;
     }
 
+    if (eventStatusInput !== activeEvent.appointmentStatus) {
+      const { error: statusError } = await supabase.rpc("set_appointment_workflow_status", {
+        p_appointment_id: activeEvent.recordId,
+        p_next_status: eventStatusInput,
+        p_cancellation_reason: cancellationReason
+      });
+
+      if (statusError) {
+        setSavingAppointment(false);
+        setErrorMessage(statusError.message || "Não foi possível atualizar o status deste evento.");
+        return;
+      }
+    }
+
     cacheRef.current.clear();
     setSavingAppointment(false);
     setEditingEvent(false);
+    if (eventStatusInput === "cancelled") {
+      closeEventDetail();
+    }
     await loadData(true, true);
   }
 
@@ -1017,7 +1034,7 @@ export function CalendarioPanel({
     return sourceEvents.map((event) => [
       formatDateLabel(event.date),
       event.timeLabel,
-      event.sourceLabel,
+      event.appointmentType ? appointmentTypeLabel(event.appointmentType) : event.sourceLabel,
       event.title,
       event.subtitle,
       event.statusLabel
@@ -1055,7 +1072,7 @@ Status: ${event.statusLabel}`,
         filename,
         title,
         subtitle,
-        headers: ["Data", "Hora", "Origem", "Título", "Detalhes", "Status"],
+        headers: ["Data", "Hora", "Tipo", "Título", "Detalhes", "Status"],
         rows: buildEventRows(sourceEvents),
         emptyMessage,
         orientation: "landscape"
@@ -1069,7 +1086,7 @@ Status: ${event.statusLabel}`,
   function exportMonthToCsv() {
     setErrorMessage(null);
     const csv = buildCsvContent(
-      ["Data", "Hora", "Origem", "Título", "Detalhes", "Status"],
+      ["Data", "Hora", "Tipo", "Título", "Detalhes", "Status"],
       buildEventRows(scopedMonthEvents)
     );
 
@@ -1109,7 +1126,7 @@ Status: ${event.statusLabel}`,
   function exportSelectedDateToCsv() {
     setErrorMessage(null);
     const csv = buildCsvContent(
-      ["Data", "Hora", "Origem", "Título", "Detalhes", "Status"],
+      ["Data", "Hora", "Tipo", "Título", "Detalhes", "Status"],
       buildEventRows(selectedDateEvents)
     );
 
@@ -1252,25 +1269,27 @@ Status: ${event.statusLabel}`,
             />
             <Select
               id="calendar-source"
-              label="Origem"
-              helpText="Filtra o calendário por módulo."
+              label="Tipo"
+              helpText="Mostra apenas o tipo operacional desejado."
               value={sourceFilter}
               onChange={(event) => setSourceFilter(event.target.value as SourceFilter)}
               options={[
                 { value: "todos", label: "Todos" },
-                { value: "appointment", label: "Agenda" },
-                { value: "vaccine", label: "Vacinas" },
-                { value: "exam", label: "Exames" },
-                { value: "package", label: "Pacotes" }
+                { value: "consultation", label: "Consulta" },
+                { value: "vaccine", label: "Vacina" },
+                { value: "exam", label: "Exame" },
+                { value: "surgery", label: "Cirurgia" },
+                { value: "grooming", label: "Banho e Tosa" }
               ]}
             />
           </div>
 
           <div className={styles.totalsRow}>
-            <Badge variant="blue">Agenda: {sourceTotals.appointment}</Badge>
+            <Badge variant="blue">Consultas: {sourceTotals.consultation}</Badge>
             <Badge variant="green">Vacinas: {sourceTotals.vaccine}</Badge>
             <Badge variant="orange">Exames: {sourceTotals.exam}</Badge>
-            <Badge variant="gray">Pacotes: {sourceTotals.package}</Badge>
+            <Badge variant="gray">Cirurgias: {sourceTotals.surgery}</Badge>
+            <Badge variant="blue">Banho e Tosa: {sourceTotals.grooming}</Badge>
           </div>
 
           <div className={styles.calendarGridWrap}>
@@ -1285,7 +1304,14 @@ Status: ${event.statusLabel}`,
                 const dayKey = toDateKey(day);
                 const summary =
                   daySummaries.get(dayKey) ??
-                  ({ total: 0, appointment: 0, vaccine: 0, exam: 0, package: 0 } as DaySummary);
+                  ({
+                    total: 0,
+                    consultation: 0,
+                    vaccine: 0,
+                    exam: 0,
+                    surgery: 0,
+                    grooming: 0
+                  } as DaySummary);
                 const isSelected = dayKey === selectedDateKey;
                 const isCurrentMonth = day.getMonth() === selectedMonth.getMonth();
                 const isToday = dayKey === todayKey;
@@ -1319,7 +1345,7 @@ Status: ${event.statusLabel}`,
                           onClick={() => openCreateForDay(dayKey)}
                           aria-label={`Novo agendamento em ${dayKey}`}
                           disabled={!canWriteAgenda}
-                          title={canWriteAgenda ? "Novo agendamento" : "Sem permissão para criar agendamento"}
+                          title={canWriteAgenda ? "Novo agendamento" : "Sem permiss�o para criar agendamento"}
                         >
                           +
                         </button>
@@ -1329,7 +1355,7 @@ Status: ${event.statusLabel}`,
                     <div className={styles.dayContent}>
                       {previews.length === 0 ? (
                         <span className={styles.dayEmptyText}>
-                          {isCurrentMonth ? "Sem eventos" : "Fora do mês"}
+                          {isCurrentMonth ? "Sem eventos" : "Fora do m�s"}
                         </span>
                       ) : (
                         previews.map((preview) => (
@@ -1376,16 +1402,17 @@ Status: ${event.statusLabel}`,
           }
       >
           <div className={styles.totalsRow}>
-            <Badge variant="blue">Agenda: {selectedDateSummary.appointment}</Badge>
+            <Badge variant="blue">Consultas: {selectedDateSummary.consultation}</Badge>
             <Badge variant="green">Vacinas: {selectedDateSummary.vaccine}</Badge>
             <Badge variant="orange">Exames: {selectedDateSummary.exam}</Badge>
-            <Badge variant="gray">Pacotes: {selectedDateSummary.package}</Badge>
+            <Badge variant="gray">Cirurgias: {selectedDateSummary.surgery}</Badge>
+            <Badge variant="blue">Banho e Tosa: {selectedDateSummary.grooming}</Badge>
           </div>
 
           <div className={styles.dayEvents}>
             {selectedDateEvents.length === 0 ? (
               <p className={styles.emptyText}>
-                {loading ? "Carregando eventos..." : "Não há eventos para o dia selecionado."}
+                {loading ? "Carregando eventos..." : "N�o h� eventos para o dia selecionado."}
               </p>
             ) : (
               selectedDateEvents.map((event) => (
@@ -1431,6 +1458,26 @@ Status: ${event.statusLabel}`,
               >
                 <ExternalLink size={14} /> {sourceOpenLabel(activeEvent.source)}
               </Button>
+              {activeEvent.source === "appointment" && activeEvent.financialQuoteId ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => openFinancialQuote(activeEvent.financialQuoteId!)}
+                >
+                  Financeiro
+                </Button>
+              ) : null}
+              {activeEvent.source === "appointment" &&
+              activeEvent.appointmentType === "consultation" &&
+              activeEvent.appointmentStatus === "completed" ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => openFollowUpDraft(activeEvent)}
+                >
+                  Marcar retorno
+                </Button>
+              ) : null}
               {canEditActiveAppointment ? (
                 editingEvent ? (
                   <>
@@ -1447,7 +1494,7 @@ Status: ${event.statusLabel}`,
                       onClick={() => void handleSaveAppointmentDetails()}
                       disabled={savingAppointment}
                     >
-                      {savingAppointment ? "Salvando..." : "Salvar alterações"}
+                      {savingAppointment ? "Salvando..." : "Salvar altera��es"}
                     </Button>
                   </>
                 ) : (
@@ -1497,11 +1544,11 @@ Status: ${event.statusLabel}`,
               </article>
               <article className={styles.detailInfoCard}>
                 <span>Tutor</span>
-                <strong>{activeEvent.customerName ?? "Não informado"}</strong>
+                <strong>{activeEvent.customerName ?? "N�o informado"}</strong>
               </article>
               <article className={styles.detailInfoCard}>
                 <span>Pet</span>
-                <strong>{activeEvent.petName ?? "Não informado"}</strong>
+                <strong>{activeEvent.petName ?? "N�o informado"}</strong>
               </article>
               {activeEvent.appointmentType ? (
                 <article className={styles.detailInfoCard}>
@@ -1529,8 +1576,12 @@ Status: ${event.statusLabel}`,
               editingEvent ? (
                 <section className={styles.eventDetailEditor}>
                   <div className={styles.eventDetailSectionHeader}>
-                    <h4>Editar agendamento</h4>
-                    <p>Ajuste data, horário, status e observações deste item.</p>
+                    <h4>
+                      {`Editar ${activeEvent.appointmentType ? appointmentTypeLabel(activeEvent.appointmentType).toLowerCase() : "evento"}`}
+                    </h4>
+                    <p>
+                      Ajuste data, horário, status e observações sem sair do calendário.
+                    </p>
                   </div>
                   <div className={styles.eventEditorGrid}>
                     <Input
@@ -1581,8 +1632,8 @@ Status: ${event.statusLabel}`,
                 <section className={styles.eventDetailSection}>
                   <h4>Edição rápida</h4>
                   <p>
-                    Este evento pode ser ajustado sem sair do calendário. Use o botão
-                    editar para atualizar horários, status e observações.
+                    Use editar para atualizar horários, status e observações deste item
+                    operacional sem sair do calendário.
                   </p>
                 </section>
               )

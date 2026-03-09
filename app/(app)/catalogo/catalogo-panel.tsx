@@ -143,7 +143,7 @@ function formatCurrency(value: number) {
 }
 
 function kindLabel(kind: CatalogKind) {
-  return kind === "product" ? "Produto" : "Serviço";
+  return kind === "product" ? "Produto" : "Servi�o";
 }
 
 function rewardTypeLabel(type: RewardType) {
@@ -225,6 +225,7 @@ export function CatalogoPanel({
   const [packageCode, setPackageCode] = useState("");
   const [packageValidityDays, setPackageValidityDays] = useState("");
   const [packageBonus, setPackageBonus] = useState("");
+  const [editingPackageId, setEditingPackageId] = useState<string | null>(null);
 
   const [selectedPackageId, setSelectedPackageId] = useState("");
   const [selectedPackageLabel, setSelectedPackageLabel] = useState("");
@@ -232,6 +233,7 @@ export function CatalogoPanel({
   const [selectedCatalogItemLabel, setSelectedCatalogItemLabel] = useState("");
   const [selectedQuantity, setSelectedQuantity] = useState("1");
   const [selectedUnitPrice, setSelectedUnitPrice] = useState("");
+  const [editingPackageItemId, setEditingPackageItemId] = useState<string | null>(null);
 
   const [editingLoyaltyRuleId, setEditingLoyaltyRuleId] = useState<string | null>(null);
   const [ruleName, setRuleName] = useState("");
@@ -278,6 +280,26 @@ export function CatalogoPanel({
     setRuleExpirationDays("365");
     setRuleIsActive(true);
     setRuleIsDefault(loyaltyRules.length === 0);
+  }
+
+  function resetPackageForm() {
+    setEditingPackageId(null);
+    setPackageName("");
+    setPackageCode("");
+    setPackageValidityDays("");
+    setPackageBonus("");
+  }
+
+  function resetPackageItemForm(keepPackageContext = true) {
+    setEditingPackageItemId(null);
+    if (!keepPackageContext) {
+      setSelectedPackageId("");
+      setSelectedPackageLabel("");
+    }
+    setSelectedCatalogItemId("");
+    setSelectedCatalogItemLabel("");
+    setSelectedQuantity("1");
+    setSelectedUnitPrice("");
   }
 
   const loadData = useCallback(
@@ -383,6 +405,27 @@ export function CatalogoPanel({
       items_count: countByPackage.get(pkg.id) ?? 0
     }));
   }, [packageItems, packages]);
+
+  const catalogItemById = useMemo(
+    () => new Map(catalogItems.map((item) => [item.id, item])),
+    [catalogItems]
+  );
+
+  const selectedPackageRow = useMemo(
+    () => packageRows.find((pkg) => pkg.id === selectedPackageId) ?? null,
+    [packageRows, selectedPackageId]
+  );
+
+  const selectedPackageItems = useMemo(
+    () =>
+      packageItems
+        .filter((item) => item.package_id === selectedPackageId)
+        .map((item) => ({
+          ...item,
+          catalog: catalogItemById.get(item.catalog_item_id) ?? null
+        })),
+    [catalogItemById, packageItems, selectedPackageId]
+  );
 
   const packageAutocompleteOptions = useMemo(
     () =>
@@ -554,8 +597,8 @@ export function CatalogoPanel({
     if (error) {
       setErrorMessage(
         editingCatalogItemId
-          ? "Não foi possível atualizar item de catálogo."
-          : "Não foi possível criar item de catálogo."
+          ? "N??o foi poss??vel atualizar item de cat??logo."
+          : "N??o foi poss??vel criar item de cat??logo."
       );
       return;
     }
@@ -589,6 +632,54 @@ export function CatalogoPanel({
     await loadData(true);
   }
 
+  async function recalculatePackageTotal(packageId: string) {
+    if (!supabase) return { error: "Integração indisponível." };
+
+    const { data, error: packageItemsError } = await supabase
+      .from("package_items")
+      .select("quantity, unit_price")
+      .eq("clinic_id", clinicId)
+      .eq("package_id", packageId);
+
+    if (packageItemsError) {
+      return { error: "Não foi possível recalcular o total do pacote." };
+    }
+
+    const total = (data ?? []).reduce((sum, row) => {
+      const typed = row as { quantity: number | string; unit_price: number | string };
+      return sum + toNumber(typed.quantity) * toNumber(typed.unit_price);
+    }, 0);
+
+    const { error: updatePackageError } = await supabase
+      .from("packages")
+      .update({ total_price: Number(total.toFixed(2)) })
+      .eq("clinic_id", clinicId)
+      .eq("id", packageId);
+
+    if (updatePackageError) {
+      return { error: "Não foi possível atualizar o total do pacote." };
+    }
+
+    return { error: null };
+  }
+
+  function handleStartEditPackage(pkg: PackageRow) {
+    if (!canManagePackages) return;
+    setEditingPackageId(pkg.id);
+    setPackageName(pkg.name);
+    setPackageCode(pkg.code ?? "");
+    setPackageValidityDays(pkg.validity_days ? String(pkg.validity_days) : "");
+    setPackageBonus(String(toNumber(pkg.fixed_points_bonus)));
+    setSelectedPackageId(pkg.id);
+    setSelectedPackageLabel(pkg.code ? `${pkg.name} (${pkg.code})` : pkg.name);
+  }
+
+  function focusPackageItems(pkg: PackageRow) {
+    setSelectedPackageId(pkg.id);
+    setSelectedPackageLabel(pkg.code ? `${pkg.name} (${pkg.code})` : pkg.name);
+    resetPackageItemForm(true);
+  }
+
   async function handleCreatePackage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
@@ -614,32 +705,53 @@ export function CatalogoPanel({
       return;
     }
 
-    const { data, error } = await supabase
-      .from("packages")
-      .insert({
-        clinic_id: clinicId,
-        code: packageCode.trim() || null,
-        name,
-        validity_days: validity,
-        fixed_points_bonus: bonus,
-        total_price: 0,
-        created_by: currentUserId
-      })
-      .select("id")
-      .single();
+    const payload = {
+      code: packageCode.trim() || null,
+      name,
+      validity_days: validity,
+      fixed_points_bonus: bonus
+    };
+
+    let savedPackageId = editingPackageId;
+    let error: { message?: string } | null = null;
+
+    if (editingPackageId) {
+      const result = await supabase
+        .from("packages")
+        .update(payload)
+        .eq("clinic_id", clinicId)
+        .eq("id", editingPackageId);
+      error = result.error;
+    } else {
+      const result = await supabase
+        .from("packages")
+        .insert({
+          clinic_id: clinicId,
+          total_price: 0,
+          created_by: currentUserId,
+          ...payload
+        })
+        .select("id")
+        .single();
+      error = result.error;
+      savedPackageId = result.data?.id ?? null;
+    }
 
     if (error) {
-      setErrorMessage("Não foi possível criar pacote.");
+      setErrorMessage(
+        editingPackageId
+          ? "N�o foi poss�vel atualizar o pacote."
+          : "N�o foi poss�vel criar pacote."
+      );
       return;
     }
 
-    setPackageName("");
-    setPackageCode("");
-    setPackageValidityDays("");
-    setPackageBonus("");
-    setSelectedPackageId(data.id);
+    resetPackageForm();
+    if (savedPackageId) {
+      setSelectedPackageId(savedPackageId);
+    }
     setSelectedPackageLabel(name);
-    setSuccessMessage("Pacote criado.");
+    setSuccessMessage(editingPackageId ? "Pacote atualizado." : "Pacote criado.");
     await loadData(true);
   }
 
@@ -683,21 +795,33 @@ export function CatalogoPanel({
       return;
     }
 
-    const { error } = await supabase.from("package_items").insert({
-      clinic_id: clinicId,
-      package_id: selectedPackageId,
-      catalog_item_id: selectedCatalogItemId,
-      quantity,
-      unit_price: unitPrice,
-      created_by: currentUserId
-    });
+    let error: { message?: string } | null = null;
 
-    if (error && !isDuplicateKeyError(error)) {
-      setErrorMessage("Não foi possível adicionar item ao pacote.");
-      return;
+    if (editingPackageItemId) {
+      const result = await supabase
+        .from("package_items")
+        .update({
+          package_id: selectedPackageId,
+          catalog_item_id: selectedCatalogItemId,
+          quantity,
+          unit_price: unitPrice
+        })
+        .eq("clinic_id", clinicId)
+        .eq("id", editingPackageItemId);
+      error = result.error;
+    } else {
+      const result = await supabase.from("package_items").insert({
+        clinic_id: clinicId,
+        package_id: selectedPackageId,
+        catalog_item_id: selectedCatalogItemId,
+        quantity,
+        unit_price: unitPrice,
+        created_by: currentUserId
+      });
+      error = result.error;
     }
 
-    if (error && isDuplicateKeyError(error)) {
+    if (error && !editingPackageItemId && isDuplicateKeyError(error)) {
       const { error: updateItemError } = await supabase
         .from("package_items")
         .update({
@@ -708,46 +832,80 @@ export function CatalogoPanel({
         .eq("package_id", selectedPackageId)
         .eq("catalog_item_id", selectedCatalogItemId);
 
-      if (updateItemError) {
-        setErrorMessage("Não foi possível atualizar o item existente no pacote.");
-        return;
-      }
+      error = updateItemError;
     }
 
-    const { data, error: packageItemsError } = await supabase
+    if (error) {
+      setErrorMessage(
+        editingPackageItemId
+          ? "N�o foi poss�vel salvar o item do pacote."
+          : "N�o foi poss�vel adicionar item ao pacote."
+      );
+      return;
+    }
+
+    const totalResult = await recalculatePackageTotal(selectedPackageId);
+
+    if (totalResult.error) {
+      setErrorMessage(totalResult.error);
+      await loadData(true);
+      return;
+    }
+
+    resetPackageItemForm(true);
+    setSuccessMessage(editingPackageItemId ? "Item do pacote atualizado." : "Item inclu�do no pacote.");
+    await loadData(true);
+  }
+
+  function handleEditPackageItem(item: PackageItemRow) {
+    if (!canManagePackages) return;
+    const catalogItem = catalogItems.find((candidate) => candidate.id === item.catalog_item_id) ?? null;
+    setEditingPackageItemId(item.id);
+    setSelectedPackageId(item.package_id);
+    if (selectedPackageRow?.id !== item.package_id) {
+      const packageRow = packages.find((pkg) => pkg.id === item.package_id) ?? null;
+      setSelectedPackageLabel(
+        packageRow
+          ? packageRow.code
+            ? `${packageRow.name} (${packageRow.code})`
+            : packageRow.name
+          : ""
+      );
+    }
+    setSelectedCatalogItemId(item.catalog_item_id);
+    setSelectedCatalogItemLabel(catalogItem?.name ?? "");
+    setSelectedQuantity(String(toNumber(item.quantity)));
+    setSelectedUnitPrice(String(toNumber(item.unit_price)));
+  }
+
+  async function handleRemovePackageItem(item: PackageItemRow) {
+    if (!canManagePackages || !supabase) return;
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const { error } = await supabase
       .from("package_items")
-      .select("quantity, unit_price")
+      .delete()
       .eq("clinic_id", clinicId)
-      .eq("package_id", selectedPackageId);
+      .eq("id", item.id);
 
-    if (packageItemsError) {
-      setErrorMessage("Item salvo, mas não foi possível recalcular o total do pacote.");
+    if (error) {
+      setErrorMessage("Não foi possível remover o item do pacote.");
+      return;
+    }
+
+    const totalResult = await recalculatePackageTotal(item.package_id);
+    if (totalResult.error) {
+      setErrorMessage(totalResult.error);
       await loadData(true);
       return;
     }
 
-    const total = (data ?? []).reduce((sum, row) => {
-      const typed = row as { quantity: number | string; unit_price: number | string };
-      return sum + toNumber(typed.quantity) * toNumber(typed.unit_price);
-    }, 0);
-
-    const { error: updatePackageError } = await supabase
-      .from("packages")
-      .update({ total_price: Number(total.toFixed(2)) })
-      .eq("clinic_id", clinicId)
-      .eq("id", selectedPackageId);
-
-    if (updatePackageError) {
-      setErrorMessage("Item salvo, mas não foi possível atualizar o total do pacote.");
-      await loadData(true);
-      return;
+    if (editingPackageItemId === item.id) {
+      resetPackageItemForm(true);
     }
 
-    setSelectedCatalogItemId("");
-    setSelectedCatalogItemLabel("");
-    setSelectedQuantity("1");
-    setSelectedUnitPrice("");
-    setSuccessMessage(error ? "Item do pacote atualizado." : "Item incluído no pacote.");
+    setSuccessMessage("Item removido do pacote.");
     await loadData(true);
   }
 
@@ -1078,11 +1236,11 @@ export function CatalogoPanel({
 
       {tab === "catalogo" ? (
         <CollapsibleCardSection
-            title={editingCatalogItemId ? "Editar item de catálogo" : "Catálogo"}
+            title={editingCatalogItemId ? "Editar item de cat�logo" : "Cat�logo"}
             description={
               editingCatalogItemId
-                ? "Atualize produto/serviço selecionado."
-                : "Cadastro de produtos e serviços."
+                ? "Atualize produto/servi??o selecionado."
+                : "Cadastro de produtos e servi??os."
             }
             storageKey="catalogo.base"
         >
@@ -1154,8 +1312,8 @@ export function CatalogoPanel({
                 label={editingCatalogItemId ? "Estoque atual" : "Estoque inicial"}
                 helpText={
                   editingCatalogItemId
-                    ? "Quantidade atual disponível (apenas para produto com estoque controlado)."
-                    : "Quantidade disponível no momento do cadastro (apenas para produto com estoque controlado)."
+                    ? "Quantidade atual dispon??vel (apenas para produto com estoque controlado)."
+                    : "Quantidade dispon??vel no momento do cadastro (apenas para produto com estoque controlado)."
                 }
                 value={itemInitialStock}
                 onChange={(e) => setItemInitialStock(e.target.value)}
@@ -1172,7 +1330,7 @@ export function CatalogoPanel({
               </label>
               <div className={styles.formActions}>
                 <Button type="submit" disabled={!canManageCatalog}>
-                  {editingCatalogItemId ? "Salvar alterações" : "Criar item"}
+                  {editingCatalogItemId ? "Salvar altera��es" : "Criar item"}
                 </Button>
                 {editingCatalogItemId ? (
                   <Button type="button" variant="secondary" onClick={resetCatalogForm}>
@@ -1216,7 +1374,7 @@ export function CatalogoPanel({
                   key: "current_stock",
                   header: "Estoque",
                   render: (row) =>
-                    row.track_stock ? `${toNumber(row.current_stock)} ${row.unit}` : "Não controlado"
+                    row.track_stock ? `${toNumber(row.current_stock)} ${row.unit}` : "N�o controlado"
                 },
                 {
                   key: "is_active",
@@ -1269,37 +1427,134 @@ export function CatalogoPanel({
               <Input id="package-code" label="Código" helpText="Código opcional único para busca e integração." value={packageCode} onChange={(e) => setPackageCode(e.target.value)} />
               <Input id="package-validity" label="Validade (dias)" helpText="Prazo de uso após a contratação do pacote. Deixe vazio para sem vencimento." value={packageValidityDays} onChange={(e) => setPackageValidityDays(e.target.value)} />
               <Input id="package-bonus" label="Bônus de pontos" helpText="Pontos extras de fidelidade concedidos ao vender o pacote." value={packageBonus} onChange={(e) => setPackageBonus(e.target.value)} />
-              <div className={styles.formActions}><Button type="submit" disabled={!canManagePackages}>Criar pacote</Button></div>
+              <div className={styles.formActions}>
+                <Button type="submit" disabled={!canManagePackages}>
+                  {editingPackageId ? "Salvar pacote" : "Criar pacote"}
+                </Button>
+                {editingPackageId ? (
+                  <Button type="button" variant="secondary" onClick={resetPackageForm}>
+                    Cancelar edição
+                  </Button>
+                ) : null}
+              </div>
             </form>
             <form className={styles.formGrid} onSubmit={handleAddItemToPackage}>
-                            <AutocompleteSelect id="package-item-package" label="Pacote" helpText="Pacote que receberá o item selecionado abaixo." value={selectedPackageId} selectedLabel={selectedPackageLabel} onSelectedLabelChange={setSelectedPackageLabel} onChange={setSelectedPackageId} options={packageAutocompleteOptions} onSearch={loadPackageOptions} placeholder="Digite o nome do pacote" required />
-                            <AutocompleteSelect id="package-item-catalog" label="Item de catálogo" helpText="Produto, item clínico ou item de Banho e Tosa que compõe este pacote." value={selectedCatalogItemId} selectedLabel={selectedCatalogItemLabel} onSelectedLabelChange={setSelectedCatalogItemLabel} onChange={setSelectedCatalogItemId} options={catalogAutocompleteOptions} onSearch={loadCatalogItemOptions} placeholder="Digite o item do catálogo" required />
+              <AutocompleteSelect id="package-item-package" label="Pacote" helpText="Pacote que receberá o item selecionado abaixo." value={selectedPackageId} selectedLabel={selectedPackageLabel} onSelectedLabelChange={setSelectedPackageLabel} onChange={setSelectedPackageId} options={packageAutocompleteOptions} onSearch={loadPackageOptions} placeholder="Digite o nome do pacote" required />
+              <AutocompleteSelect id="package-item-catalog" label="Item de catálogo" helpText="Produto, item clínico ou item de Banho e Tosa que compõe este pacote." value={selectedCatalogItemId} selectedLabel={selectedCatalogItemLabel} onSelectedLabelChange={setSelectedCatalogItemLabel} onChange={setSelectedCatalogItemId} options={catalogAutocompleteOptions} onSearch={loadCatalogItemOptions} placeholder="Digite o item do catálogo" required />
               <Input id="package-item-quantity" label="Quantidade" helpText="Quantidade incluída deste item dentro do pacote." value={selectedQuantity} onChange={(e) => setSelectedQuantity(e.target.value)} />
               <Input id="package-item-unit-price" label="Preço unitário (R$)" helpText="Preço unitário aplicado no cálculo do total do pacote." value={selectedUnitPrice} onChange={(e) => setSelectedUnitPrice(e.target.value)} />
-              <div className={styles.formActions}><Button type="submit" disabled={!canManagePackages}>Adicionar item</Button></div>
+              <div className={styles.formActions}>
+                <Button type="submit" disabled={!canManagePackages}>
+                  {editingPackageItemId ? "Salvar item" : "Adicionar item"}
+                </Button>
+                {editingPackageItemId ? (
+                  <Button type="button" variant="secondary" onClick={() => resetPackageItemForm(true)}>
+                    Cancelar edição
+                  </Button>
+                ) : null}
+              </div>
             </form>
             <DataTable data={packageRows} totalLabel={`${packageRows.length} pacote(s)`} emptyMessage={loading ? "Carregando..." : "Nenhum pacote."} columns={[
               { key: "name", header: "Pacote", render: (row) => `${row.name}${row.code ? ` (${row.code})` : ""}` },
               { key: "items_count", header: "Itens" },
-              { key: "fixed_points_bonus", header: "Bônus", render: (row) => String(row.fixed_points_bonus ?? 0) },
+              { key: "fixed_points_bonus", header: "B�nus", render: (row) => String(row.fixed_points_bonus ?? 0) },
               { key: "total_price", header: "Total", render: (row) => formatCurrency(toNumber(row.total_price)) },
               { key: "is_active", header: "Status", render: (row) => <Badge variant={row.is_active ? "green" : "red"}>{row.is_active ? "Ativo" : "Inativo"}</Badge> },
               {
                 key: "id",
                 header: "Ações",
                 render: (row) => (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={row.is_active ? "danger" : "secondary"}
-                    onClick={() => void togglePackageStatus(row)}
-                    disabled={!canManagePackages || processingPackageId === row.id}
-                  >
-                    {row.is_active ? "Inativar" : "Reativar"}
-                  </Button>
+                  <div className={styles.formActions}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleStartEditPackage(row)}
+                      disabled={!canManagePackages}
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => focusPackageItems(row)}
+                      disabled={!canManagePackages}
+                    >
+                      Itens
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={row.is_active ? "danger" : "secondary"}
+                      onClick={() => void togglePackageStatus(row)}
+                      disabled={!canManagePackages || processingPackageId === row.id}
+                    >
+                      {row.is_active ? "Inativar" : "Reativar"}
+                    </Button>
+                  </div>
                 )
               }
             ]} />
+            {selectedPackageRow ? (
+              <DataTable
+                data={selectedPackageItems}
+                totalLabel={`${selectedPackageItems.length} item(ns) em ${selectedPackageRow.name}`}
+                emptyMessage="Nenhum item neste pacote."
+                columns={[
+                  {
+                    key: "catalog_item_id",
+                    header: "Item",
+                    render: (row) =>
+                      row.catalog
+                        ? `${row.catalog.name}${row.catalog.sku ? ` (${row.catalog.sku})` : ""}`
+                        : row.catalog_item_id
+                  },
+                  {
+                    key: "quantity",
+                    header: "Quantidade",
+                    render: (row) => String(toNumber(row.quantity))
+                  },
+                  {
+                    key: "unit_price",
+                    header: "Unitário",
+                    render: (row) => formatCurrency(toNumber(row.unit_price))
+                  },
+                  {
+                    key: "id",
+                    header: "Subtotal",
+                    render: (row) =>
+                      formatCurrency(toNumber(row.quantity) * toNumber(row.unit_price))
+                  },
+                  {
+                    key: "id",
+                    header: "Ações",
+                    render: (row) => (
+                      <div className={styles.formActions}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => handleEditPackageItem(row)}
+                          disabled={!canManagePackages}
+                        >
+                          Editar item
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          onClick={() => void handleRemovePackageItem(row)}
+                          disabled={!canManagePackages}
+                        >
+                          Remover
+                        </Button>
+                      </div>
+                    )
+                  }
+                ]}
+              />
+            ) : null}
         </CollapsibleCardSection>
       ) : null}
 
@@ -1336,7 +1591,7 @@ export function CatalogoPanel({
               </article>
               <article className={styles.summaryCard}>
                 <p className={styles.summaryLabel}>Regra padrão</p>
-                <p className={styles.summaryValue}>{defaultLoyaltyRule?.name ?? "Não definida"}</p>
+                <p className={styles.summaryValue}>{defaultLoyaltyRule?.name ?? "N�o definida"}</p>
               </article>
             </div>
             <DataTable
@@ -1374,7 +1629,7 @@ export function CatalogoPanel({
                       <Badge variant={row.is_active ? "green" : "red"}>
                         {row.is_active ? "Ativa" : "Inativa"}
                       </Badge>
-                      {row.is_default ? <Badge variant="blue">Padrão</Badge> : null}
+                      {row.is_default ? <Badge variant="blue">Padr�o</Badge> : null}
                     </div>
                   )
                 },

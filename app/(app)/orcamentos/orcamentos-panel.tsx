@@ -44,7 +44,7 @@ import {
   loyaltyRuleAssignmentSource,
   resolveEffectiveLoyaltyRule
 } from "@/lib/loyalty";
-import { createQuotePdfFile, exportQuotePdf } from "@/lib/pdf-export";
+import { createQuotePdfFile, exportQuotePdf, type QuotePdfLayout } from "@/lib/pdf-export";
 import { buildQuoteShareMessage, buildQuoteEmailSubject } from "@/lib/quote-sharing";
 import styles from "./orcamentos.module.css";
 
@@ -1332,7 +1332,11 @@ export function OrcamentosPanel({
     return result.items;
   }
 
-  function buildQuotePdfPayload(quote: QuoteRow, items: QuoteItemRow[]) {
+  function buildQuotePdfPayload(
+    quote: QuoteRow,
+    items: QuoteItemRow[],
+    layout: QuotePdfLayout = "complete"
+  ) {
     const context = resolveQuoteSnapshotContext(quote, clinicSettings, clinicName);
     const responsibleName = normalizeOptionalValue(currentUserName) ?? currentUserEmail;
     const responsibleRole =
@@ -1344,10 +1348,11 @@ export function OrcamentosPanel({
       normalizeOptionalDocumentValue(context.customerEmail);
 
     return {
-      filename: `orcamento-${quoteNumberLabel(quote).replace("#", "")}.pdf`,
+      filename: `orcamento-${quoteNumberLabel(quote).replace("#", "")}${layout === "simple" ? "-simplificado" : ""}.pdf`,
       quoteLabel: quoteNumberLabel(quote),
       clinicName: context.clinicName,
       statusLabel: statusLabel(quote.status),
+      layout,
       proposalTitle: buildQuoteProposalTitle(quote, context),
       leadText: buildQuoteLeadText(quote, context),
       meta: [
@@ -1861,7 +1866,7 @@ export function OrcamentosPanel({
     await loadSelectedQuoteDetails();
   }
 
-  async function handleExportPdf(quote: QuoteRow) {
+  async function handleExportPdf(quote: QuoteRow, layout: QuotePdfLayout = "complete") {
     if (typeof window === "undefined") return;
 
     setErrorMessage(null);
@@ -1873,10 +1878,14 @@ export function OrcamentosPanel({
     }
 
     try {
-      await exportQuotePdf(buildQuotePdfPayload(quote, items));
+      await exportQuotePdf(buildQuotePdfPayload(quote, items, layout));
     } catch (error) {
       console.error(error);
-      setErrorMessage("Não foi possível gerar o PDF do orçamento.");
+      setErrorMessage(
+        layout === "simple"
+          ? "Não foi possível gerar o PDF simplificado do orçamento."
+          : "Não foi possível gerar o PDF completo do orçamento."
+      );
     }
   }
 
@@ -2328,9 +2337,17 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                   type="button"
                   size="sm"
                   className={styles.actionPrimary}
-                  onClick={() => void handleExportPdf(selectedQuote)}
+                  onClick={() => void handleExportPdf(selectedQuote, "complete")}
                 >
-                  <Download size={14} /> PDF
+                  <Download size={14} /> PDF completo
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleExportPdf(selectedQuote, "simple")}
+                >
+                  <Download size={14} /> PDF simples
                 </Button>
                 <Button
                   type="button"
@@ -2845,3 +2862,4 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
     </div>
   );
 }
+
