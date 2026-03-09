@@ -18,6 +18,11 @@ import {
   Textarea
 } from "@/components/ui";
 import { searchPackageOptions } from "@/lib/fk-autocomplete";
+import {
+  loyaltyRuleAssignmentSource,
+  loyaltyRulePlaceholderLabel,
+  resolveEffectiveLoyaltyRule
+} from "@/lib/loyalty";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./cliente-profile.module.css";
 
@@ -33,8 +38,20 @@ interface CustomerProfileRow {
   email: string | null;
   phone: string | null;
   notes: string | null;
+  loyalty_rule_id: string | null;
   is_active: boolean;
   created_at: string;
+}
+
+interface LoyaltyRuleRow {
+  id: string;
+  name: string;
+  is_active: boolean;
+  is_default: boolean;
+  points_factor: number | string;
+  redeem_percent_cap: number | string;
+  redeem_value_per_point: number | string;
+  expiration_days: number;
 }
 
 interface PetRow {
@@ -90,6 +107,7 @@ interface ClienteProfilePanelProps {
   canWritePets: boolean;
   canManagePackages: boolean;
   canReadLoyalty: boolean;
+  canManageLoyalty: boolean;
 }
 
 function firstRelationItem<T>(value: SupabaseRelation<T>) {
@@ -124,7 +142,7 @@ function formatDateTime(value: string | null) {
 function packageStatusLabel(status: CustomerPackageStatus) {
   if (status === "active") return "Ativo";
   if (status === "paused") return "Pausado";
-  if (status === "completed") return "Concluído";
+  if (status === "completed") return "ConcluÃƒÂ­do";
   return "Cancelado";
 }
 
@@ -136,9 +154,9 @@ function packageStatusVariant(status: CustomerPackageStatus) {
 }
 
 function entryLabel(type: LoyaltyEntryType) {
-  if (type === "earn") return "Crédito";
+  if (type === "earn") return "CrÃƒÂ©dito";
   if (type === "redeem") return "Resgate";
-  if (type === "expire") return "Expiração";
+  if (type === "expire") return "ExpiraÃƒÂ§ÃƒÂ£o";
   return "Ajuste";
 }
 
@@ -162,7 +180,8 @@ export function ClienteProfilePanel({
   canReadPets,
   canWritePets,
   canManagePackages,
-  canReadLoyalty
+  canReadLoyalty,
+  canManageLoyalty
 }: ClienteProfilePanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [tab, setTab] = useState<TabKey>("resumo");
@@ -176,6 +195,7 @@ export function ClienteProfilePanel({
   const [pets, setPets] = useState<PetRow[]>([]);
   const [packageCatalog, setPackageCatalog] = useState<PackageCatalogRow[]>([]);
   const [customerPackages, setCustomerPackages] = useState<CustomerPackageRow[]>([]);
+  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>([]);
   const [loyaltyAccount, setLoyaltyAccount] = useState<LoyaltyAccountRow | null>(null);
   const [loyaltyEntries, setLoyaltyEntries] = useState<LoyaltyEntryRow[]>([]);
 
@@ -184,6 +204,7 @@ export function ClienteProfilePanel({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
+  const [customerLoyaltyRuleId, setCustomerLoyaltyRuleId] = useState("");
 
   const [petName, setPetName] = useState("");
   const [petSpecies, setPetSpecies] = useState("Canino");
@@ -206,15 +227,18 @@ export function ClienteProfilePanel({
         canReadPets || canWritePets
           ? supabase.from("pets").select("id, name, species, birth_date, weight_kg, is_active").eq("clinic_id", clinicId).eq("customer_id", customerId).order("created_at", { ascending: false })
           : Promise.resolve({ data: [] as PetRow[], error: null });
-      const [customerResult, petsResult, packageCatalogResult, customerPackagesResult, loyaltyAccountResult] = await Promise.all([
-        supabase.from("customers").select("id, full_name, document, email, phone, notes, is_active, created_at").eq("clinic_id", clinicId).eq("id", customerId).maybeSingle(),
+      const [customerResult, petsResult, packageCatalogResult, customerPackagesResult, loyaltyAccountResult, loyaltyRulesResult] = await Promise.all([
+        supabase.from("customers").select("id, full_name, document, email, phone, notes, loyalty_rule_id, is_active, created_at").eq("clinic_id", clinicId).eq("id", customerId).maybeSingle(),
         petsPromise,
         supabase.from("packages").select("id, name, code, validity_days").eq("clinic_id", clinicId).eq("is_active", true).order("name", { ascending: true }),
         supabase.from("customer_packages").select("id, package_id, status, assigned_at, start_date, expires_at, notes, packages(name, code, total_price)").eq("clinic_id", clinicId).eq("customer_id", customerId).order("assigned_at", { ascending: false }),
-        canReadLoyalty ? supabase.from("loyalty_accounts").select("id, points_balance, lifetime_earned, lifetime_redeemed").eq("clinic_id", clinicId).eq("customer_id", customerId).maybeSingle() : Promise.resolve({ data: null, error: null })
+        canReadLoyalty ? supabase.from("loyalty_accounts").select("id, points_balance, lifetime_earned, lifetime_redeemed").eq("clinic_id", clinicId).eq("customer_id", customerId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+        canReadLoyalty || canManageLoyalty
+          ? supabase.from("loyalty_rules").select("id, name, is_active, is_default, points_factor, redeem_percent_cap, redeem_value_per_point, expiration_days").eq("clinic_id", clinicId).order("is_default", { ascending: false }).order("name", { ascending: true })
+          : Promise.resolve({ data: [] as LoyaltyRuleRow[], error: null })
       ]);
       if (customerResult.error || !customerResult.data) {
-        setErrorMessage("Não foi possível carregar os dados do cliente.");
+        setErrorMessage("NÃƒÂ£o foi possÃƒÂ­vel carregar os dados do cliente.");
         setLoading(false);
         setRefreshing(false);
         return;
@@ -223,6 +247,7 @@ export function ClienteProfilePanel({
       setPets((petsResult.data ?? []) as PetRow[]);
       setPackageCatalog((packageCatalogResult.data ?? []) as PackageCatalogRow[]);
       setCustomerPackages((customerPackagesResult.data ?? []) as CustomerPackageRow[]);
+      setLoyaltyRules((loyaltyRulesResult.data ?? []) as LoyaltyRuleRow[]);
       setLoyaltyAccount((loyaltyAccountResult.data ?? null) as LoyaltyAccountRow | null);
       if (canReadLoyalty && loyaltyAccountResult.data?.id) {
         const { data: ledgerData } = await supabase.from("loyalty_ledger").select("id, entry_type, points_delta, reason, created_at").eq("clinic_id", clinicId).eq("loyalty_account_id", loyaltyAccountResult.data.id).order("created_at", { ascending: false }).limit(10);
@@ -233,7 +258,7 @@ export function ClienteProfilePanel({
       setLoading(false);
       setRefreshing(false);
     },
-    [canReadLoyalty, canReadPets, canWritePets, clinicId, customerId, supabase]
+    [canManageLoyalty, canReadLoyalty, canReadPets, canWritePets, clinicId, customerId, supabase]
   );
 
   useEffect(() => {
@@ -247,6 +272,7 @@ export function ClienteProfilePanel({
     setEmail(customer.email ?? "");
     setPhone(customer.phone ?? "");
     setNotes(customer.notes ?? "");
+    setCustomerLoyaltyRuleId(customer.loyalty_rule_id ?? "");
   }, [customer]);
 
   const packageAutocompleteOptions = useMemo(
@@ -258,6 +284,37 @@ export function ClienteProfilePanel({
     [packageCatalog]
   );
 
+  const loyaltyRuleSelectOptions = useMemo(
+    () => [
+      {
+        value: "",
+        label: loyaltyRulePlaceholderLabel(loyaltyRules)
+      },
+      ...loyaltyRules.map((rule) => ({
+        value: rule.id,
+        label: rule.is_active ? rule.name : `${rule.name} (inativa)`
+      }))
+    ],
+    [loyaltyRules]
+  );
+
+  const effectiveLoyaltyRule = useMemo(
+    () =>
+      resolveEffectiveLoyaltyRule(
+        canManageLoyalty ? customerLoyaltyRuleId : customer?.loyalty_rule_id,
+        loyaltyRules
+      ),
+    [canManageLoyalty, customer?.loyalty_rule_id, customerLoyaltyRuleId, loyaltyRules]
+  );
+
+  const effectiveLoyaltyRuleSource = useMemo(
+    () =>
+      loyaltyRuleAssignmentSource(
+        canManageLoyalty ? customerLoyaltyRuleId : customer?.loyalty_rule_id,
+        loyaltyRules
+      ),
+    [canManageLoyalty, customer?.loyalty_rule_id, customerLoyaltyRuleId, loyaltyRules]
+  );
   const loadPackageOptions = useCallback(
     async (term: string) => {
       if (!supabase) return [];
@@ -275,9 +332,9 @@ export function ClienteProfilePanel({
       setErrorMessage("Nome do cliente precisa ter pelo menos 3 caracteres.");
       return;
     }
-    const { error } = await supabase.from("customers").update({ full_name: fullName.trim(), document: document.trim() || null, email: email.trim().toLowerCase() || null, phone: phone.trim() || null, notes: notes.trim() || null }).eq("clinic_id", clinicId).eq("id", customer.id);
+    const { error } = await supabase.from("customers").update({ full_name: fullName.trim(), document: document.trim() || null, email: email.trim().toLowerCase() || null, phone: phone.trim() || null, notes: notes.trim() || null, loyalty_rule_id: canManageLoyalty ? customerLoyaltyRuleId || null : customer.loyalty_rule_id }).eq("clinic_id", clinicId).eq("id", customer.id);
     if (error) {
-      setErrorMessage("Não foi possível atualizar o cliente.");
+      setErrorMessage("NÃƒÂ£o foi possÃƒÂ­vel atualizar o cliente.");
       return;
     }
     setSuccessMessage("Dados do cliente atualizados.");
@@ -295,12 +352,12 @@ export function ClienteProfilePanel({
     }
     const weight = petWeight.trim() ? Number(petWeight.replace(",", ".")) : null;
     if (weight !== null && (!Number.isFinite(weight) || weight <= 0)) {
-      setErrorMessage("Peso inválido.");
+      setErrorMessage("Peso invÃƒÂ¡lido.");
       return;
     }
     const { error } = await supabase.from("pets").insert({ clinic_id: clinicId, customer_id: customerId, name: petName.trim(), species: petSpecies.trim(), birth_date: petBirthDate || null, weight_kg: weight, created_by: currentUserId });
     if (error) {
-      setErrorMessage("Não foi possível cadastrar o pet.");
+      setErrorMessage("NÃƒÂ£o foi possÃƒÂ­vel cadastrar o pet.");
       return;
     }
     setPetName("");
@@ -335,11 +392,11 @@ export function ClienteProfilePanel({
     const defaultExpires = selected?.validity_days ? (() => { const date = new Date(`${packageStartDate}T00:00:00`); date.setDate(date.getDate() + selected.validity_days); return date.toISOString().slice(0, 10); })() : null;
     const { error } = await supabase.from("customer_packages").insert({ clinic_id: clinicId, customer_id: customerId, package_id: selectedPackageId, status: "active", start_date: packageStartDate || todayDate(), expires_at: packageExpiresAt || defaultExpires, notes: packageNotes.trim() || null, created_by: currentUserId });
     if (error && isDuplicateKeyError(error)) {
-      setErrorMessage("Este pacote já está ativo ou pausado para o cliente.");
+      setErrorMessage("Este pacote jÃƒÂ¡ estÃƒÂ¡ ativo ou pausado para o cliente.");
       return;
     }
     if (error) {
-      setErrorMessage("Não foi possível vincular o pacote.");
+      setErrorMessage("NÃƒÂ£o foi possÃƒÂ­vel vincular o pacote.");
       return;
     }
     setSelectedPackageId("");
@@ -367,7 +424,7 @@ export function ClienteProfilePanel({
       <PageHeader
         breadcrumbs={["CoVet", "Cadastros", "Clientes", "Perfil"]}
         title={customer?.full_name ?? initialCustomerName}
-        description={`Visão completa do cliente na ${clinicName}.`}
+        description={`VisÃƒÂ£o completa do cliente na ${clinicName}.`}
         actions={
           <div className={styles.headerActions}>
             <Link href="/clientes" className="ui-button secondary">
@@ -424,13 +481,23 @@ export function ClienteProfilePanel({
               <Input id="profile-name" label="Nome completo" helpText="Nome principal do tutor." value={fullName} onChange={(event) => setFullName(event.target.value)} required />
               <Input id="profile-document" label="CPF" helpText="CPF do tutor." mask="cpf" value={document} onChange={(event) => setDocument(event.target.value)} placeholder="000.000.000-00" />
               <Input id="profile-phone" type="tel" label="Telefone" helpText="Contato principal para retorno." mask="phone" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="(00) 00000-0000" />
-              <Input id="profile-email" label="E-mail" type="email" helpText="Contato secundário para comunicações." value={email} onChange={(event) => setEmail(event.target.value)} />
-              <Textarea id="profile-notes" label="Observações" helpText="Anotações relevantes para a equipe." value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
+              <Input id="profile-email" label="E-mail" type="email" helpText="Contato secundario para comunicacoes." value={email} onChange={(event) => setEmail(event.target.value)} />
+              {canManageLoyalty ? (
+                <Select
+                  id="profile-loyalty-rule"
+                  label="Regra de fidelidade"
+                  helpText="Deixe vazio para usar a regra padrao da clinica ou escolha uma regra especifica para este cliente."
+                  value={customerLoyaltyRuleId}
+                  onChange={(event) => setCustomerLoyaltyRuleId(event.target.value)}
+                  options={loyaltyRuleSelectOptions}
+                />
+              ) : null}
+              <Textarea id="profile-notes" label="ObservaÃƒÂ§ÃƒÂµes" helpText="AnotaÃƒÂ§ÃƒÂµes relevantes para a equipe." value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
               <div className={styles.formActions}>
                 <Button type="submit" disabled={!canWriteCustomers || loading}>
                   Salvar cliente
                 </Button>
-                {!canWriteCustomers ? <span className={styles.muted}>Sem permissão `customers.write`</span> : null}
+                {!canWriteCustomers ? <span className={styles.muted}>Sem permissÃƒÂ£o `customers.write`</span> : null}
               </div>
             </form>
             <div className={styles.statusLine}>
@@ -447,13 +514,13 @@ export function ClienteProfilePanel({
         <>
           {canWritePets ? (
             <Card>
-              <CardHeader title="Cadastrar pet deste cliente" description="Cadastro rápido no próprio perfil." />
+              <CardHeader title="Cadastrar pet deste cliente" description="Cadastro rÃƒÂ¡pido no prÃƒÂ³prio perfil." />
               <CardBody>
                 <form className={styles.formGrid} onSubmit={createPet}>
                   <Input id="profile-pet-name" label="Nome do pet" helpText="Nome principal de atendimento." value={petName} onChange={(event) => setPetName(event.target.value)} required />
-                  <Select id="profile-pet-species" label="Espécie" helpText="Espécie para protocolos clínicos." value={petSpecies} onChange={(event) => setPetSpecies(event.target.value)} options={[{ value: "Canino", label: "Canino" }, { value: "Felino", label: "Felino" }, { value: "Ave", label: "Ave" }, { value: "Roedor", label: "Roedor" }, { value: "Réptil", label: "Réptil" }, { value: "Outro", label: "Outro" }]} />
+                  <Select id="profile-pet-species" label="EspÃƒÂ©cie" helpText="EspÃƒÂ©cie para protocolos clÃƒÂ­nicos." value={petSpecies} onChange={(event) => setPetSpecies(event.target.value)} options={[{ value: "Canino", label: "Canino" }, { value: "Felino", label: "Felino" }, { value: "Ave", label: "Ave" }, { value: "Roedor", label: "Roedor" }, { value: "RÃƒÂ©ptil", label: "RÃƒÂ©ptil" }, { value: "Outro", label: "Outro" }]} />
                   <Input id="profile-pet-birth" type="date" label="Nascimento" helpText="Data estimada ou exata do pet." value={petBirthDate} onChange={(event) => setPetBirthDate(event.target.value)} />
-                  <Input id="profile-pet-weight" label="Peso (kg)" helpText="Peso atual para dosagens e evolução." value={petWeight} onChange={(event) => setPetWeight(event.target.value)} />
+                  <Input id="profile-pet-weight" label="Peso (kg)" helpText="Peso atual para dosagens e evoluÃƒÂ§ÃƒÂ£o." value={petWeight} onChange={(event) => setPetWeight(event.target.value)} />
                   <div className={styles.formActions}>
                     <Button type="submit" disabled={loading}>Cadastrar pet</Button>
                   </div>
@@ -471,20 +538,20 @@ export function ClienteProfilePanel({
                 emptyMessage={loading ? "Carregando pets..." : "Nenhum pet vinculado."}
                 columns={[
                   { key: "name", header: "Pet" },
-                  { key: "species", header: "Espécie" },
+                  { key: "species", header: "EspÃƒÂ©cie" },
                   { key: "birth_date", header: "Nascimento", render: (row) => formatDate(row.birth_date) },
                   { key: "weight_kg", header: "Peso", render: (row) => (row.weight_kg ? `${toNumber(row.weight_kg)} kg` : "-") },
                   { key: "is_active", header: "Status", render: (row) => <Badge variant={row.is_active ? "green" : "red"}>{row.is_active ? "Ativo" : "Inativo"}</Badge> },
                   {
                     key: "id",
-                    header: "Ações",
+                    header: "AÃƒÂ§ÃƒÂµes",
                     render: (row) =>
                       canWritePets ? (
                         <Button type="button" size="sm" variant={row.is_active ? "danger" : "secondary"} onClick={() => void togglePetStatus(row)} disabled={processingPetId === row.id}>
                           {row.is_active ? "Inativar" : "Reativar"}
                         </Button>
                       ) : (
-                        <span className={styles.muted}>Sem ação</span>
+                        <span className={styles.muted}>Sem aÃƒÂ§ÃƒÂ£o</span>
                       )
                   }
                 ]}
@@ -502,9 +569,9 @@ export function ClienteProfilePanel({
               <CardBody>
                 <form className={styles.formGrid} onSubmit={assignPackage}>
                                     <AutocompleteSelect id="profile-package-id" label="Pacote" helpText="Selecione um pacote ativo para vincular ao cliente." value={selectedPackageId} selectedLabel={selectedPackageLabel} onSelectedLabelChange={setSelectedPackageLabel} onChange={setSelectedPackageId} options={packageAutocompleteOptions} onSearch={loadPackageOptions} placeholder="Digite o nome do pacote" required />
-                  <Input id="profile-package-start" type="date" label="Início" helpText="Data de início da vigência." value={packageStartDate} onChange={(event) => setPackageStartDate(event.target.value)} required />
+                  <Input id="profile-package-start" type="date" label="InÃƒÂ­cio" helpText="Data de inÃƒÂ­cio da vigÃƒÂªncia." value={packageStartDate} onChange={(event) => setPackageStartDate(event.target.value)} required />
                   <Input id="profile-package-expires" type="date" label="Vencimento" helpText="Opcional. Se vazio, o sistema calcula pela validade do pacote." value={packageExpiresAt} onChange={(event) => setPackageExpiresAt(event.target.value)} />
-                  <Textarea id="profile-package-notes" label="Observações" helpText="Condições comerciais e detalhes da contratação." value={packageNotes} onChange={(event) => setPackageNotes(event.target.value)} rows={3} />
+                  <Textarea id="profile-package-notes" label="ObservaÃƒÂ§ÃƒÂµes" helpText="CondiÃƒÂ§ÃƒÂµes comerciais e detalhes da contrataÃƒÂ§ÃƒÂ£o." value={packageNotes} onChange={(event) => setPackageNotes(event.target.value)} rows={3} />
                   <div className={styles.formActions}>
                     <Button type="submit" disabled={loading}>Vincular pacote</Button>
                   </div>
@@ -513,12 +580,12 @@ export function ClienteProfilePanel({
             </Card>
           ) : (
             <Card>
-              <CardHeader title="Pacotes do cliente" description="Seu perfil não tem permissão para editar pacotes." />
+              <CardHeader title="Pacotes do cliente" description="Seu perfil nÃƒÂ£o tem permissÃƒÂ£o para editar pacotes." />
             </Card>
           )}
 
           <Card>
-            <CardHeader title="Histórico de pacotes" description="Acompanhe status e vigência dos pacotes contratados." />
+            <CardHeader title="HistÃƒÂ³rico de pacotes" description="Acompanhe status e vigÃƒÂªncia dos pacotes contratados." />
             <CardBody>
               <DataTable
                 data={customerPackages}
@@ -534,11 +601,11 @@ export function ClienteProfilePanel({
                     }
                   },
                   { key: "status", header: "Status", render: (row) => <Badge variant={packageStatusVariant(row.status)}>{packageStatusLabel(row.status)}</Badge> },
-                  { key: "start_date", header: "Início", render: (row) => formatDate(row.start_date) },
+                  { key: "start_date", header: "InÃƒÂ­cio", render: (row) => formatDate(row.start_date) },
                   { key: "expires_at", header: "Vencimento", render: (row) => formatDate(row.expires_at) },
                   {
                     key: "id",
-                    header: "Ações",
+                    header: "AÃƒÂ§ÃƒÂµes",
                     render: (row) =>
                       canManagePackages ? (
                         <div className={styles.actionsInline}>
@@ -555,10 +622,10 @@ export function ClienteProfilePanel({
                               <Button type="button" size="sm" variant="danger" onClick={() => void changePackageStatus(row.id, "cancelled")} disabled={processingPackageId === row.id}><XCircle size={14} /> Cancelar</Button>
                             </>
                           ) : null}
-                          {row.status === "completed" || row.status === "cancelled" ? <span className={styles.muted}>Sem ações</span> : null}
+                          {row.status === "completed" || row.status === "cancelled" ? <span className={styles.muted}>Sem aÃƒÂ§ÃƒÂµes</span> : null}
                         </div>
                       ) : (
-                        <span className={styles.muted}>Sem ação</span>
+                        <span className={styles.muted}>Sem aÃƒÂ§ÃƒÂ£o</span>
                       )
                   }
                 ]}
@@ -572,7 +639,10 @@ export function ClienteProfilePanel({
         canReadLoyalty ? (
           <>
             <Card>
-              <CardHeader title="Resumo de fidelidade" description="Saldo e acumulados deste cliente." />
+              <CardHeader
+                title="Resumo de fidelidade"
+                description="Saldo, regra em uso e acumulados deste cliente."
+              />
               <CardBody>
                 <section className={styles.kpiGrid}>
                   <article className={styles.kpiCard}>
@@ -588,16 +658,44 @@ export function ClienteProfilePanel({
                     <p className={styles.kpiValue}>{loyaltyAccount?.lifetime_redeemed ?? 0}</p>
                   </article>
                 </section>
+                <div className={styles.statusLine}>
+                  <Badge
+                    variant={
+                      effectiveLoyaltyRule
+                        ? effectiveLoyaltyRuleSource === "direct"
+                          ? "green"
+                          : "blue"
+                        : "red"
+                    }
+                  >
+                    {effectiveLoyaltyRule
+                      ? effectiveLoyaltyRuleSource === "direct"
+                        ? `Regra própria: ${effectiveLoyaltyRule.name}`
+                        : `Regra padrão: ${effectiveLoyaltyRule.name}`
+                      : "Sem regra ativa"}
+                  </Badge>
+                  {effectiveLoyaltyRule ? (
+                    <span className={styles.muted}>
+                      {toNumber(effectiveLoyaltyRule.points_factor)} pt/R$ 1,00, resgate até{" "}
+                      {toNumber(effectiveLoyaltyRule.redeem_percent_cap)}% e desconto de{" "}
+                      {toNumber(effectiveLoyaltyRule.redeem_value_per_point).toFixed(2)} por ponto.
+                    </span>
+                  ) : (
+                    <span className={styles.muted}>
+                      Configure uma regra padrão ativa para o cliente começar a acumular e resgatar pontos.
+                    </span>
+                  )}
+                </div>
               </CardBody>
             </Card>
 
             <Card>
-              <CardHeader title="Histórico de pontos" description="Últimos lançamentos de fidelidade." />
+              <CardHeader title="HistÃƒÂ³rico de pontos" description="ÃƒÅ¡ltimos lanÃƒÂ§amentos de fidelidade." />
               <CardBody>
                 <DataTable
                   data={loyaltyEntries}
-                  totalLabel={`${loyaltyEntries.length} lançamento(s)`}
-                  emptyMessage={loading ? "Carregando fidelidade..." : "Sem lançamentos de fidelidade."}
+                  totalLabel={`${loyaltyEntries.length} lanÃƒÂ§amento(s)`}
+                  emptyMessage={loading ? "Carregando fidelidade..." : "Sem lanÃƒÂ§amentos de fidelidade."}
                   columns={[
                     { key: "entry_type", header: "Tipo", render: (row) => entryLabel(row.entry_type) },
                     { key: "points_delta", header: "Pontos" },
@@ -610,7 +708,7 @@ export function ClienteProfilePanel({
           </>
         ) : (
           <Card>
-            <CardHeader title="Fidelidade" description="Sem permissão para visualizar fidelidade deste cliente." />
+            <CardHeader title="Fidelidade" description="Sem permissÃƒÂ£o para visualizar fidelidade deste cliente." />
           </Card>
         )
       ) : null}

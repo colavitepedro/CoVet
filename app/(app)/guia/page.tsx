@@ -296,15 +296,18 @@ const guideChapters: GuideChapter[] = [
         title: "Fidelidade",
         summary: "Pontos, recompensas e créditos administrativos.",
         purpose: "Dar previsibilidade comercial ao programa de benefícios.",
-        howItWorks: "A fidelidade registra earn, resgate, expiração e crédito manual de pontos feito por administrador, sempre com rastreabilidade.",
+        howItWorks: "A clínica pode manter várias regras de fidelidade, mas apenas uma fica como padrão. Cada cliente pode usar a regra padrão ou ter uma regra própria vinculada diretamente ao cadastro. O acúmulo, o resgate, a expiração e o crédito manual seguem sempre a regra efetiva daquele cliente e ficam registrados no histórico.",
         workflow: [
-          "Configure regra e recompensas.",
-          "Acompanhe saldo e lançamentos.",
+          "Cadastre as regras da clínica e marque uma como padrão.",
+          "Vincule regras especiais apenas aos clientes que precisarem de tratamento diferente.",
+          "Configure recompensas.",
+          "Acompanhe saldo e lançamentos por cliente.",
           "Use crédito manual apenas com justificativa."
         ],
         attention: [
+          "Todo cliente sem regra própria usa automaticamente a regra padrão da clínica.",
           "Crédito sem motivo enfraquece auditoria.",
-          "A regra precisa ser consistente com a política comercial."
+          "A regra padrão precisa ser consistente com a política comercial."
         ]
       },
       {

@@ -9,6 +9,7 @@ export default async function ClientesPage() {
       clinicId={context.activeMembership.clinicId}
       clinicName={context.activeMembership.clinicName}
       currentUserId={context.userId}
+      canManageLoyalty={context.hasPermission("loyalty.manage")}
       canWriteCustomers={context.hasPermission("customers.write")}
     />
   );

@@ -885,33 +885,61 @@ begin
 
   insert into public.loyalty_rules (
     clinic_id,
+    name,
     points_factor,
     package_multiplier,
     redeem_percent_cap,
     redeem_value_per_point,
     expiration_days,
     is_active,
+    is_default,
     created_by
   )
-  values (
+  select
     v_clinic_id,
-    1.25,
-    1.40,
-    25,
-    0.10,
-    365,
-    true,
+    src.name,
+    src.points_factor,
+    src.package_multiplier,
+    src.redeem_percent_cap,
+    src.redeem_value_per_point,
+    src.expiration_days,
+    src.is_active,
+    src.is_default,
     v_actor_id
+  from jsonb_to_recordset(
+    '[
+      {"name":"Regra padrao","points_factor":1.25,"package_multiplier":1.40,"redeem_percent_cap":25,"redeem_value_per_point":0.10,"expiration_days":365,"is_active":true,"is_default":true},
+      {"name":"Grooming VIP","points_factor":1.60,"package_multiplier":1.60,"redeem_percent_cap":30,"redeem_value_per_point":0.12,"expiration_days":240,"is_active":true,"is_default":false}
+    ]'::jsonb
+  ) as src(
+    name text,
+    points_factor numeric,
+    package_multiplier numeric,
+    redeem_percent_cap numeric,
+    redeem_value_per_point numeric,
+    expiration_days integer,
+    is_active boolean,
+    is_default boolean
   )
-  on conflict (clinic_id) do update
-  set
-    points_factor = excluded.points_factor,
-    package_multiplier = excluded.package_multiplier,
-    redeem_percent_cap = excluded.redeem_percent_cap,
-    redeem_value_per_point = excluded.redeem_value_per_point,
-    expiration_days = excluded.expiration_days,
-    is_active = excluded.is_active,
-    updated_at = now();
+  where not exists (
+    select 1
+    from public.loyalty_rules existing
+    where existing.clinic_id = v_clinic_id
+      and existing.name = src.name
+  );
+
+  update public.loyalty_rules
+  set is_default = (name = 'Regra padrao')
+  where clinic_id = v_clinic_id;
+
+  update public.customers customer
+  set loyalty_rule_id = rule.id
+  from public.loyalty_rules rule
+  where customer.clinic_id = v_clinic_id
+    and customer.clinic_id = rule.clinic_id
+    and rule.name = 'Grooming VIP'
+    and customer.document in ('15233456790', '27043456790')
+    and customer.loyalty_rule_id is distinct from rule.id;
 
   insert into public.loyalty_rewards (
     clinic_id,

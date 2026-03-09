@@ -24,6 +24,10 @@ import {
   type GroomingCatalogKind
 } from "@/lib/catalog";
 import { searchCatalogItemOptions, searchCustomerOptions, searchPackageOptions } from "@/lib/fk-autocomplete";
+import {
+  activeLoyaltyRules,
+  type LoyaltyRuleOption
+} from "@/lib/loyalty";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./catalogo.module.css";
 
@@ -63,12 +67,14 @@ interface PackageItemRow {
 
 interface LoyaltyRuleRow {
   id: string;
+  name: string;
   points_factor: number | string;
   package_multiplier: number | string;
   redeem_percent_cap: number | string;
   redeem_value_per_point: number | string;
   expiration_days: number;
   is_active: boolean;
+  is_default: boolean;
 }
 
 interface LoyaltyRewardRow {
@@ -197,11 +203,12 @@ export function CatalogoPanel({
   const [processingCatalogId, setProcessingCatalogId] = useState<string | null>(null);
   const [processingPackageId, setProcessingPackageId] = useState<string | null>(null);
   const [processingRewardId, setProcessingRewardId] = useState<string | null>(null);
+  const [processingLoyaltyRuleId, setProcessingLoyaltyRuleId] = useState<string | null>(null);
 
   const [catalogItems, setCatalogItems] = useState<CatalogItemRow[]>([]);
   const [packages, setPackages] = useState<PackageRow[]>([]);
   const [packageItems, setPackageItems] = useState<PackageItemRow[]>([]);
-  const [loyaltyRule, setLoyaltyRule] = useState<LoyaltyRuleRow | null>(null);
+  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>([]);
   const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyRewardRow[]>([]);
 
   const [itemName, setItemName] = useState("");
@@ -226,12 +233,15 @@ export function CatalogoPanel({
   const [selectedQuantity, setSelectedQuantity] = useState("1");
   const [selectedUnitPrice, setSelectedUnitPrice] = useState("");
 
+  const [editingLoyaltyRuleId, setEditingLoyaltyRuleId] = useState<string | null>(null);
+  const [ruleName, setRuleName] = useState("");
   const [rulePointsFactor, setRulePointsFactor] = useState("1");
   const [rulePackageMultiplier, setRulePackageMultiplier] = useState("1.2");
   const [ruleRedeemPercentCap, setRuleRedeemPercentCap] = useState("20");
   const [ruleRedeemValuePerPoint, setRuleRedeemValuePerPoint] = useState("0.01");
   const [ruleExpirationDays, setRuleExpirationDays] = useState("365");
   const [ruleIsActive, setRuleIsActive] = useState(true);
+  const [ruleIsDefault, setRuleIsDefault] = useState(true);
 
   const [rewardName, setRewardName] = useState("");
   const [rewardType, setRewardType] = useState<RewardType>("discount");
@@ -258,6 +268,18 @@ export function CatalogoPanel({
     setItemUnit("un");
   }
 
+  function resetLoyaltyRuleForm() {
+    setEditingLoyaltyRuleId(null);
+    setRuleName("");
+    setRulePointsFactor("1");
+    setRulePackageMultiplier("1.2");
+    setRuleRedeemPercentCap("20");
+    setRuleRedeemValuePerPoint("0.01");
+    setRuleExpirationDays("365");
+    setRuleIsActive(true);
+    setRuleIsDefault(loyaltyRules.length === 0);
+  }
+
   const loadData = useCallback(
     async (showRefresh: boolean) => {
       if (!supabase) {
@@ -274,7 +296,7 @@ export function CatalogoPanel({
       setErrorMessage(null);
 
       const stockAware = canManageStock || canReadStock;
-      const [catalogResult, packagesResult, packageItemsResult, loyaltyRuleResult, loyaltyRewardsResult] =
+      const [catalogResult, packagesResult, packageItemsResult, loyaltyRulesResult, loyaltyRewardsResult] =
         await Promise.all([
           supabase
             .from("catalog_items")
@@ -296,11 +318,11 @@ export function CatalogoPanel({
           supabase
             .from("loyalty_rules")
             .select(
-              "id, points_factor, package_multiplier, redeem_percent_cap, redeem_value_per_point, expiration_days, is_active"
+              "id, name, points_factor, package_multiplier, redeem_percent_cap, redeem_value_per_point, expiration_days, is_active, is_default"
             )
             .eq("clinic_id", clinicId)
-            .limit(1)
-            .maybeSingle(),
+            .order("is_default", { ascending: false })
+            .order("name", { ascending: true }),
           supabase
             .from("loyalty_rewards")
             .select("id, name, reward_type, points_cost, discount_value, is_active")
@@ -312,7 +334,7 @@ export function CatalogoPanel({
         catalogResult.error ||
         packagesResult.error ||
         packageItemsResult.error ||
-        loyaltyRuleResult.error ||
+        loyaltyRulesResult.error ||
         loyaltyRewardsResult.error
       ) {
         setErrorMessage("Não foi possível carregar dados do módulo.");
@@ -321,7 +343,7 @@ export function CatalogoPanel({
       setCatalogItems((catalogResult.data ?? []) as CatalogItemRow[]);
       setPackages((packagesResult.data ?? []) as PackageRow[]);
       setPackageItems((packageItemsResult.data ?? []) as PackageItemRow[]);
-      setLoyaltyRule((loyaltyRuleResult.data ?? null) as LoyaltyRuleRow | null);
+      setLoyaltyRules((loyaltyRulesResult.data ?? []) as LoyaltyRuleRow[]);
       setLoyaltyRewards((loyaltyRewardsResult.data ?? []) as LoyaltyRewardRow[]);
 
       if (!stockAware) {
@@ -339,14 +361,9 @@ export function CatalogoPanel({
   }, [loadData]);
 
   useEffect(() => {
-    if (!loyaltyRule) return;
-    setRulePointsFactor(String(toNumber(loyaltyRule.points_factor)));
-    setRulePackageMultiplier(String(toNumber(loyaltyRule.package_multiplier)));
-    setRuleRedeemPercentCap(String(toNumber(loyaltyRule.redeem_percent_cap)));
-    setRuleRedeemValuePerPoint(String(toNumber(loyaltyRule.redeem_value_per_point)));
-    setRuleExpirationDays(String(loyaltyRule.expiration_days));
-    setRuleIsActive(Boolean(loyaltyRule.is_active));
-  }, [loyaltyRule]);
+    if (editingLoyaltyRuleId) return;
+    setRuleIsDefault(loyaltyRules.length === 0);
+  }, [editingLoyaltyRuleId, loyaltyRules.length]);
 
   useEffect(() => {
     if (!selectedCatalogItemId || selectedUnitPrice.trim()) return;
@@ -386,6 +403,24 @@ export function CatalogoPanel({
           : describeCatalogItemKind(item.kind, item.grooming_service_kind)
       })),
     [catalogItems]
+  );
+
+  const activeLoyaltyRuleCount = useMemo(
+    () => activeLoyaltyRules(loyaltyRules as LoyaltyRuleOption[]).length,
+    [loyaltyRules]
+  );
+
+  const loyaltyRule = useMemo(
+    () =>
+      editingLoyaltyRuleId
+        ? loyaltyRules.find((rule) => rule.id === editingLoyaltyRuleId) ?? null
+        : null,
+    [editingLoyaltyRuleId, loyaltyRules]
+  );
+
+  const defaultLoyaltyRule = useMemo(
+    () => loyaltyRules.find((rule) => rule.is_default) ?? null,
+    [loyaltyRules]
   );
 
   const loadPackageOptions = useCallback(
@@ -716,33 +751,197 @@ export function CatalogoPanel({
     await loadData(true);
   }
 
-  async function handleSaveLoyaltyRule(event: FormEvent<HTMLFormElement>) {
+  function handleEditLoyaltyRule(rule: LoyaltyRuleRow) {
+    if (!canManageLoyalty) return;
+    setEditingLoyaltyRuleId(rule.id);
+    setRuleName(rule.name);
+    setRulePointsFactor(String(toNumber(rule.points_factor)));
+    setRulePackageMultiplier(String(toNumber(rule.package_multiplier)));
+    setRuleRedeemPercentCap(String(toNumber(rule.redeem_percent_cap)));
+    setRuleRedeemValuePerPoint(String(toNumber(rule.redeem_value_per_point)));
+    setRuleExpirationDays(String(rule.expiration_days));
+    setRuleIsActive(Boolean(rule.is_active));
+    setRuleIsDefault(Boolean(rule.is_default));
+  }
+
+  async function handleToggleLoyaltyRuleStatus(rule: LoyaltyRuleRow) {
+    if (!canManageLoyalty || !supabase) return;
+
+    if (rule.is_default && rule.is_active) {
+      setErrorMessage("Defina outra regra padrao antes de inativar a regra padrao atual.");
+      setSuccessMessage(null);
+      return;
+    }
+
+    setProcessingLoyaltyRuleId(rule.id);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const { error } = await supabase
+      .from("loyalty_rules")
+      .update({ is_active: !rule.is_active })
+      .eq("clinic_id", clinicId)
+      .eq("id", rule.id);
+
+    setProcessingLoyaltyRuleId(null);
+
+    if (error) {
+      setErrorMessage("Nao foi possivel atualizar o status da regra de fidelidade.");
+      return;
+    }
+
+    if (editingLoyaltyRuleId === rule.id && rule.is_active) {
+      resetLoyaltyRuleForm();
+    }
+
+    setSuccessMessage(!rule.is_active ? "Regra reativada." : "Regra inativada.");
+    await loadData(true);
+  }
+
+  async function handleMarkDefaultLoyaltyRule(ruleId: string) {
+    if (!canManageLoyalty || !supabase) return;
+
+    setProcessingLoyaltyRuleId(ruleId);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const { error } = await supabase.rpc("set_default_loyalty_rule", {
+      p_rule_id: ruleId
+    });
+
+    setProcessingLoyaltyRuleId(null);
+
+    if (error) {
+      setErrorMessage(error.message || "Nao foi possivel definir a regra padrao.");
+      return;
+    }
+
+    setSuccessMessage("Regra padrao atualizada.");
+    await loadData(true);
+  }
+
+  async function handleSubmitLoyaltyRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
     if (!canManageLoyalty || !supabase) return;
 
-    const payload = {
-      points_factor: parseDecimal(rulePointsFactor) ?? 1,
-      package_multiplier: parseDecimal(rulePackageMultiplier) ?? 1.2,
-      redeem_percent_cap: parseDecimal(ruleRedeemPercentCap) ?? 20,
-      redeem_value_per_point: parseDecimal(ruleRedeemValuePerPoint) ?? 0.01,
-      expiration_days: Number(ruleExpirationDays) || 365,
-      is_active: ruleIsActive
-    };
+    const name = ruleName.trim();
+    const pointsFactor = parseDecimal(rulePointsFactor);
+    const packageMultiplier = parseDecimal(rulePackageMultiplier);
+    const redeemPercentCap = parseDecimal(ruleRedeemPercentCap);
+    const redeemValuePerPoint = parseDecimal(ruleRedeemValuePerPoint);
+    const expirationDays = parseInteger(ruleExpirationDays);
+    const editingRule = editingLoyaltyRuleId
+      ? loyaltyRules.find((rule) => rule.id === editingLoyaltyRuleId) ?? null
+      : null;
+    const hasOtherDefaultRule = loyaltyRules.some(
+      (rule) => rule.id !== editingLoyaltyRuleId && rule.is_default && rule.is_active
+    );
 
-    const result = loyaltyRule?.id
-      ? await supabase.from("loyalty_rules").update(payload).eq("clinic_id", clinicId).eq("id", loyaltyRule.id)
-      : await supabase.from("loyalty_rules").insert({ ...payload, clinic_id: clinicId, created_by: currentUserId });
-
-    if (result.error) {
-      setErrorMessage("Não foi possível salvar regra de fidelidade.");
+    if (name.length < 3) {
+      setErrorMessage("Informe um nome claro para a regra de fidelidade.");
       return;
     }
 
-    setSuccessMessage("Regra de fidelidade salva.");
+    if (pointsFactor === null || pointsFactor < 0) {
+      setErrorMessage("Fator de pontos invalido.");
+      return;
+    }
+
+    if (packageMultiplier === null || packageMultiplier < 0) {
+      setErrorMessage("Multiplicador para pacotes invalido.");
+      return;
+    }
+
+    if (redeemPercentCap === null || redeemPercentCap < 0 || redeemPercentCap > 100) {
+      setErrorMessage("Limite de resgate invalido.");
+      return;
+    }
+
+    if (redeemValuePerPoint === null || redeemValuePerPoint <= 0) {
+      setErrorMessage("Desconto por ponto invalido.");
+      return;
+    }
+
+    if (expirationDays === null || expirationDays <= 0) {
+      setErrorMessage("Expiracao em dias invalida.");
+      return;
+    }
+
+    if (ruleIsDefault && !ruleIsActive) {
+      setErrorMessage("A regra padrao precisa ficar ativa.");
+      return;
+    }
+
+    if (editingRule?.is_default && !ruleIsDefault && !hasOtherDefaultRule) {
+      setErrorMessage("Defina outra regra padrao antes de remover a atual.");
+      return;
+    }
+
+    const payload = {
+      name,
+      points_factor: pointsFactor,
+      package_multiplier: packageMultiplier,
+      redeem_percent_cap: redeemPercentCap,
+      redeem_value_per_point: redeemValuePerPoint,
+      expiration_days: expirationDays,
+      is_active: ruleIsActive,
+      is_default: false
+    };
+
+    let savedRuleId = editingLoyaltyRuleId;
+    if (editingLoyaltyRuleId) {
+      const { error } = await supabase
+        .from("loyalty_rules")
+        .update(payload)
+        .eq("clinic_id", clinicId)
+        .eq("id", editingLoyaltyRuleId);
+
+      if (error) {
+        setErrorMessage("Nao foi possivel salvar a regra de fidelidade.");
+        return;
+      }
+    } else {
+      const { data, error } = await supabase
+        .from("loyalty_rules")
+        .insert({
+          ...payload,
+          clinic_id: clinicId,
+          created_by: currentUserId
+        })
+        .select("id")
+        .single();
+
+      if (error || !data?.id) {
+        setErrorMessage("Nao foi possivel criar a regra de fidelidade.");
+        return;
+      }
+
+      savedRuleId = data.id;
+    }
+
+    const shouldSetDefault =
+      Boolean(savedRuleId) && ruleIsActive && (ruleIsDefault || (!defaultLoyaltyRule && !editingRule));
+
+    if (shouldSetDefault) {
+      const { error } = await supabase.rpc("set_default_loyalty_rule", {
+        p_rule_id: savedRuleId
+      });
+
+      if (error) {
+        setErrorMessage(error.message || "A regra foi salva, mas nao foi possivel definir o padrao.");
+        return;
+      }
+    }
+
+    resetLoyaltyRuleForm();
+    setSuccessMessage(
+      editingLoyaltyRuleId ? "Regra de fidelidade atualizada." : "Regra de fidelidade criada."
+    );
     await loadData(true);
   }
+
 
   async function handleCreateReward(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1113,17 +1312,136 @@ export function CatalogoPanel({
           <section className={styles.sectionBlock}>
             <div className={styles.sectionHeader}>
               <div>
-                <h3 className={styles.sectionTitle}>Regra de acúmulo e resgate</h3>
+                <h3 className={styles.sectionTitle}>Regras de acumulacao e resgate</h3>
                 <p className={styles.sectionDescription}>
-                  Define como os pontos são gerados, quanto podem abater e em quanto tempo expiram.
+                  Cadastre varias regras, mantenha uma como padrao da clinica e vincule regras
+                  especificas apenas aos clientes que precisarem de um tratamento diferente.
+                </p>
+              </div>
+              <Badge variant="blue">{activeLoyaltyRuleCount} ativa(s)</Badge>
+            </div>
+            <p className={styles.infoCallout}>
+              A regra padrao entra automaticamente para todo cliente sem regra propria. Se um
+              cliente tiver uma regra vinculada, essa regra passa a valer para acumulo, resgate e
+              expiracao dos pontos dele.
+            </p>
+            <div className={styles.summaryGrid}>
+              <article className={styles.summaryCard}>
+                <p className={styles.summaryLabel}>Regras cadastradas</p>
+                <p className={styles.summaryValue}>{loyaltyRules.length}</p>
+              </article>
+              <article className={styles.summaryCard}>
+                <p className={styles.summaryLabel}>Regras ativas</p>
+                <p className={styles.summaryValue}>{activeLoyaltyRuleCount}</p>
+              </article>
+              <article className={styles.summaryCard}>
+                <p className={styles.summaryLabel}>Regra padrao</p>
+                <p className={styles.summaryValue}>{defaultLoyaltyRule?.name ?? "Nao definida"}</p>
+              </article>
+            </div>
+            <DataTable
+              data={loyaltyRules}
+              totalLabel={`${loyaltyRules.length} regra(s)`}
+              emptyMessage={loading ? "Carregando..." : "Nenhuma regra cadastrada."}
+              columns={[
+                {
+                  key: "name",
+                  header: "Regra",
+                  render: (row) => (
+                    <div className={styles.kindCell}>
+                      <strong>{row.name}</strong>
+                      <span className={styles.kindDetail}>
+                        {toNumber(row.points_factor)} pt/R$ 1,00 | {formatCurrency(toNumber(row.redeem_value_per_point))} por ponto
+                      </span>
+                    </div>
+                  )
+                },
+                {
+                  key: "redeem_percent_cap",
+                  header: "Resgate",
+                  render: (row) => `${toNumber(row.redeem_percent_cap)}% max.`
+                },
+                {
+                  key: "expiration_days",
+                  header: "Expiracao",
+                  render: (row) => `${row.expiration_days} dia(s)`
+                },
+                {
+                  key: "is_active",
+                  header: "Status",
+                  render: (row) => (
+                    <div className={styles.kindCell}>
+                      <Badge variant={row.is_active ? "green" : "red"}>
+                        {row.is_active ? "Ativa" : "Inativa"}
+                      </Badge>
+                      {row.is_default ? <Badge variant="blue">Padrao</Badge> : null}
+                    </div>
+                  )
+                },
+                {
+                  key: "id",
+                  header: "Acoes",
+                  render: (row) => (
+                    <div className={styles.formActions}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => handleEditLoyaltyRule(row)}
+                        disabled={!canManageLoyalty}
+                      >
+                        Editar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void handleMarkDefaultLoyaltyRule(row.id)}
+                        disabled={!canManageLoyalty || row.is_default || !row.is_active || processingLoyaltyRuleId === row.id}
+                      >
+                        Padrao
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={row.is_active ? "danger" : "secondary"}
+                        onClick={() => void handleToggleLoyaltyRuleStatus(row)}
+                        disabled={!canManageLoyalty || processingLoyaltyRuleId === row.id}
+                      >
+                        {row.is_active ? "Inativar" : "Reativar"}
+                      </Button>
+                    </div>
+                  )
+                }
+              ]}
+            />
+            <div className={styles.sectionHeader}>
+              <div>
+                <h3 className={styles.sectionTitle}>
+                  {editingLoyaltyRuleId ? "Editar regra" : "Nova regra"}
+                </h3>
+                <p className={styles.sectionDescription}>
+                  Use a regra padrao como politica base da clinica e crie regras extras apenas para excecoes comerciais.
                 </p>
               </div>
             </div>
-            <form className={styles.formGrid} onSubmit={handleSaveLoyaltyRule}>
+            <form className={styles.formGrid} onSubmit={handleSubmitLoyaltyRule}>
+              <HelpField
+                id="rule-name"
+                label="Nome da regra"
+                helpText="Nome interno para diferenciar a regra padrao de campanhas, contratos especiais ou clientes VIP."
+              >
+                <Input
+                  id="rule-name"
+                  value={ruleName}
+                  onChange={(e) => setRuleName(e.target.value)}
+                  placeholder="Ex.: Padrao, VIP grooming, Parceiros"
+                />
+              </HelpField>
               <HelpField
                 id="rule-points-factor"
                 label="Fator de pontos"
-                helpText="Define quantos pontos o cliente ganha por R$ 1,00 em itens comuns. Ex.: 1 = 1 ponto por real."
+                helpText="Quantos pontos o cliente ganha por R$ 1,00 em itens comuns. Ex.: 1 = 1 ponto por real."
               >
                 <Input
                   id="rule-points-factor"
@@ -1134,7 +1452,7 @@ export function CatalogoPanel({
               <HelpField
                 id="rule-package-multiplier"
                 label="Multiplicador para pacotes"
-                helpText="Aplica bônus de acúmulo para venda em pacote. Ex.: 1.2 gera 20% mais pontos no pacote."
+                helpText="Bonus de acumulacao para vendas em pacote. Ex.: 1.2 gera 20% mais pontos no pacote."
               >
                 <Input
                   id="rule-package-multiplier"
@@ -1145,7 +1463,7 @@ export function CatalogoPanel({
               <HelpField
                 id="rule-redeem-cap"
                 label="Limite de resgate (%)"
-                helpText="Percentual máximo do valor do orçamento que pode ser abatido com pontos."
+                helpText="Percentual maximo do valor do orcamento que pode ser abatido com pontos."
               >
                 <Input
                   id="rule-redeem-cap"
@@ -1155,8 +1473,8 @@ export function CatalogoPanel({
               </HelpField>
               <HelpField
                 id="rule-value-per-point"
-                label="Valor por ponto (R$)"
-                helpText="Quanto cada ponto vale no desconto. Ex.: 0,01 significa 100 pontos para descontar R$ 1,00."
+                label="Desconto por ponto (R$)"
+                helpText="Quanto de desconto cada ponto gera no resgate. Ex.: 0,01 significa que 100 pontos descontam R$ 1,00."
               >
                 <Input
                   id="rule-value-per-point"
@@ -1166,8 +1484,8 @@ export function CatalogoPanel({
               </HelpField>
               <HelpField
                 id="rule-expiration-days"
-                label="Expiração (dias)"
-                helpText="Quantidade de dias para expirar pontos de entrada após o crédito."
+                label="Expiracao (dias)"
+                helpText="Quantidade de dias para os pontos vencerem depois do credito."
               >
                 <Input
                   id="rule-expiration-days"
@@ -1177,12 +1495,7 @@ export function CatalogoPanel({
               </HelpField>
               <div className={styles.helpField}>
                 <div className={styles.helpLabelRow}>
-                  <span className={styles.helpLabel}>Regra ativa</span>
-                  <Tooltip content="Quando desativada, a clínica mantém o histórico, mas não aplica esta regra em novos acúmulos e resgates.">
-                    <button type="button" className={styles.helpButton} aria-label="Ajuda: Regra ativa">
-                      <CircleHelp size={13} />
-                    </button>
-                  </Tooltip>
+                  <span className={styles.helpLabel}>Estado da regra</span>
                 </div>
                 <label className={styles.checkboxRow}>
                   <input
@@ -1193,9 +1506,25 @@ export function CatalogoPanel({
                   />
                   Regra ativa
                 </label>
+                <label className={styles.checkboxRow}>
+                  <input
+                    id="rule-is-default"
+                    type="checkbox"
+                    checked={ruleIsDefault}
+                    onChange={(e) => setRuleIsDefault(e.target.checked)}
+                  />
+                  Definir como regra padrao
+                </label>
               </div>
               <div className={styles.formActions}>
-                <Button type="submit" disabled={!canManageLoyalty}>Salvar regra</Button>
+                <Button type="submit" disabled={!canManageLoyalty}>
+                  {editingLoyaltyRuleId ? "Salvar regra" : "Criar regra"}
+                </Button>
+                {(editingLoyaltyRuleId || ruleName) ? (
+                  <Button type="button" variant="secondary" onClick={resetLoyaltyRuleForm}>
+                    Cancelar
+                  </Button>
+                ) : null}
               </div>
             </form>
           </section>

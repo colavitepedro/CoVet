@@ -40,6 +40,10 @@ import {
   type CatalogKind,
   type GroomingCatalogKind
 } from "@/lib/catalog";
+import {
+  loyaltyRuleAssignmentSource,
+  resolveEffectiveLoyaltyRule
+} from "@/lib/loyalty";
 import { createQuotePdfFile, exportQuotePdf } from "@/lib/pdf-export";
 import { buildQuoteShareMessage, buildQuoteEmailSubject } from "@/lib/quote-sharing";
 import styles from "./orcamentos.module.css";
@@ -246,6 +250,16 @@ interface LoyaltyRedemptionRow {
   monetary_discount: number;
   status: string;
   created_at: string;
+}
+
+interface LoyaltyRuleRow {
+  id: string;
+  name: string;
+  is_active: boolean;
+  is_default: boolean;
+  points_factor: number | string;
+  redeem_percent_cap: number | string;
+  redeem_value_per_point: number | string;
 }
 
 interface ClinicQuoteSettings {
@@ -687,6 +701,8 @@ export function OrcamentosPanel({
   const [shareHistory, setShareHistory] = useState<QuoteShareRow[]>([]);
   const [loyaltyAccount, setLoyaltyAccount] = useState<LoyaltyAccountRow | null>(null);
   const [loyaltyRedemptions, setLoyaltyRedemptions] = useState<LoyaltyRedemptionRow[]>([]);
+  const [quoteCustomerLoyaltyRuleId, setQuoteCustomerLoyaltyRuleId] = useState<string | null>(null);
+  const [quoteLoyaltyRules, setQuoteLoyaltyRules] = useState<LoyaltyRuleRow[]>([]);
   const [clinicSettings, setClinicSettings] = useState<ClinicQuoteSettings | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -751,6 +767,14 @@ export function OrcamentosPanel({
     () =>
       selectedQuote ? resolveQuoteSnapshotContext(selectedQuote, clinicSettings, clinicName) : null,
     [clinicName, clinicSettings, selectedQuote]
+  );
+  const effectiveLoyaltyRule = useMemo(
+    () => resolveEffectiveLoyaltyRule(quoteCustomerLoyaltyRuleId, quoteLoyaltyRules),
+    [quoteCustomerLoyaltyRuleId, quoteLoyaltyRules]
+  );
+  const effectiveLoyaltyRuleSource = useMemo(
+    () => loyaltyRuleAssignmentSource(quoteCustomerLoyaltyRuleId, quoteLoyaltyRules),
+    [quoteCustomerLoyaltyRuleId, quoteLoyaltyRules]
   );
 
   const canManageDraftSelectedQuote = Boolean(
@@ -1048,6 +1072,8 @@ export function OrcamentosPanel({
       setShareHistory([]);
       setLoyaltyAccount(null);
       setLoyaltyRedemptions([]);
+      setQuoteCustomerLoyaltyRuleId(null);
+      setQuoteLoyaltyRules([]);
       return;
     }
 
@@ -1078,7 +1104,7 @@ export function OrcamentosPanel({
     }
 
     if (canUseLoyalty && quote?.customer_id) {
-      const [accountResult, redemptionsResult] = await Promise.all([
+      const [accountResult, redemptionsResult, customerResult, rulesResult] = await Promise.all([
         supabase
           .from("loyalty_accounts")
           .select("id, points_balance, lifetime_earned, lifetime_redeemed")
@@ -1090,14 +1116,35 @@ export function OrcamentosPanel({
           .select("id, points_spent, monetary_discount, status, created_at")
           .eq("clinic_id", clinicId)
           .eq("quote_id", selectedQuoteId)
-          .order("created_at", { ascending: false })
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("customers")
+          .select("loyalty_rule_id")
+          .eq("clinic_id", clinicId)
+          .eq("id", quote.customer_id)
+          .maybeSingle(),
+        supabase
+          .from("loyalty_rules")
+          .select(
+            "id, name, is_active, is_default, points_factor, redeem_percent_cap, redeem_value_per_point"
+          )
+          .eq("clinic_id", clinicId)
+          .order("is_default", { ascending: false })
+          .order("name", { ascending: true })
       ]);
 
       setLoyaltyAccount((accountResult.data ?? null) as LoyaltyAccountRow | null);
       setLoyaltyRedemptions((redemptionsResult.data ?? []) as LoyaltyRedemptionRow[]);
+      setQuoteCustomerLoyaltyRuleId(
+        ((customerResult.data ?? null) as { loyalty_rule_id?: string | null } | null)?.loyalty_rule_id ??
+          null
+      );
+      setQuoteLoyaltyRules((rulesResult.data ?? []) as LoyaltyRuleRow[]);
     } else {
       setLoyaltyAccount(null);
       setLoyaltyRedemptions([]);
+      setQuoteCustomerLoyaltyRuleId(null);
+      setQuoteLoyaltyRules([]);
     }
 
     setLoadingDetails(false);
@@ -2707,6 +2754,34 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                     </div>
                     <p className={styles.muted}>Disponível apenas para orçamentos aceitos e antes da conversão.</p>
                   </div>
+                </div>
+                <div className={styles.statusLine}>
+                  <Badge
+                    variant={
+                      effectiveLoyaltyRule
+                        ? effectiveLoyaltyRuleSource === "direct"
+                          ? "green"
+                          : "blue"
+                        : "red"
+                    }
+                  >
+                    {effectiveLoyaltyRule
+                      ? effectiveLoyaltyRuleSource === "direct"
+                        ? `Regra própria: ${effectiveLoyaltyRule.name}`
+                        : `Regra padrão: ${effectiveLoyaltyRule.name}`
+                      : "Sem regra ativa"}
+                  </Badge>
+                  {effectiveLoyaltyRule ? (
+                    <span className={styles.muted}>
+                      {toNumber(effectiveLoyaltyRule.points_factor)} pt/R$ 1,00, resgate até{" "}
+                      {toNumber(effectiveLoyaltyRule.redeem_percent_cap)}% e desconto de{" "}
+                      {formatCurrency(toNumber(effectiveLoyaltyRule.redeem_value_per_point))} por ponto.
+                    </span>
+                  ) : (
+                    <span className={styles.muted}>
+                      Configure uma regra padrão ativa para habilitar acúmulo e resgate desse cliente.
+                    </span>
+                  )}
                 </div>
                 {loyaltyRedemptions.length > 0 ? (
                   <DataTable

@@ -206,6 +206,7 @@ create table if not exists public.customers (
   clinic_id uuid not null references public.clinics(id) on delete cascade,
   full_name text not null,
   document text,
+  loyalty_rule_id uuid,
   email text,
   phone text,
   notes text,
@@ -218,6 +219,7 @@ create table if not exists public.customers (
 );
 
 create index if not exists customers_clinic_name_idx on public.customers (clinic_id, full_name);
+create index if not exists customers_clinic_loyalty_rule_idx on public.customers (clinic_id, loyalty_rule_id);
 
 create table if not exists public.pets (
   id uuid primary key default gen_random_uuid(),
@@ -744,17 +746,36 @@ on public.vaccinations (clinic_id, pet_id, status, next_due_date);
 
 create table if not exists public.loyalty_rules (
   id uuid primary key default gen_random_uuid(),
-  clinic_id uuid not null references public.clinics(id) on delete cascade unique,
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  name text not null,
   points_factor numeric(12,4) not null default 1 check (points_factor >= 0),
   package_multiplier numeric(12,4) not null default 1.2 check (package_multiplier >= 0),
   redeem_percent_cap numeric(5,2) not null default 20 check (redeem_percent_cap >= 0 and redeem_percent_cap <= 100),
   redeem_value_per_point numeric(12,4) not null default 0.01 check (redeem_value_per_point > 0),
   expiration_days integer not null default 365 check (expiration_days > 0),
   is_active boolean not null default true,
+  is_default boolean not null default false,
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (id, clinic_id)
 );
+
+create unique index if not exists loyalty_rules_clinic_name_idx
+on public.loyalty_rules (clinic_id, name);
+
+create unique index if not exists loyalty_rules_default_idx
+on public.loyalty_rules (clinic_id)
+where is_default;
+
+alter table public.customers
+  drop constraint if exists customers_loyalty_rule_clinic_fk;
+
+alter table public.customers
+  add constraint customers_loyalty_rule_clinic_fk
+    foreign key (loyalty_rule_id, clinic_id)
+    references public.loyalty_rules(id, clinic_id)
+    on delete set null;
 
 create table if not exists public.loyalty_accounts (
   id uuid primary key default gen_random_uuid(),
@@ -1281,6 +1302,112 @@ begin
 end;
 $$;
 
+create or replace function public.resolve_customer_loyalty_rule(
+  p_clinic_id uuid,
+  p_customer_id uuid
+)
+returns public.loyalty_rules
+language plpgsql
+stable
+set search_path = public
+as $$
+declare
+  v_assigned_rule_id uuid;
+  v_rule public.loyalty_rules%rowtype;
+begin
+  select loyalty_rule_id
+  into v_assigned_rule_id
+  from public.customers
+  where clinic_id = p_clinic_id
+    and id = p_customer_id
+  limit 1;
+
+  if v_assigned_rule_id is not null then
+    select *
+    into v_rule
+    from public.loyalty_rules
+    where clinic_id = p_clinic_id
+      and id = v_assigned_rule_id
+      and is_active = true
+    limit 1;
+
+    if found then
+      return v_rule;
+    end if;
+  end if;
+
+  select *
+  into v_rule
+  from public.loyalty_rules
+  where clinic_id = p_clinic_id
+    and is_default = true
+    and is_active = true
+  order by created_at asc
+  limit 1;
+
+  return v_rule;
+end;
+$$;
+
+create or replace function public.set_default_loyalty_rule(
+  p_rule_id uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_rule public.loyalty_rules%rowtype;
+  v_can_manage boolean;
+begin
+  if v_actor is null then
+    raise exception 'Autenticacao obrigatoria para definir regra padrao';
+  end if;
+
+  select *
+  into v_rule
+  from public.loyalty_rules
+  where id = p_rule_id
+  limit 1;
+
+  if not found then
+    raise exception 'Regra de fidelidade nao encontrada';
+  end if;
+
+  select exists (
+    select 1
+    from public.clinic_memberships cm
+    join public.role_permissions rp
+      on rp.role_id = cm.role_id
+    join public.permissions p
+      on p.id = rp.permission_id
+    where cm.clinic_id = v_rule.clinic_id
+      and cm.user_id = v_actor
+      and cm.status = 'active'
+      and p.code = 'loyalty.manage'
+  )
+  into v_can_manage;
+
+  if not v_can_manage then
+    raise exception 'Permissao negada para definir regra padrao';
+  end if;
+
+  if not v_rule.is_active then
+    raise exception 'A regra padrao precisa estar ativa';
+  end if;
+
+  update public.loyalty_rules
+  set
+    is_default = (id = v_rule.id),
+    updated_at = now()
+  where clinic_id = v_rule.clinic_id;
+
+  return v_rule.id;
+end;
+$$;
+
 create or replace function public.prepare_quote_conversion()
 returns trigger
 language plpgsql
@@ -1323,10 +1450,7 @@ begin
 
   select *
   into v_rules
-  from public.loyalty_rules
-  where clinic_id = new.clinic_id
-    and is_active = true
-  limit 1;
+  from public.resolve_customer_loyalty_rule(new.clinic_id, new.customer_id);
 
   if found then
     select exists (
@@ -1494,10 +1618,7 @@ begin
 
   select *
   into v_rule
-  from public.loyalty_rules
-  where clinic_id = v_quote.clinic_id
-    and is_active = true
-  limit 1;
+  from public.resolve_customer_loyalty_rule(v_quote.clinic_id, v_quote.customer_id);
 
   if not found then
     raise exception 'Regra de fidelidade não configurada para a clínica';
@@ -1531,7 +1652,7 @@ begin
   v_effective_discount := least(v_max_discount, v_requested_discount, v_quote.total);
 
   if v_effective_discount <= 0 then
-    raise exception 'No discount available for this redemption';
+    raise exception 'Nenhum desconto disponivel para este resgate';
   end if;
 
   v_points_to_use := ceil(v_effective_discount / v_rule.redeem_value_per_point)::integer;
@@ -1654,10 +1775,7 @@ begin
 
   select *
   into v_rule
-  from public.loyalty_rules
-  where clinic_id = v_customer.clinic_id
-    and is_active = true
-  limit 1;
+  from public.resolve_customer_loyalty_rule(v_customer.clinic_id, v_customer.id);
 
   if found then
     v_expires_at := now() + make_interval(days => v_rule.expiration_days);
@@ -1739,6 +1857,8 @@ $$;
 
 revoke all on function public.adjust_loyalty_points(uuid, integer, text) from public;
 grant execute on function public.adjust_loyalty_points(uuid, integer, text) to authenticated;
+revoke all on function public.set_default_loyalty_rule(uuid) from public;
+grant execute on function public.set_default_loyalty_rule(uuid) to authenticated;
 revoke all on function public.set_clinic_role_permission(uuid, uuid, text, boolean) from public;
 grant execute on function public.set_clinic_role_permission(uuid, uuid, text, boolean) to authenticated;
 
@@ -3480,5 +3600,3 @@ begin
   return new;
 end;
 $$;
-
-

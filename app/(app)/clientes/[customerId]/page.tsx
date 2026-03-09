@@ -48,6 +48,7 @@ export default async function ClienteProfilePage({ params }: ClienteProfilePageP
         "reports.read",
         "quotes.convert"
       ])}
+      canManageLoyalty={context.hasPermission("loyalty.manage")}
     />
   );
 }

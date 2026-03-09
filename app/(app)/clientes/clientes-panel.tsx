@@ -16,8 +16,16 @@ import {
   Select,
   Textarea
 } from "@/components/ui";
+import { loyaltyRuleAssignmentLabel, loyaltyRulePlaceholderLabel } from "@/lib/loyalty";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./clientes.module.css";
+
+interface LoyaltyRuleRow {
+  id: string;
+  name: string;
+  is_active: boolean;
+  is_default: boolean;
+}
 
 interface CustomerRow {
   id: string;
@@ -26,6 +34,7 @@ interface CustomerRow {
   email: string | null;
   phone: string | null;
   notes: string | null;
+  loyalty_rule_id: string | null;
   is_active: boolean;
   created_at: string;
   deleted_at: string | null;
@@ -35,6 +44,7 @@ interface ClientesPanelProps {
   clinicId: string;
   clinicName: string;
   currentUserId: string;
+  canManageLoyalty: boolean;
   canWriteCustomers: boolean;
 }
 
@@ -66,10 +76,12 @@ export function ClientesPanel({
   clinicId,
   clinicName,
   currentUserId,
+  canManageLoyalty,
   canWriteCustomers
 }: ClientesPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
+  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [processingCustomerId, setProcessingCustomerId] = useState<string | null>(null);
@@ -84,6 +96,7 @@ export function ClientesPanel({
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
+  const [customerLoyaltyRuleId, setCustomerLoyaltyRuleId] = useState("");
   const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
 
   function resetCustomerForm() {
@@ -93,13 +106,14 @@ export function ClientesPanel({
     setCustomerEmail("");
     setCustomerPhone("");
     setCustomerNotes("");
+    setCustomerLoyaltyRuleId("");
   }
 
   const loadData = useCallback(
     async (showRefreshState: boolean) => {
       if (!supabase) {
         setErrorMessage(
-          "Supabase não configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
+          "Supabase nao configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
         );
         setLoading(false);
         setRefreshing(false);
@@ -114,28 +128,41 @@ export function ClientesPanel({
 
       setErrorMessage(null);
 
-      const { data, error } = await supabase
-        .from("customers")
-        .select("id, full_name, document, email, phone, notes, is_active, created_at, deleted_at")
-        .eq("clinic_id", clinicId)
-        .order("created_at", { ascending: false })
-        .limit(500);
+      const [customersResult, loyaltyRulesResult] = await Promise.all([
+        supabase
+          .from("customers")
+          .select(
+            "id, full_name, document, email, phone, notes, loyalty_rule_id, is_active, created_at, deleted_at"
+          )
+          .eq("clinic_id", clinicId)
+          .order("created_at", { ascending: false })
+          .limit(500),
+        canManageLoyalty
+          ? supabase
+              .from("loyalty_rules")
+              .select("id, name, is_active, is_default")
+              .eq("clinic_id", clinicId)
+              .order("is_default", { ascending: false })
+              .order("name", { ascending: true })
+          : Promise.resolve({ data: [] as LoyaltyRuleRow[], error: null })
+      ]);
 
-      if (error) {
+      if (customersResult.error) {
         setCustomers([]);
         setErrorMessage(
-          "Não foi possível carregar os clientes. Verifique se você possui permissão para visualizar clientes."
+          "Nao foi possivel carregar os clientes. Verifique se voce possui permissao para visualizar clientes."
         );
         setLoading(false);
         setRefreshing(false);
         return;
       }
 
-      setCustomers((data ?? []) as CustomerRow[]);
+      setCustomers((customersResult.data ?? []) as CustomerRow[]);
+      setLoyaltyRules((loyaltyRulesResult.data ?? []) as LoyaltyRuleRow[]);
       setLoading(false);
       setRefreshing(false);
     },
-    [clinicId, supabase]
+    [canManageLoyalty, clinicId, supabase]
   );
 
   useEffect(() => {
@@ -171,6 +198,20 @@ export function ClientesPanel({
     [customers]
   );
 
+  const loyaltyRuleSelectOptions = useMemo(
+    () => [
+      {
+        value: "",
+        label: loyaltyRulePlaceholderLabel(loyaltyRules)
+      },
+      ...loyaltyRules.map((rule) => ({
+        value: rule.id,
+        label: rule.is_active ? rule.name : `${rule.name} (inativa)`
+      }))
+    ],
+    [loyaltyRules]
+  );
+
   function handleStartEditCustomer(customer: CustomerRow) {
     if (!canWriteCustomers) return;
     setEditingCustomerId(customer.id);
@@ -179,6 +220,7 @@ export function ClientesPanel({
     setCustomerEmail(customer.email ?? "");
     setCustomerPhone(customer.phone ?? "");
     setCustomerNotes(customer.notes ?? "");
+    setCustomerLoyaltyRuleId(customer.loyalty_rule_id ?? "");
   }
 
   async function handleCreateCustomer(event: FormEvent<HTMLFormElement>) {
@@ -187,13 +229,13 @@ export function ClientesPanel({
     setFeedbackMessage(null);
 
     if (!canWriteCustomers) {
-      setErrorMessage("Seu perfil não possui permissão para criar clientes.");
+      setErrorMessage("Seu perfil nao possui permissao para criar clientes.");
       return;
     }
 
     if (!supabase) {
       setErrorMessage(
-        "Supabase não configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
+        "Supabase nao configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
       );
       return;
     }
@@ -210,7 +252,8 @@ export function ClientesPanel({
       document: customerDocument.trim() || null,
       email: customerEmail.trim().toLowerCase() || null,
       phone: customerPhone.trim() || null,
-      notes: customerNotes.trim() || null
+      notes: customerNotes.trim() || null,
+      loyalty_rule_id: canManageLoyalty ? customerLoyaltyRuleId || null : null
     };
 
     let error: { message?: string } | null = null;
@@ -235,8 +278,8 @@ export function ClientesPanel({
     if (error) {
       setErrorMessage(
         editingCustomerId
-          ? "Não foi possível atualizar o cliente. Confira os dados e tente novamente."
-          : "Não foi possível criar o cliente. Confira os dados e tente novamente."
+          ? "Nao foi possivel atualizar o cliente. Confira os dados e tente novamente."
+          : "Nao foi possivel criar o cliente. Confira os dados e tente novamente."
       );
       return;
     }
@@ -268,7 +311,7 @@ export function ClientesPanel({
     setProcessingCustomerId(null);
 
     if (error) {
-      setErrorMessage("Não foi possível atualizar o status do cliente.");
+      setErrorMessage("Nao foi possivel atualizar o status do cliente.");
       return;
     }
 
@@ -320,7 +363,7 @@ export function ClientesPanel({
           description={
             editingCustomerId
               ? "Atualize os dados cadastrais do tutor selecionado."
-              : "Registre o tutor na base da clínica."
+              : "Registre o tutor na base da clinica."
           }
         />
         <CardBody>
@@ -328,7 +371,7 @@ export function ClientesPanel({
             <Input
               id="customer-name"
               label="Nome completo"
-              helpText="Nome do tutor responsável. Use o nome civil para facilitar busca e documentos."
+              helpText="Nome do tutor responsavel. Use o nome civil para facilitar busca e documentos."
               value={customerName}
               onChange={(event) => setCustomerName(event.target.value)}
               placeholder="Ex.: Ana Pereira"
@@ -337,7 +380,7 @@ export function ClientesPanel({
             <Input
               id="customer-document"
               label="CPF"
-              helpText="CPF do tutor para cadastro, faturamento e deduplicação."
+              helpText="CPF do tutor para cadastro, faturamento e deduplicacao."
               mask="cpf"
               value={customerDocument}
               onChange={(event) => setCustomerDocument(event.target.value)}
@@ -347,7 +390,7 @@ export function ClientesPanel({
               id="customer-phone"
               type="tel"
               label="Telefone"
-              helpText="Contato principal para confirmações, lembretes e retorno da equipe."
+              helpText="Contato principal para confirmacoes, lembretes e retorno da equipe."
               mask="phone"
               value={customerPhone}
               onChange={(event) => setCustomerPhone(event.target.value)}
@@ -357,19 +400,29 @@ export function ClientesPanel({
               id="customer-email"
               type="email"
               label="E-mail"
-              helpText="Canal alternativo de contato para envio de informações e histórico."
+              helpText="Canal alternativo de contato para envio de informacoes e historico."
               value={customerEmail}
               onChange={(event) => setCustomerEmail(event.target.value)}
               placeholder="cliente@email.com"
             />
+            {canManageLoyalty ? (
+              <Select
+                id="customer-loyalty-rule"
+                label="Regra de fidelidade"
+                helpText="Deixe vazio para usar a regra padrao da clinica ou escolha uma regra especifica para este cliente."
+                value={customerLoyaltyRuleId}
+                onChange={(event) => setCustomerLoyaltyRuleId(event.target.value)}
+                options={loyaltyRuleSelectOptions}
+              />
+            ) : null}
             <Textarea
               id="customer-notes"
-              label="Observações"
-              helpText="Alergias do tutor, preferências de atendimento, restrições de contato e contexto relevante."
+              label="Observacoes"
+              helpText="Preferencias de atendimento, restricoes de contato e contexto relevante."
               className={styles.textarea}
               value={customerNotes}
               onChange={(event) => setCustomerNotes(event.target.value)}
-              placeholder="Informações adicionais do cliente"
+              placeholder="Informacoes adicionais do cliente"
               rows={3}
             />
             <div className={styles.formActions}>
@@ -378,7 +431,7 @@ export function ClientesPanel({
                 {submittingCustomer
                   ? "Salvando..."
                   : editingCustomerId
-                    ? "Salvar alterações"
+                    ? "Salvar alteracoes"
                     : "Criar cliente"}
               </Button>
               {editingCustomerId ? (
@@ -388,11 +441,11 @@ export function ClientesPanel({
                   onClick={resetCustomerForm}
                   disabled={submittingCustomer}
                 >
-                  Cancelar edição
+                  Cancelar edicao
                 </Button>
               ) : null}
               {!canWriteCustomers ? (
-                <span className={styles.muted}>Sem permissão `customers.write`</span>
+                <span className={styles.muted}>Sem permissao `customers.write`</span>
               ) : null}
             </div>
           </form>
@@ -404,96 +457,103 @@ export function ClientesPanel({
         description="Use filtros para localizar e manter o status cadastral."
         storageKey="clientes.base"
       >
-          <div className={styles.filtersGrid}>
-            <Input
-              id="customers-search"
-              label="Buscar cliente"
-              helpText="Filtre por nome, telefone, e-mail ou CPF."
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Nome, telefone, e-mail ou CPF"
-            />
-            <Select
-              id="customers-status"
-              label="Status"
-              helpText="Mostra todos os clientes ou somente ativos/inativos."
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              options={[
-                { value: "todos", label: "Todos" },
-                { value: "ativos", label: "Ativos" },
-                { value: "inativos", label: "Inativos" }
-              ]}
-            />
-          </div>
-
-          <DataTable
-            data={filteredCustomers}
-            totalLabel={`${filteredCustomers.length} cliente(s) listado(s)`}
-            emptyMessage={loading ? "Carregando clientes..." : "Nenhum cliente encontrado."}
-            columns={[
-              {
-                key: "full_name",
-                header: "Cliente",
-                render: (row) => (
-                  <div className={styles.entityCell}>
-                    <strong>{row.full_name}</strong>
-                    <span>{customerContactLabel(row)}</span>
-                  </div>
-                )
-              },
-              {
-                key: "document",
-                header: "CPF",
-                render: (row) => row.document || "-"
-              },
-              {
-                key: "is_active",
-                header: "Status",
-                render: (row) => (
-                  <Badge variant={statusVariant(row.is_active)}>{statusLabel(row.is_active)}</Badge>
-                )
-              },
-              {
-                key: "created_at",
-                header: "Criado em",
-                render: (row) => formatDateTime(row.created_at)
-              },
-              {
-                key: "id",
-                header: "Ações",
-                render: (row) => (
-                  <div className={styles.actionsInline}>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleStartEditCustomer(row)}
-                      disabled={!canWriteCustomers || processingCustomerId === row.id || loading}
-                    >
-                      Editar
-                    </Button>
-                    <Link href={`/clientes/${row.id}`} className="ui-button secondary sm">
-                      Ver perfil
-                    </Link>
-                    <Button
-                      type="button"
-                      variant={row.is_active ? "danger" : "secondary"}
-                      size="sm"
-                      onClick={() => void toggleCustomerStatus(row)}
-                      disabled={
-                        !canWriteCustomers || processingCustomerId === row.id || loading
-                      }
-                    >
-                      {row.is_active ? "Inativar" : "Reativar"}
-                    </Button>
-                  </div>
-                )
-              }
+        <div className={styles.filtersGrid}>
+          <Input
+            id="customers-search"
+            label="Buscar cliente"
+            helpText="Filtre por nome, telefone, e-mail ou CPF."
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="Nome, telefone, e-mail ou CPF"
+          />
+          <Select
+            id="customers-status"
+            label="Status"
+            helpText="Mostra todos os clientes ou somente ativos/inativos."
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            options={[
+              { value: "todos", label: "Todos" },
+              { value: "ativos", label: "Ativos" },
+              { value: "inativos", label: "Inativos" }
             ]}
           />
+        </div>
+
+        <DataTable
+          data={filteredCustomers}
+          totalLabel={`${filteredCustomers.length} cliente(s) listado(s)`}
+          emptyMessage={loading ? "Carregando clientes..." : "Nenhum cliente encontrado."}
+          columns={[
+            {
+              key: "full_name",
+              header: "Cliente",
+              render: (row) => (
+                <div className={styles.entityCell}>
+                  <strong>{row.full_name}</strong>
+                  <span>{customerContactLabel(row)}</span>
+                </div>
+              )
+            },
+            {
+              key: "document",
+              header: "CPF",
+              render: (row) => row.document || "-"
+            },
+            ...(canManageLoyalty
+              ? [
+                  {
+                    key: "loyalty_rule_id" as const,
+                    header: "Fidelidade",
+                    render: (row: CustomerRow) =>
+                      loyaltyRuleAssignmentLabel(row.loyalty_rule_id, loyaltyRules)
+                  }
+                ]
+              : []),
+            {
+              key: "is_active",
+              header: "Status",
+              render: (row) => (
+                <Badge variant={statusVariant(row.is_active)}>{statusLabel(row.is_active)}</Badge>
+              )
+            },
+            {
+              key: "created_at",
+              header: "Criado em",
+              render: (row) => formatDateTime(row.created_at)
+            },
+            {
+              key: "id",
+              header: "Acoes",
+              render: (row) => (
+                <div className={styles.actionsInline}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleStartEditCustomer(row)}
+                    disabled={!canWriteCustomers || processingCustomerId === row.id || loading}
+                  >
+                    Editar
+                  </Button>
+                  <Link href={`/clientes/${row.id}`} className="ui-button secondary sm">
+                    Ver perfil
+                  </Link>
+                  <Button
+                    type="button"
+                    variant={row.is_active ? "danger" : "secondary"}
+                    size="sm"
+                    onClick={() => void toggleCustomerStatus(row)}
+                    disabled={!canWriteCustomers || processingCustomerId === row.id || loading}
+                  >
+                    {row.is_active ? "Inativar" : "Reativar"}
+                  </Button>
+                </div>
+              )
+            }
+          ]}
+        />
       </CollapsibleCardSection>
     </div>
   );
 }
-
