@@ -1345,7 +1345,7 @@ Status: ${event.statusLabel}`,
                           onClick={() => openCreateForDay(dayKey)}
                           aria-label={`Novo agendamento em ${dayKey}`}
                           disabled={!canWriteAgenda}
-                          title={canWriteAgenda ? "Novo agendamento" : "Sem permiss�o para criar agendamento"}
+                          title={canWriteAgenda ? "Novo agendamento" : "Sem permissão para criar agendamento"}
                         >
                           +
                         </button>
@@ -1355,7 +1355,7 @@ Status: ${event.statusLabel}`,
                     <div className={styles.dayContent}>
                       {previews.length === 0 ? (
                         <span className={styles.dayEmptyText}>
-                          {isCurrentMonth ? "Sem eventos" : "Fora do m�s"}
+                          {isCurrentMonth ? "Sem eventos" : "Fora do mês"}
                         </span>
                       ) : (
                         previews.map((preview) => (
@@ -1412,7 +1412,7 @@ Status: ${event.statusLabel}`,
           <div className={styles.dayEvents}>
             {selectedDateEvents.length === 0 ? (
               <p className={styles.emptyText}>
-                {loading ? "Carregando eventos..." : "N�o h� eventos para o dia selecionado."}
+                {loading ? "Carregando eventos..." : "Não há eventos para o dia selecionado."}
               </p>
             ) : (
               selectedDateEvents.map((event) => (
@@ -1494,7 +1494,7 @@ Status: ${event.statusLabel}`,
                       onClick={() => void handleSaveAppointmentDetails()}
                       disabled={savingAppointment}
                     >
-                      {savingAppointment ? "Salvando..." : "Salvar altera��es"}
+                      {savingAppointment ? "Salvando..." : "Salvar alterações"}
                     </Button>
                   </>
                 ) : (
@@ -1544,11 +1544,11 @@ Status: ${event.statusLabel}`,
               </article>
               <article className={styles.detailInfoCard}>
                 <span>Tutor</span>
-                <strong>{activeEvent.customerName ?? "N�o informado"}</strong>
+                <strong>{activeEvent.customerName ?? "Não informado"}</strong>
               </article>
               <article className={styles.detailInfoCard}>
                 <span>Pet</span>
-                <strong>{activeEvent.petName ?? "N�o informado"}</strong>
+                <strong>{activeEvent.petName ?? "Não informado"}</strong>
               </article>
               {activeEvent.appointmentType ? (
                 <article className={styles.detailInfoCard}>

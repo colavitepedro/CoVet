@@ -101,7 +101,7 @@ function typeLabel(type: AppointmentType) {
 function statusLabel(status: AppointmentStatus | null) {
   if (status === "scheduled") return "Agendado";
   if (status === "in_progress") return "Em atendimento";
-  if (status === "completed") return "Conclu�do";
+  if (status === "completed") return "Concluído";
   if (status === "cancelled") return "Cancelado";
   return "-";
 }
@@ -590,7 +590,7 @@ export function AtendimentosPanel({
               noResultsText={
                 canReadCustomers
                   ? "Nenhum tutor encontrado"
-                  : "Sem permiss??o para ler clientes"
+                  : "Sem permissão para ler clientes"
               }
               required
             />
@@ -720,9 +720,9 @@ export function AtendimentosPanel({
                 key: "pet_id",
                 header: "Paciente",
                 render: (row) => {
-                  const pet = firstRelationItem(row.pets)?.name ?? "Pet n�o encontrado";
+                  const pet = firstRelationItem(row.pets)?.name ?? "Pet não encontrado";
                   const tutor =
-                    firstRelationItem(row.customers)?.full_name ?? "Tutor n�o encontrado";
+                    firstRelationItem(row.customers)?.full_name ?? "Tutor não encontrado";
                   return (
                     <div className={styles.entityCell}>
                       <strong>{pet}</strong>
@@ -848,8 +848,8 @@ export function AtendimentosPanel({
         title="Prontuário e rastreabilidade"
         description={
           selectedAppointment
-            ? `Hist???rico cl???nico e de status do atendimento de ${firstRelationItem(selectedAppointment.pets)?.name ?? "pet"}.`
-            : "Selecione um atendimento para visualizar prontu??rio e hist??rico."
+            ? `Histórico clínico e de status do atendimento de ${firstRelationItem(selectedAppointment.pets)?.name ?? "pet"}.`
+            : "Selecione um atendimento para visualizar prontuário e histórico."
         }
         storageKey="atendimentos.prontuario"
       >
@@ -889,8 +889,8 @@ export function AtendimentosPanel({
             totalLabel={`${clinicalNotes.length} nota(s) clínica(s) listada(s)`}
             emptyMessage={
               notesLoading
-                ? "Carregando prontu??rio..."
-                : "Sem registros cl??nicos para o atendimento selecionado."
+                ? "Carregando prontuário..."
+                : "Sem registros clínicos para o atendimento selecionado."
             }
             columns={[
               {
@@ -921,7 +921,7 @@ export function AtendimentosPanel({
             totalLabel={`${statusHistory.length} evento(s) listado(s)`}
             emptyMessage={
               historyLoading
-                ? "Carregando hist??rico..."
+                ? "Carregando histórico..."
                 : "Sem eventos de rastreabilidade para o atendimento selecionado."
             }
             columns={[

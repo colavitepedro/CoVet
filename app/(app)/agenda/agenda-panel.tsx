@@ -37,6 +37,7 @@ import {
 } from "@/lib/catalog";
 import {
   formatPackageBalanceSummary,
+  formatPackageQuantity,
   formatPackageItemBalanceLabel,
   groupCustomerPackageBalances,
   packageDisplayName,
@@ -95,6 +96,13 @@ interface AppointmentRow extends GroomingAppointmentFields {
   package_item_id: string | null;
   package_item_label: string | null;
   package_usage_quantity: number | string | null;
+  package_usage_items:
+    | Array<{
+        packageItemId?: string | null;
+        packageItemLabel?: string | null;
+        quantity?: number | string | null;
+      }>
+    | null;
   financial_quote_id: string | null;
   follow_up_of_appointment_id: string | null;
   created_at: string;
@@ -145,8 +153,22 @@ interface GroomingCatalogItem {
   grooming_service_kind: GroomingCatalogKind | null;
 }
 
-const APPOINTMENT_SELECT_BASE =
+interface AppointmentPackageUsageItem {
+  packageItemId: string;
+  packageItemLabel: string | null;
+  quantity: number;
+}
+
+interface PackageUsageSelection {
+  id: string;
+  packageItemId: string;
+  quantity: string;
+}
+
+const APPOINTMENT_SELECT_BASE_LEGACY =
   "id, customer_id, pet_id, professional_id, appointment_type, scheduled_start, scheduled_end, status, cancellation_reason, notes, billing_mode, service_catalog_item_id, service_label, service_unit_price, customer_package_id, package_item_id, package_item_label, package_usage_quantity, financial_quote_id, follow_up_of_appointment_id, created_at, customers(full_name), pets!appointments_pet_clinic_fk(name)";
+const APPOINTMENT_SELECT_BASE = `${APPOINTMENT_SELECT_BASE_LEGACY}, package_usage_items`;
+const APPOINTMENT_SELECT_WITH_GROOMING_LEGACY_WORKFLOW = `${APPOINTMENT_SELECT_BASE_LEGACY}, grooming_service_mode, grooming_bath_catalog_item_id, grooming_bath_label, grooming_bath_price, grooming_trim_catalog_item_id, grooming_trim_label, grooming_trim_price`;
 const APPOINTMENT_SELECT_WITH_GROOMING = `${APPOINTMENT_SELECT_BASE}, grooming_service_mode, grooming_bath_catalog_item_id, grooming_bath_label, grooming_bath_price, grooming_trim_catalog_item_id, grooming_trim_label, grooming_trim_price`;
 const GROOMING_STRUCTURED_COLUMNS = [
   "grooming_service_mode",
@@ -166,6 +188,7 @@ const APPOINTMENT_WORKFLOW_COLUMNS = [
   "package_item_id",
   "package_item_label",
   "package_usage_quantity",
+  "package_usage_items",
   "financial_quote_id",
   "follow_up_of_appointment_id"
 ];
@@ -368,10 +391,10 @@ function appointmentRouteForType(type: AppointmentType) {
 function statusLabel(status: AppointmentStatus, moduleVariant: AgendaModuleVariant = "agenda") {
   if (status === "scheduled") return "Agendado";
   if (status === "in_progress") {
-    return moduleVariant === "grooming" ? "Em execu��o" : "Em atendimento";
+    return moduleVariant === "grooming" ? "Em execução" : "Em atendimento";
   }
   if (status === "completed") {
-    return moduleVariant === "grooming" ? "Finalizado" : "Conclu�do";
+    return moduleVariant === "grooming" ? "Finalizado" : "Concluído";
   }
   return "Cancelado";
 }
@@ -719,32 +742,34 @@ export function AgendaPanel({
       else setLoading(true);
       setErrorMessage(null);
 
-      let appointmentsPromise = supabase
-        .from("appointments")
-        .select(APPOINTMENT_SELECT_WITH_GROOMING)
-        .eq("clinic_id", clinicId)
-        .order("scheduled_start", { ascending: true })
-        .limit(1200);
-
-      if (moduleConfig.fixedType) {
-        appointmentsPromise = appointmentsPromise.eq("appointment_type", moduleConfig.fixedType);
-      }
-
-      let appointmentsResult = await appointmentsPromise;
-
-      if (isMissingColumnError(appointmentsResult.error, GROOMING_STRUCTURED_COLUMNS)) {
-        let fallbackQuery = supabase
+      const runAppointmentsQuery = (selectClause: string) => {
+        let query = supabase
           .from("appointments")
-          .select(APPOINTMENT_SELECT_BASE)
+          .select(selectClause)
           .eq("clinic_id", clinicId)
           .order("scheduled_start", { ascending: true })
           .limit(1200);
 
         if (moduleConfig.fixedType) {
-          fallbackQuery = fallbackQuery.eq("appointment_type", moduleConfig.fixedType);
+          query = query.eq("appointment_type", moduleConfig.fixedType);
         }
 
-        appointmentsResult = await fallbackQuery;
+        return query;
+      };
+
+      const selectFallbacks = [
+        APPOINTMENT_SELECT_WITH_GROOMING,
+        APPOINTMENT_SELECT_WITH_GROOMING_LEGACY_WORKFLOW,
+        APPOINTMENT_SELECT_BASE,
+        APPOINTMENT_SELECT_BASE_LEGACY
+      ];
+
+      let appointmentsResult = await runAppointmentsQuery(selectFallbacks[0]);
+      for (const selectClause of selectFallbacks.slice(1)) {
+        if (!isMissingColumnError(appointmentsResult.error)) {
+          break;
+        }
+        appointmentsResult = await runAppointmentsQuery(selectClause);
       }
 
       if (requestId !== requestIdRef.current) {
@@ -1072,8 +1097,8 @@ export function AgendaPanel({
       const endDate = parseDate(appointment.scheduled_end);
       if (!startDate || !endDate) return [];
 
-      const customerName = firstRelationItem(appointment.customers)?.full_name ?? "Tutor n�o informado";
-      const petName = firstRelationItem(appointment.pets)?.name ?? "Pet n�o informado";
+      const customerName = firstRelationItem(appointment.customers)?.full_name ?? "Tutor não informado";
+      const petName = firstRelationItem(appointment.pets)?.name ?? "Pet não informado";
       const queueName = queueLabel(appointment.appointment_type);
       const professionalName = shortProfessional(appointment.professional_id);
       const typeName = typeLabel(appointment.appointment_type);
@@ -1269,7 +1294,7 @@ export function AgendaPanel({
     if (dateFilter === "month") return "Este mês";
     if (dateFilter === "specific") {
       const selected = fromDateKey(selectedDate);
-      return selected ? toLongDateLabel(selected) : "Data espec�fica";
+      return selected ? toLongDateLabel(selected) : "Data específica";
     }
     return "Todos os períodos";
   }, [dateFilter, selectedDate]);
@@ -1287,7 +1312,7 @@ export function AgendaPanel({
         statusLabel(appointment.status, moduleConfig.variant),
         [
           ...groomingSummaryLines(appointment.groomingMeta),
-          appointment.displayNotes ? `Observa��es: ${appointment.displayNotes}` : null
+          appointment.displayNotes ? `Observações: ${appointment.displayNotes}` : null
         ]
           .filter((item): item is string => Boolean(item))
           .join(" | "),
@@ -1460,7 +1485,7 @@ export function AgendaPanel({
           `Profissional: ${appointment.professionalName}`,
           `Status: ${statusLabel(appointment.status, moduleConfig.variant)}`,
           ...groomingSummaryLines(appointment.groomingMeta),
-            appointment.displayNotes ? `Observa��es: ${appointment.displayNotes}` : null,
+            appointment.displayNotes ? `Observações: ${appointment.displayNotes}` : null,
           appointment.cancellation_reason ? `Motivo do cancelamento: ${appointment.cancellation_reason}` : null
         ]
           .filter((item): item is string => Boolean(item))
@@ -1515,7 +1540,7 @@ export function AgendaPanel({
           statusLabel(appointment.status, moduleConfig.variant),
           [
             ...groomingSummaryLines(appointment.groomingMeta),
-            appointment.displayNotes ? `Observa��es: ${appointment.displayNotes}` : null,
+            appointment.displayNotes ? `Observações: ${appointment.displayNotes}` : null,
             appointment.cancellation_reason
               ? `Motivo do cancelamento: ${appointment.cancellation_reason}`
               : null
@@ -1937,11 +1962,11 @@ export function AgendaPanel({
         disabled={!hasPricing || isProcessing || creatingQuoteId === row.id}
         title={
           hasPricing
-            ? "Gerar rascunho de or�amento com os servi�os deste atendimento"
-            : "Defina os servi�os de banho e tosa para gerar o or�amento"
+            ? "Gerar rascunho de orçamento com os serviços deste atendimento"
+            : "Defina os serviços de banho e tosa para gerar o orçamento"
         }
       >
-        <Scissors size={13} /> {creatingQuoteId === row.id ? "Gerando..." : "Or�amento"}
+        <Scissors size={13} /> {creatingQuoteId === row.id ? "Gerando..." : "Orçamento"}
       </Button>
     );
   }
@@ -2051,7 +2076,7 @@ export function AgendaPanel({
             <span className={styles.groomingTotal}>{formatCurrency(row.groomingMeta.total)}</span>
           </div>
         ) : null}
-        {row.billingSummary ? <p className={styles.cardInfo}>Cobran�a: {row.billingSummary}</p> : null}
+        {row.billingSummary ? <p className={styles.cardInfo}>Cobrança: {row.billingSummary}</p> : null}
         {row.follow_up_of_appointment_id ? (
           <p className={styles.cardInfo}>Retorno vinculado a um atendimento anterior.</p>
         ) : null}
@@ -2414,7 +2439,7 @@ export function AgendaPanel({
             noResultsText={
               canReadCustomers
                 ? "Nenhum tutor encontrado"
-                : "Sem permiss�o para ler clientes"
+                : "Sem permissão para ler clientes"
             }
           />
           <AutocompleteSelect
@@ -2470,18 +2495,18 @@ export function AgendaPanel({
             </div>
             <Select
               id="agenda-create-billing-mode"
-              label={moduleVariant === "grooming" ? "Como lan�ar o banho e tosa" : "Como lan�ar"}
+              label={moduleVariant === "grooming" ? "Como lançar o banho e tosa" : "Como lançar"}
               value={billingMode}
               onChange={(event) => setBillingMode(event.target.value as AppointmentBillingMode)}
               options={
                 moduleVariant === "grooming"
                   ? [
-                      { value: "grooming", label: "Lan�ar no financeiro" },
+                      { value: "grooming", label: "Lançar no financeiro" },
                       { value: "package", label: "Consumir de pacote" }
                     ]
                   : [
-                      { value: "none", label: "Sem cobran�a autom�tica" },
-                      { value: "service", label: "Servi�o avulso" },
+                      { value: "none", label: "Sem cobrança automática" },
+                      { value: "service", label: "Serviço avulso" },
                       { value: "package", label: "Consumir de pacote" }
                     ]
               }
@@ -2553,7 +2578,7 @@ export function AgendaPanel({
                         ...groupedPackageBalances.map((group) => ({
                           value: group.customerPackageId,
                           label: group.petName
-                            ? `${packageDisplayName(group)} � ${group.petName}`
+                            ? `${packageDisplayName(group)} • ${group.petName}`
                             : packageDisplayName(group)
                         }))
                       ]}
@@ -2687,7 +2712,7 @@ export function AgendaPanel({
                 <aside className={styles.groomingSummaryCard}>
                   <div className={styles.groomingSummaryTop}>
                     <span className={styles.groomingSummaryLabel}>Resumo</span>
-                    <strong>{groomingMode ? groomingModeLabel(groomingMode) : "Sem composi��o definida"}</strong>
+                    <strong>{groomingMode ? groomingModeLabel(groomingMode) : "Sem composição definida"}</strong>
                   </div>
                   <div className={styles.groomingSummaryBox}>
                     {groomingMode ? (

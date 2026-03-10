@@ -143,7 +143,7 @@ function formatCurrency(value: number) {
 }
 
 function kindLabel(kind: CatalogKind) {
-  return kind === "product" ? "Produto" : "Servi�o";
+  return kind === "product" ? "Produto" : "Serviço";
 }
 
 function rewardTypeLabel(type: RewardType) {
@@ -597,8 +597,8 @@ export function CatalogoPanel({
     if (error) {
       setErrorMessage(
         editingCatalogItemId
-          ? "N??o foi poss??vel atualizar item de cat??logo."
-          : "N??o foi poss??vel criar item de cat??logo."
+          ? "Não foi possível atualizar item de catálogo."
+          : "Não foi possível criar item de catálogo."
       );
       return;
     }
@@ -740,8 +740,8 @@ export function CatalogoPanel({
     if (error) {
       setErrorMessage(
         editingPackageId
-          ? "N�o foi poss�vel atualizar o pacote."
-          : "N�o foi poss�vel criar pacote."
+          ? "Não foi possível atualizar o pacote."
+          : "Não foi possível criar pacote."
       );
       return;
     }
@@ -838,8 +838,8 @@ export function CatalogoPanel({
     if (error) {
       setErrorMessage(
         editingPackageItemId
-          ? "N�o foi poss�vel salvar o item do pacote."
-          : "N�o foi poss�vel adicionar item ao pacote."
+          ? "Não foi possível salvar o item do pacote."
+          : "Não foi possível adicionar item ao pacote."
       );
       return;
     }
@@ -853,7 +853,7 @@ export function CatalogoPanel({
     }
 
     resetPackageItemForm(true);
-    setSuccessMessage(editingPackageItemId ? "Item do pacote atualizado." : "Item inclu�do no pacote.");
+    setSuccessMessage(editingPackageItemId ? "Item do pacote atualizado." : "Item incluído no pacote.");
     await loadData(true);
   }
 
@@ -1236,11 +1236,11 @@ export function CatalogoPanel({
 
       {tab === "catalogo" ? (
         <CollapsibleCardSection
-            title={editingCatalogItemId ? "Editar item de cat�logo" : "Cat�logo"}
+            title={editingCatalogItemId ? "Editar item de catálogo" : "Catálogo"}
             description={
               editingCatalogItemId
-                ? "Atualize produto/servi??o selecionado."
-                : "Cadastro de produtos e servi??os."
+                ? "Atualize produto/serviço selecionado."
+                : "Cadastro de produtos e serviços."
             }
             storageKey="catalogo.base"
         >
@@ -1312,8 +1312,8 @@ export function CatalogoPanel({
                 label={editingCatalogItemId ? "Estoque atual" : "Estoque inicial"}
                 helpText={
                   editingCatalogItemId
-                    ? "Quantidade atual dispon??vel (apenas para produto com estoque controlado)."
-                    : "Quantidade dispon??vel no momento do cadastro (apenas para produto com estoque controlado)."
+                    ? "Quantidade atual disponível (apenas para produto com estoque controlado)."
+                    : "Quantidade disponível no momento do cadastro (apenas para produto com estoque controlado)."
                 }
                 value={itemInitialStock}
                 onChange={(e) => setItemInitialStock(e.target.value)}
@@ -1330,7 +1330,7 @@ export function CatalogoPanel({
               </label>
               <div className={styles.formActions}>
                 <Button type="submit" disabled={!canManageCatalog}>
-                  {editingCatalogItemId ? "Salvar altera��es" : "Criar item"}
+                  {editingCatalogItemId ? "Salvar alterações" : "Criar item"}
                 </Button>
                 {editingCatalogItemId ? (
                   <Button type="button" variant="secondary" onClick={resetCatalogForm}>
@@ -1374,7 +1374,7 @@ export function CatalogoPanel({
                   key: "current_stock",
                   header: "Estoque",
                   render: (row) =>
-                    row.track_stock ? `${toNumber(row.current_stock)} ${row.unit}` : "N�o controlado"
+                    row.track_stock ? `${toNumber(row.current_stock)} ${row.unit}` : "Não controlado"
                 },
                 {
                   key: "is_active",
@@ -1457,7 +1457,7 @@ export function CatalogoPanel({
             <DataTable data={packageRows} totalLabel={`${packageRows.length} pacote(s)`} emptyMessage={loading ? "Carregando..." : "Nenhum pacote."} columns={[
               { key: "name", header: "Pacote", render: (row) => `${row.name}${row.code ? ` (${row.code})` : ""}` },
               { key: "items_count", header: "Itens" },
-              { key: "fixed_points_bonus", header: "B�nus", render: (row) => String(row.fixed_points_bonus ?? 0) },
+              { key: "fixed_points_bonus", header: "Bônus", render: (row) => String(row.fixed_points_bonus ?? 0) },
               { key: "total_price", header: "Total", render: (row) => formatCurrency(toNumber(row.total_price)) },
               { key: "is_active", header: "Status", render: (row) => <Badge variant={row.is_active ? "green" : "red"}>{row.is_active ? "Ativo" : "Inativo"}</Badge> },
               {
@@ -1591,7 +1591,7 @@ export function CatalogoPanel({
               </article>
               <article className={styles.summaryCard}>
                 <p className={styles.summaryLabel}>Regra padrão</p>
-                <p className={styles.summaryValue}>{defaultLoyaltyRule?.name ?? "N�o definida"}</p>
+                <p className={styles.summaryValue}>{defaultLoyaltyRule?.name ?? "Não definida"}</p>
               </article>
             </div>
             <DataTable
@@ -1629,7 +1629,7 @@ export function CatalogoPanel({
                       <Badge variant={row.is_active ? "green" : "red"}>
                         {row.is_active ? "Ativa" : "Inativa"}
                       </Badge>
-                      {row.is_default ? <Badge variant="blue">Padr�o</Badge> : null}
+                      {row.is_default ? <Badge variant="blue">Padrão</Badge> : null}
                     </div>
                   )
                 },

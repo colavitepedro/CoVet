@@ -20,12 +20,15 @@ export function isMissingColumnError(
     return false;
   }
 
-  if (error.code === "42703") {
+  if (error.code === "42703" || error.code === "PGRST204") {
     return true;
   }
 
   const haystack = normalizeErrorText(error);
-  if (!haystack.includes("column") || !haystack.includes("does not exist")) {
+  const isMissingByMessage =
+    (haystack.includes("column") && haystack.includes("does not exist")) ||
+    (haystack.includes("could not find") && haystack.includes("column"));
+  if (!isMissingByMessage) {
     return false;
   }
 

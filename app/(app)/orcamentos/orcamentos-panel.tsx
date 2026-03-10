@@ -1929,14 +1929,14 @@ export function OrcamentosPanel({
 
     let feedback =
       channel === "whatsapp"
-        ? "Or?amento encaminhado para WhatsApp."
-        : "Or?amento encaminhado para e-mail.";
+        ? "Orçamento encaminhado para WhatsApp."
+        : "Orçamento encaminhado para e-mail.";
 
     try {
       if (channel === "whatsapp") {
         const waPhone = normalizeWhatsappPhone(recipient);
         if (waPhone.length < 12) {
-          setErrorMessage("Telefone do cliente inv?lido para WhatsApp.");
+          setErrorMessage("Telefone do cliente inválido para WhatsApp.");
           return;
         }
 
@@ -1998,7 +1998,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
             }
           } catch (error) {
             console.error(error);
-            setErrorMessage("N?o foi poss?vel preparar o PDF para o WhatsApp.");
+            setErrorMessage("Não foi possível preparar o PDF para o WhatsApp.");
             return;
           }
         } else {
@@ -2024,9 +2024,9 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
               "noopener,noreferrer"
             );
             feedback =
-              "Envio autom?tico indispon?vel. O WhatsApp Web foi aberto com a mensagem pronta para envio manual.";
+              "Envio automático indisponível. O WhatsApp Web foi aberto com a mensagem pronta para envio manual.";
           } else {
-            feedback = result?.message ?? "Or?amento encaminhado para WhatsApp.";
+            feedback = result?.message ?? "Orçamento encaminhado para WhatsApp.";
             await loadSelectedQuoteDetails();
           }
         }
@@ -2047,11 +2047,11 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
           | null;
 
         if (!response.ok) {
-          setErrorMessage(result?.error ?? "N?o foi poss?vel enviar o or?amento por e-mail.");
+          setErrorMessage(result?.error ?? "Não foi possível enviar o orçamento por e-mail.");
           return;
         }
 
-        feedback = result?.message ?? "Or?amento encaminhado para e-mail.";
+        feedback = result?.message ?? "Orçamento encaminhado para e-mail.";
         await loadSelectedQuoteDetails();
       }
 
