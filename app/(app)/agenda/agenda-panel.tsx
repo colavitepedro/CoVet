@@ -616,6 +616,65 @@ function formatCurrency(value: number) {
   }).format(value);
 }
 
+function createPackageUsageSelection(id: number): PackageUsageSelection {
+  return {
+    id: `package-usage-${id}`,
+    packageItemId: "",
+    quantity: "1"
+  };
+}
+
+function normalizePackageUsageItems(appointment: Pick<
+  AppointmentRow,
+  "package_usage_items" | "package_item_id" | "package_item_label" | "package_usage_quantity"
+>): AppointmentPackageUsageItem[] {
+  if (Array.isArray(appointment.package_usage_items) && appointment.package_usage_items.length > 0) {
+    return appointment.package_usage_items.flatMap((item) => {
+      const packageItemId = typeof item?.packageItemId === "string" ? item.packageItemId.trim() : "";
+      if (!packageItemId) {
+        return [];
+      }
+
+      const quantity = toNumber(item?.quantity);
+      if (quantity <= 0) {
+        return [];
+      }
+
+      return [
+        {
+          packageItemId,
+          packageItemLabel:
+            typeof item?.packageItemLabel === "string" && item.packageItemLabel.trim()
+              ? item.packageItemLabel.trim()
+              : null,
+          quantity
+        } satisfies AppointmentPackageUsageItem
+      ];
+    });
+  }
+
+  if (!appointment.package_item_id) {
+    return [];
+  }
+
+  return [
+    {
+      packageItemId: appointment.package_item_id,
+      packageItemLabel: appointment.package_item_label,
+      quantity: toNumber(appointment.package_usage_quantity) || 1
+    }
+  ];
+}
+
+function formatPackageUsageSummary(items: AppointmentPackageUsageItem[]) {
+  return items
+    .map((item) => {
+      const label = item.packageItemLabel?.trim() || "Item do pacote";
+      return `${label} (${formatPackageQuantity(item.quantity)})`;
+    })
+    .join(" | ");
+}
+
 function groomingSummaryLines(meta: GroomingServiceMeta | null) {
   if (!meta || meta.selections.length === 0) {
     return [];
@@ -665,6 +724,7 @@ export function AgendaPanel({
   const groomingServiceCacheRef = useRef<Map<string, GroomingCatalogItem>>(new Map());
   const requestIdRef = useRef(0);
   const autoCreateSignatureRef = useRef<string | null>(null);
+  const packageUsageIdRef = useRef(0);
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
   const [packageBalances, setPackageBalances] = useState<CustomerPackageBalanceRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -698,8 +758,9 @@ export function AgendaPanel({
   const [serviceCatalogItemLabel, setServiceCatalogItemLabel] = useState("");
   const [serviceUnitPrice, setServiceUnitPrice] = useState("");
   const [selectedCustomerPackageId, setSelectedCustomerPackageId] = useState("");
-  const [selectedCustomerPackageItemId, setSelectedCustomerPackageItemId] = useState("");
-  const [packageUsageQuantity, setPackageUsageQuantity] = useState("1");
+  const [packageUsageSelections, setPackageUsageSelections] = useState<PackageUsageSelection[]>([
+    { id: "package-usage-0", packageItemId: "", quantity: "1" }
+  ]);
   const [professionalId, setProfessionalId] = useState("");
   const [professionalLabel, setProfessionalLabel] = useState("");
   const [scheduledStart, setScheduledStart] = useState(initialCreateWindow.start);
@@ -724,6 +785,10 @@ export function AgendaPanel({
   const [cancelReason, setCancelReason] = useState("");
   const deferredSearch = useDeferredValue(searchTerm);
   const effectiveTypeFilter = moduleConfig.fixedType ?? typeFilter;
+  const createEmptyPackageUsageSelection = useCallback(() => {
+    packageUsageIdRef.current += 1;
+    return createPackageUsageSelection(packageUsageIdRef.current);
+  }, []);
 
   const loadData = useCallback(
     async (showRefresh: boolean) => {
@@ -993,7 +1058,7 @@ export function AgendaPanel({
     if (!customerId) {
       setPackageBalances([]);
       setSelectedCustomerPackageId("");
-      setSelectedCustomerPackageItemId("");
+      setPackageUsageSelections([{ id: "package-usage-0", packageItemId: "", quantity: "1" }]);
       return;
     }
 
@@ -1056,15 +1121,61 @@ export function AgendaPanel({
     [groupedPackageBalances, selectedCustomerPackageId]
   );
 
-  const selectedPackageItemBalance = useMemo(
+  const selectedPackageUsageItems = useMemo(
     () =>
-      selectedPackageBalance?.items.find((item) => item.packageItemId === selectedCustomerPackageItemId) ??
-      null,
-    [selectedCustomerPackageItemId, selectedPackageBalance]
+      packageUsageSelections.flatMap((selection) => {
+        const item = selectedPackageBalance?.items.find(
+          (candidate) => candidate.packageItemId === selection.packageItemId
+        );
+        if (!item) {
+          return [];
+        }
+
+        const quantity = parseNonNegativeCurrency(selection.quantity);
+        if (quantity === null || quantity <= 0) {
+          return [];
+        }
+
+        return [
+          {
+            packageItemId: item.packageItemId,
+            packageItemLabel: item.itemName,
+            quantity
+          } satisfies AppointmentPackageUsageItem
+        ];
+      }),
+    [packageUsageSelections, selectedPackageBalance]
   );
 
   const supportsPackageBilling = Boolean(customerId && petId);
   const supportsServiceBilling = moduleVariant !== "grooming";
+
+  const updatePackageUsageSelection = useCallback(
+    (selectionId: string, field: "packageItemId" | "quantity", value: string) => {
+      setPackageUsageSelections((current) =>
+        current.map((selection) =>
+          selection.id === selectionId ? { ...selection, [field]: value } : selection
+        )
+      );
+    },
+    []
+  );
+
+  const addPackageUsageSelection = useCallback(() => {
+    setPackageUsageSelections((current) => [...current, createEmptyPackageUsageSelection()]);
+  }, [createEmptyPackageUsageSelection]);
+
+  const removePackageUsageSelection = useCallback(
+    (selectionId: string) => {
+      setPackageUsageSelections((current) => {
+        const nextSelections = current.filter((selection) => selection.id !== selectionId);
+        return nextSelections.length > 0
+          ? nextSelections
+          : [createEmptyPackageUsageSelection()];
+      });
+    },
+    [createEmptyPackageUsageSelection]
+  );
 
   useEffect(() => {
     if (!selectedCustomerPackageId) {
@@ -1073,23 +1184,36 @@ export function AgendaPanel({
 
     if (!groupedPackageBalances.some((item) => item.customerPackageId === selectedCustomerPackageId)) {
       setSelectedCustomerPackageId("");
-      setSelectedCustomerPackageItemId("");
+      setPackageUsageSelections([createEmptyPackageUsageSelection()]);
     }
-  }, [groupedPackageBalances, selectedCustomerPackageId]);
+  }, [createEmptyPackageUsageSelection, groupedPackageBalances, selectedCustomerPackageId]);
 
   useEffect(() => {
     if (!selectedPackageBalance) {
-      setSelectedCustomerPackageItemId("");
+      setPackageUsageSelections((current) =>
+        current.length === 1 && !current[0]?.packageItemId
+          ? current
+          : [createEmptyPackageUsageSelection()]
+      );
       return;
     }
 
-    if (
-      selectedCustomerPackageItemId &&
-      !selectedPackageBalance.items.some((item) => item.packageItemId === selectedCustomerPackageItemId)
-    ) {
-      setSelectedCustomerPackageItemId("");
-    }
-  }, [selectedCustomerPackageItemId, selectedPackageBalance]);
+    setPackageUsageSelections((current) => {
+      const nextSelections = current.filter((selection) => {
+        if (!selection.packageItemId) {
+          return true;
+        }
+
+        return selectedPackageBalance.items.some(
+          (item) => item.packageItemId === selection.packageItemId
+        );
+      });
+
+      return nextSelections.length > 0
+        ? nextSelections
+        : [createEmptyPackageUsageSelection()];
+    });
+  }, [createEmptyPackageUsageSelection, selectedPackageBalance]);
 
   const appointmentViewModels = useMemo(() => {
     return appointments.flatMap((appointment) => {
@@ -1102,11 +1226,12 @@ export function AgendaPanel({
       const queueName = queueLabel(appointment.appointment_type);
       const professionalName = shortProfessional(appointment.professional_id);
       const typeName = typeLabel(appointment.appointment_type);
-        const parsedNotes =
-          appointment.appointment_type === "grooming"
-            ? parseGroomingRecord(appointment, appointment.notes)
-            : { meta: null, freeformNotes: appointment.notes ?? "" };
+      const parsedNotes =
+        appointment.appointment_type === "grooming"
+          ? parseGroomingRecord(appointment, appointment.notes)
+          : { meta: null, freeformNotes: appointment.notes ?? "" };
       const groomingLines = groomingSummaryLines(parsedNotes.meta);
+      const packageUsageSummary = formatPackageUsageSummary(normalizePackageUsageItems(appointment));
       const billingSummary =
         appointment.billing_mode === "service"
           ? [
@@ -1121,10 +1246,7 @@ export function AgendaPanel({
           : appointment.billing_mode === "package"
             ? [
                 billingModeLabel("package"),
-                appointment.package_item_label,
-                appointment.package_usage_quantity
-                  ? `${toNumber(appointment.package_usage_quantity)} uso(s)`
-                  : null
+                packageUsageSummary || null
               ]
                 .filter((item): item is string => Boolean(item))
                 .join(" | ")
@@ -1338,13 +1460,12 @@ export function AgendaPanel({
     setServiceCatalogItemLabel("");
     setServiceUnitPrice("");
     setSelectedCustomerPackageId("");
-    setSelectedCustomerPackageItemId("");
-    setPackageUsageQuantity("1");
+    setPackageUsageSelections([createEmptyPackageUsageSelection()]);
     setProfessionalId("");
     setProfessionalLabel("");
     setScheduledStart(nextWindow.start);
     setScheduledEnd(nextWindow.end);
-      setGroomingMode("");
+    setGroomingMode("");
     setBathServiceId("");
     setBathServiceLabel("");
     setBathServicePrice("");
@@ -1353,7 +1474,7 @@ export function AgendaPanel({
     setTrimServicePrice("");
     setNotes("");
     setFollowUpOfAppointmentId("");
-  }, [moduleConfig.fixedType, moduleVariant, selectedDate]);
+  }, [createEmptyPackageUsageSelection, moduleConfig.fixedType, moduleVariant, selectedDate]);
 
   const openCreateModal = useCallback((options?: {
     dateKey?: string | null;
@@ -1584,6 +1705,7 @@ export function AgendaPanel({
       | {
           financialQuoteId?: string | null;
           customerPackageId?: string | null;
+          packageUsageCount?: number | null;
         }
       | null;
     const successParts = [`Status atualizado para ${statusLabel(nextStatus, moduleConfig.variant)}.`];
@@ -1591,7 +1713,11 @@ export function AgendaPanel({
       successParts.push("O financeiro foi lançado automaticamente.");
     }
     if (result?.customerPackageId) {
-      successParts.push("O saldo do pacote foi consumido.");
+      successParts.push(
+        (result.packageUsageCount ?? 0) > 1
+          ? "Os itens do pacote foram consumidos."
+          : "O item do pacote foi consumido."
+      );
     }
     setSuccessMessage(successParts.join(" "));
     cacheRef.current = null;
@@ -1620,12 +1746,21 @@ export function AgendaPanel({
       return;
     }
 
-    const usageQuantity =
-      billingMode === "package" ? parseNonNegativeCurrency(packageUsageQuantity) : null;
-    if (billingMode === "package" && (!usageQuantity || usageQuantity <= 0)) {
-      setErrorMessage("Informe uma quantidade válida para consumir do pacote.");
-      return;
-    }
+    const packageUsageRows =
+      billingMode === "package"
+        ? packageUsageSelections.map((selection) => {
+            const item = selectedPackageBalance?.items.find(
+              (candidate) => candidate.packageItemId === selection.packageItemId
+            );
+            const quantity = parseNonNegativeCurrency(selection.quantity);
+
+            return {
+              selection,
+              item,
+              quantity
+            };
+          })
+        : [];
 
     if (billingMode === "service") {
       if (!serviceCatalogItemId || !serviceCatalogItemLabel.trim()) {
@@ -1640,14 +1775,41 @@ export function AgendaPanel({
     }
 
     if (billingMode === "package") {
-      if (!selectedCustomerPackageId || !selectedCustomerPackageItemId || !selectedPackageItemBalance) {
-        setErrorMessage("Selecione o pacote ativo e o item que será consumido.");
+      if (!selectedCustomerPackageId || !selectedPackageBalance) {
+        setErrorMessage("Selecione o pacote ativo que será consumido.");
         return;
       }
 
-      if (selectedPackageItemBalance.remainingQuantity < (usageQuantity ?? 0)) {
-        setErrorMessage("O saldo disponível do pacote não é suficiente para este agendamento.");
+      const usedIds = new Set<string>();
+      if (packageUsageRows.length === 0) {
+        setErrorMessage("Adicione pelo menos um item do pacote para consumir neste atendimento.");
         return;
+      }
+
+      for (const row of packageUsageRows) {
+        if (!row.selection.packageItemId || !row.item) {
+          setErrorMessage("Selecione todos os itens do pacote que serão consumidos.");
+          return;
+        }
+
+        if (row.quantity === null || row.quantity <= 0) {
+          setErrorMessage("Informe uma quantidade válida para cada item consumido do pacote.");
+          return;
+        }
+
+        if (usedIds.has(row.selection.packageItemId)) {
+          setErrorMessage("Cada item do pacote pode ser lançado apenas uma vez por atendimento.");
+          return;
+        }
+
+        usedIds.add(row.selection.packageItemId);
+
+        if (row.item.remainingQuantity < row.quantity) {
+          setErrorMessage(
+            `O saldo disponível de ${row.item.itemName} não é suficiente para este atendimento.`
+          );
+          return;
+        }
       }
     }
 
@@ -1689,7 +1851,22 @@ export function AgendaPanel({
         ? buildStructuredGroomingPayload(groomingPreviewMeta)
         : null;
     const servicePriceValue = parseNonNegativeCurrency(serviceUnitPrice);
-    const packageItemName = selectedPackageItemBalance?.itemName ?? null;
+    const normalizedPackageUsageItems =
+      billingMode === "package"
+        ? packageUsageRows
+            .filter(
+              (row): row is typeof row & {
+                item: NonNullable<typeof row.item>;
+                quantity: number;
+              } => Boolean(row.item) && typeof row.quantity === "number" && row.quantity > 0
+            )
+            .map((row) => ({
+              packageItemId: row.item.packageItemId,
+              packageItemLabel: row.item.itemName,
+              quantity: row.quantity
+            }))
+        : [];
+    const firstPackageUsage = normalizedPackageUsageItems[0] ?? null;
 
     let insertPayload: Record<string, unknown> = {
       clinic_id: clinicId,
@@ -1706,9 +1883,11 @@ export function AgendaPanel({
         billingMode === "service" ? serviceCatalogItemLabel.trim() || null : null,
       service_unit_price: billingMode === "service" ? servicePriceValue : null,
       customer_package_id: billingMode === "package" ? selectedCustomerPackageId : null,
-      package_item_id: billingMode === "package" ? selectedCustomerPackageItemId : null,
-      package_item_label: billingMode === "package" ? packageItemName : null,
-      package_usage_quantity: billingMode === "package" ? usageQuantity : null,
+      package_item_id: billingMode === "package" ? firstPackageUsage?.packageItemId ?? null : null,
+      package_item_label:
+        billingMode === "package" ? firstPackageUsage?.packageItemLabel ?? null : null,
+      package_usage_quantity: billingMode === "package" ? firstPackageUsage?.quantity ?? null : null,
+      package_usage_items: billingMode === "package" ? normalizedPackageUsageItems : [],
       follow_up_of_appointment_id: followUpOfAppointmentId || null,
       created_by: currentUserId
     };
@@ -2564,52 +2743,101 @@ export function AgendaPanel({
                     Este pet não possui pacote ativo com saldo disponível para consumo.
                   </p>
                 ) : (
-                  <div className={styles.billingFields}>
-                    <Select
-                      id="agenda-create-package"
-                      label="Pacote ativo"
-                      value={selectedCustomerPackageId}
-                      onChange={(event) => {
-                        setSelectedCustomerPackageId(event.target.value);
-                        setSelectedCustomerPackageItemId("");
-                      }}
-                      options={[
-                        { value: "", label: "Selecione o pacote" },
-                        ...groupedPackageBalances.map((group) => ({
-                          value: group.customerPackageId,
-                          label: group.petName
-                            ? `${packageDisplayName(group)} • ${group.petName}`
-                            : packageDisplayName(group)
-                        }))
-                      ]}
-                    />
-                    <Select
-                      id="agenda-create-package-item"
-                      label="Item consumido"
-                      value={selectedCustomerPackageItemId}
-                      onChange={(event) => setSelectedCustomerPackageItemId(event.target.value)}
-                      options={[
-                        { value: "", label: "Selecione o item do pacote" },
-                        ...(selectedPackageBalance?.items ?? []).map((item) => ({
-                          value: item.packageItemId,
-                          label: formatPackageItemBalanceLabel(item)
-                        }))
-                      ]}
-                      disabled={!selectedCustomerPackageId}
-                    />
-                    <Input
-                      id="agenda-create-package-usage"
-                      label="Quantidade a consumir"
-                      value={packageUsageQuantity}
-                      onChange={(event) => setPackageUsageQuantity(event.target.value)}
-                      placeholder="1"
-                    />
-                  </div>
+                  <>
+                    <div className={styles.billingFields}>
+                      <Select
+                        id="agenda-create-package"
+                        label="Pacote ativo"
+                        value={selectedCustomerPackageId}
+                        onChange={(event) => {
+                          setSelectedCustomerPackageId(event.target.value);
+                          setPackageUsageSelections([createEmptyPackageUsageSelection()]);
+                        }}
+                        options={[
+                          { value: "", label: "Selecione o pacote" },
+                          ...groupedPackageBalances.map((group) => ({
+                            value: group.customerPackageId,
+                            label: group.petName
+                              ? `${packageDisplayName(group)} • ${group.petName}`
+                              : packageDisplayName(group)
+                          }))
+                        ]}
+                      />
+                    </div>
+                    {selectedPackageBalance ? (
+                      <div className={styles.packageUsageList}>
+                        {packageUsageSelections.map((selection, index) => (
+                          <div key={selection.id} className={styles.packageUsageRow}>
+                            <Select
+                              id={`agenda-create-package-item-${selection.id}`}
+                              label={index === 0 ? "Itens consumidos" : "Outro item do pacote"}
+                              value={selection.packageItemId}
+                              onChange={(event) =>
+                                updatePackageUsageSelection(
+                                  selection.id,
+                                  "packageItemId",
+                                  event.target.value
+                                )
+                              }
+                              options={[
+                                { value: "", label: "Selecione o item do pacote" },
+                                ...selectedPackageBalance.items.map((item) => ({
+                                  value: item.packageItemId,
+                                  label: formatPackageItemBalanceLabel(item)
+                                }))
+                              ]}
+                            />
+                            <Input
+                              id={`agenda-create-package-usage-${selection.id}`}
+                              label={index === 0 ? "Quantidade a consumir" : "Quantidade"}
+                              value={selection.quantity}
+                              onChange={(event) =>
+                                updatePackageUsageSelection(
+                                  selection.id,
+                                  "quantity",
+                                  event.target.value
+                                )
+                              }
+                              placeholder="1"
+                            />
+                            <div className={styles.packageUsageActions}>
+                              {packageUsageSelections.length > 1 ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => removePackageUsageSelection(selection.id)}
+                                >
+                                  Remover item
+                                </Button>
+                              ) : null}
+                              {index === packageUsageSelections.length - 1 ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={addPackageUsageSelection}
+                                >
+                                  Adicionar item
+                                </Button>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </>
                 )}
                 {selectedPackageBalance ? (
                   <div className={styles.packageSummary}>
                     <strong>{packageDisplayName(selectedPackageBalance)}</strong>
                     <span>{formatPackageBalanceSummary(selectedPackageBalance)}</span>
+                  </div>
+                ) : null}
+                {selectedPackageUsageItems.length > 0 ? (
+                  <div className={styles.packageSummary}>
+                    <strong>Consumo deste atendimento</strong>
+                    <span>{formatPackageUsageSummary(selectedPackageUsageItems)}</span>
                   </div>
                 ) : null}
               </>

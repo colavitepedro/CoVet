@@ -336,6 +336,25 @@
   background: #f5f8fc;
 }
 
+.packageUsageList {
+  display: grid;
+  gap: 12px;
+}
+
+.packageUsageRow {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.8fr) auto;
+  align-items: end;
+}
+
+.packageUsageActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
 .groomingPanel {
   display: grid;
   gap: 16px;
@@ -583,8 +602,13 @@
 
   .groomingModeGrid,
   .groomingServiceGrid,
-  .billingFields {
+  .billingFields,
+  .packageUsageRow {
     grid-template-columns: 1fr;
+  }
+
+  .packageUsageActions {
+    justify-content: flex-start;
   }
 }
 

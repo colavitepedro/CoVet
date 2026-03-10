@@ -449,6 +449,7 @@ export function AtendimentosPanel({
       | {
           financialQuoteId?: string | null;
           customerPackageId?: string | null;
+          packageUsageCount?: number | null;
         }
       | null;
     const successParts = ["Status do atendimento atualizado."];
@@ -456,7 +457,11 @@ export function AtendimentosPanel({
       successParts.push("O financeiro foi lançado automaticamente.");
     }
     if (result?.customerPackageId) {
-      successParts.push("O pacote do cliente foi consumido.");
+      successParts.push(
+        (result.packageUsageCount ?? 0) > 1
+          ? "Os itens do pacote do cliente foram consumidos."
+          : "O item do pacote do cliente foi consumido."
+      );
     }
     setSuccessMessage(successParts.join(" "));
     await loadData(true);
@@ -951,6 +956,5 @@ export function AtendimentosPanel({
     </div>
   );
 }
-
 
 
