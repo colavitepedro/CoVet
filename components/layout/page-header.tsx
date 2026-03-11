@@ -17,14 +17,14 @@ export function PageHeader({
   return (
     <header className={styles.header}>
       <div className={styles.left}>
-        <div className={styles.breadcrumbs}>
+        <nav className={styles.breadcrumbs} aria-label="Breadcrumb">
           {breadcrumbs.map((crumb, index) => (
             <span key={`${crumb}-${index}`}>
               {index > 0 ? " / " : ""}
               {crumb}
             </span>
           ))}
-        </div>
+        </nav>
         <h1 className={styles.title}>{title}</h1>
         <p className={styles.description}>{description}</p>
       </div>

@@ -44,8 +44,10 @@ export function DataTable<T extends object>({
         </thead>
         <tbody>
           {data.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length}>{emptyMessage}</td>
+            <tr className="ui-table-empty-row">
+              <td className="ui-table-empty-cell" colSpan={columns.length}>
+                {emptyMessage}
+              </td>
             </tr>
           ) : (
             data.map((row, rowIndex) => (

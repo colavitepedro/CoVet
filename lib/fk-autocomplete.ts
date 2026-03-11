@@ -5,17 +5,14 @@ import {
   type CatalogKind,
   type GroomingCatalogKind
 } from "@/lib/catalog";
+import {
+  formatProfessionalDescription,
+  listClinicProfessionals
+} from "@/lib/professionals";
 
 type AnySupabaseClient = SupabaseClient<any, "public", any>;
-type SupabaseRelation<T> = T | T[] | null;
 
 const DEFAULT_LIMIT = 20;
-
-function firstRelationItem<T>(value: SupabaseRelation<T>) {
-  if (!value) return null;
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value;
-}
 
 function normalizeTerm(term: string) {
   return term.trim().replace(/\s+/g, " ").slice(0, 80);
@@ -38,24 +35,6 @@ function buildCustomerDescription(row: {
   if (row.email) return row.email;
   if (row.phone) return row.phone;
   return undefined;
-}
-
-function buildProfessionalLabel(row: {
-  user_id: string;
-  invited_email?: string | null;
-}) {
-  const email = row.invited_email?.trim();
-  if (email) return email;
-  return `Profissional ${row.user_id.slice(0, 8)}`;
-}
-
-function buildProfessionalDescription(row: {
-  user_id: string;
-  roles?: SupabaseRelation<{ name: string; code: string }>;
-}) {
-  const role = firstRelationItem(row.roles);
-  if (role?.name) return role.name;
-  return `Usuário ${row.user_id.slice(0, 8)}`;
 }
 
 export async function searchCustomerOptions(
@@ -132,29 +111,14 @@ export async function searchProfessionalOptions(
   limit = DEFAULT_LIMIT
 ): Promise<AutocompleteOption[]> {
   const normalizedTerm = normalizeTerm(term).toLowerCase();
+  const professionals = await listClinicProfessionals(supabase, clinicId);
 
-  const { data, error } = await supabase
-    .from("clinic_memberships")
-    .select("user_id, invited_email, roles(name, code)")
-    .eq("clinic_id", clinicId)
-    .eq("status", "active")
-    .order("created_at", { ascending: true })
-    .limit(Math.max(limit * 3, limit));
-
-  if (error || !data) return [];
-
-  return data
-    .map(
-      (row: {
-        user_id: string;
-        invited_email?: string | null;
-        roles?: SupabaseRelation<{ name: string; code: string }>;
-      }) => ({
-        value: row.user_id,
-        label: buildProfessionalLabel(row),
-        description: buildProfessionalDescription(row)
-      })
-    )
+  return professionals
+    .map((professional) => ({
+      value: professional.userId,
+      label: professional.fullName,
+      description: formatProfessionalDescription(professional)
+    }))
     .filter((row) => {
       if (!normalizedTerm) return true;
       const haystack = `${row.label} ${row.description ?? ""} ${row.value}`.toLowerCase();

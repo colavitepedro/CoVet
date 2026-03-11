@@ -58,44 +58,53 @@ export default async function WaitingApprovalPage() {
   }
 
   const status: MembershipStatus = membership?.status ?? "invited";
-  const roleName = firstRelationItem(membership?.roles ?? null)?.name ?? "Funcionário";
-  const clinicName = firstRelationItem(membership?.clinics ?? null)?.name ?? "clínica";
+  const roleName = firstRelationItem(membership?.roles ?? null)?.name ?? "Funcionario";
+  const clinicName = firstRelationItem(membership?.clinics ?? null)?.name ?? "clinica";
   const requestedAt = formatDate(membership?.created_at ?? null);
 
-  const statusLabel = status === "revoked" ? "Acesso revogado" : "Aguardando aprovação";
+  const statusLabel = status === "revoked" ? "Acesso revogado" : "Aguardando aprovacao";
   const statusVariant = status === "revoked" ? "red" : "orange";
 
   const message =
     status === "revoked"
-      ? "Seu acesso foi revogado. Fale com o administrador para solicitar uma nova liberação."
-      : "Seu cadastro foi recebido e está pendente de aprovação do administrador.";
+      ? "Seu acesso foi revogado. Fale com o administrador para solicitar uma nova liberacao."
+      : "Seu cadastro foi recebido e esta pendente de aprovacao do administrador.";
 
   return (
     <main className={styles.page}>
       <Card className={styles.card}>
         <CardHeader
-          title="Solicitação de acesso"
-          description="Sua conta existe, mas ainda não foi liberada para uso do sistema."
+          title="Solicitacao de acesso"
+          description="Sua conta existe, mas ainda nao foi liberada para uso do sistema."
           actions={<Badge variant={statusVariant}>{statusLabel}</Badge>}
         />
         <CardBody className={styles.body}>
-          <div className={styles.item}>
-            <span className={styles.label}>E-mail</span>
-            <strong>{user.email ?? "usuario@covet.local"}</strong>
+          <section className={styles.statusPanel} aria-label="Resumo do status">
+            <p className={styles.statusEyebrow}>Status atual</p>
+            <strong className={styles.statusTitle}>{statusLabel}</strong>
+            <p className={styles.statusText}>{message}</p>
+          </section>
+          <div className={styles.metaGrid}>
+            <div className={styles.item}>
+              <span className={styles.label}>E-mail</span>
+              <strong>{user.email ?? "usuario@covet.local"}</strong>
+            </div>
+            <div className={styles.item}>
+              <span className={styles.label}>Papel solicitado</span>
+              <strong>{roleName}</strong>
+            </div>
+            <div className={styles.item}>
+              <span className={styles.label}>Clinica</span>
+              <strong>{clinicName}</strong>
+            </div>
+            <div className={styles.item}>
+              <span className={styles.label}>Data da solicitacao</span>
+              <strong>{requestedAt}</strong>
+            </div>
           </div>
-          <div className={styles.item}>
-            <span className={styles.label}>Papel solicitado</span>
-            <strong>{roleName}</strong>
-          </div>
-          <div className={styles.item}>
-            <span className={styles.label}>Clínica</span>
-            <strong>{clinicName}</strong>
-          </div>
-          <div className={styles.item}>
-            <span className={styles.label}>Data da solicitação</span>
-            <strong>{requestedAt}</strong>
-          </div>
-          <p className={styles.message}>{message}</p>
+          <p className={styles.message}>
+            Assim que o administrador liberar o acesso, esta conta sera redirecionada normalmente para o sistema.
+          </p>
           <WaitingActions />
         </CardBody>
       </Card>

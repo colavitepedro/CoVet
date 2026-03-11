@@ -12,7 +12,8 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Scissors
+  Scissors,
+  Trash2
 } from "lucide-react";
 import { FormEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -56,6 +57,12 @@ import {
   searchProfessionalOptions
 } from "@/lib/fk-autocomplete";
 import {
+  createProfessionalNameMap,
+  formatProfessionalName,
+  listClinicProfessionals,
+  type ClinicProfessional
+} from "@/lib/professionals";
+import {
   buildGroomingMeta,
   buildStructuredGroomingPayload,
   groomingModeLabel,
@@ -79,7 +86,7 @@ type AppointmentBillingMode = "none" | "service" | "package" | "grooming";
 type AgendaModuleVariant = "agenda" | "grooming";
 type ViewMode = "board" | "list" | "timeline";
 type DateFilter = "today" | "tomorrow" | "week" | "month" | "specific" | "all";
-type SupabaseRelation<T> = T | T[] | null;
+type SupabaseRelation<T> = T | (T[] & Partial<T>) | null;
 type CreateGroomingMode = GroomingServiceMode | "";
 
 interface AppointmentRow extends GroomingAppointmentFields {
@@ -669,11 +676,13 @@ export function AgendaPanel({
     [initialEnd, initialSelectedDate, initialStart]
   );
   const cacheRef = useRef<AppointmentRow[] | null>(null);
+  const professionalCacheRef = useRef<ClinicProfessional[] | null>(null);
   const groomingServiceCacheRef = useRef<Map<string, GroomingCatalogItem>>(new Map());
   const requestIdRef = useRef(0);
   const autoCreateSignatureRef = useRef<string | null>(null);
   const packageUsageIdRef = useRef(0);
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
+  const [professionals, setProfessionals] = useState<ClinicProfessional[]>([]);
   const [packageBalances, setPackageBalances] = useState<CustomerPackageBalanceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -682,10 +691,11 @@ export function AgendaPanel({
   const [creatingQuoteId, setCreatingQuoteId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const defaultDateFilter = initialDate ? "specific" : "all";
   const [viewMode, setViewMode] = useState<ViewMode>("board");
   const [appointmentsCollapsed, setAppointmentsCollapsed] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [dateFilter, setDateFilter] = useState<DateFilter>(initialDate ? "specific" : "today");
+  const [dateFilter, setDateFilter] = useState<DateFilter>(defaultDateFilter);
   const [selectedDate, setSelectedDate] = useState(initialSelectedDate);
   const [queueFilter, setQueueFilter] = useState("all");
   const [professionalFilter, setProfessionalFilter] = useState("all");
@@ -731,6 +741,7 @@ export function AgendaPanel({
   const [rescheduleProfessionalLabel, setRescheduleProfessionalLabel] = useState("");
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const deferredSearch = useDeferredValue(searchTerm);
   const effectiveTypeFilter = moduleConfig.fixedType ?? typeFilter;
   const createEmptyPackageUsageSelection = useCallback(() => {
@@ -744,8 +755,9 @@ export function AgendaPanel({
       const requestId = requestIdRef.current + 1;
       requestIdRef.current = requestId;
 
-      if (!showRefresh && cacheRef.current) {
+      if (!showRefresh && cacheRef.current && professionalCacheRef.current) {
         setAppointments(cacheRef.current);
+        setProfessionals(professionalCacheRef.current);
         setLoading(false);
         setRefreshing(false);
         return;
@@ -754,6 +766,8 @@ export function AgendaPanel({
       if (showRefresh) setRefreshing(true);
       else setLoading(true);
       setErrorMessage(null);
+
+      const professionalsPromise = listClinicProfessionals(supabase, clinicId);
 
       const runAppointmentsQuery = (selectClause: string) => {
         let query = supabase
@@ -794,8 +808,11 @@ export function AgendaPanel({
       }
 
       const nextAppointments = (appointmentsResult.data ?? []) as AppointmentRow[];
+      const nextProfessionals = await professionalsPromise;
       cacheRef.current = nextAppointments;
+      professionalCacheRef.current = nextProfessionals;
       setAppointments(nextAppointments);
+      setProfessionals(nextProfessionals);
       setLoading(false);
       setRefreshing(false);
     },
@@ -808,6 +825,7 @@ export function AgendaPanel({
 
   useEffect(() => {
     cacheRef.current = null;
+    professionalCacheRef.current = null;
     groomingServiceCacheRef.current.clear();
   }, [clinicId]);
 
@@ -1170,6 +1188,8 @@ export function AgendaPanel({
     });
   }, [createEmptyPackageUsageSelection, selectedPackageBalance]);
 
+  const professionalNameMap = useMemo(() => createProfessionalNameMap(professionals), [professionals]);
+
   const appointmentViewModels = useMemo(() => {
     return appointments.flatMap((appointment) => {
       const startDate = parseDate(appointment.scheduled_start);
@@ -1179,7 +1199,9 @@ export function AgendaPanel({
       const customerName = firstRelationItem(appointment.customers)?.full_name ?? "Tutor não informado";
       const petName = firstRelationItem(appointment.pets)?.name ?? "Pet não informado";
       const queueName = queueLabel(appointment.appointment_type);
-      const professionalName = shortProfessional(appointment.professional_id);
+      const professionalName = formatProfessionalName(appointment.professional_id, professionalNameMap, {
+        unassignedLabel: "Não atribuído"
+      });
       const typeName = typeLabel(appointment.appointment_type);
       const parsedNotes =
         appointment.appointment_type === "grooming"
@@ -1242,7 +1264,7 @@ export function AgendaPanel({
         } satisfies AppointmentViewModel
       ];
     });
-  }, [appointments]);
+  }, [appointments, professionalNameMap]);
 
   const agendaView = useMemo(() => {
     const queueSet = new Set<string>();
@@ -1356,8 +1378,9 @@ export function AgendaPanel({
 
   const rescheduleAppointment = rescheduleId ? appointmentsById.get(rescheduleId) ?? null : null;
   const cancelAppointment = cancelId ? appointmentsById.get(cancelId) ?? null : null;
+  const deleteAppointment = deleteId ? appointmentsById.get(deleteId) ?? null : null;
   const hasActiveFilters =
-    dateFilter !== "today" ||
+    dateFilter !== defaultDateFilter ||
     queueFilter !== "all" ||
     professionalFilter !== "all" ||
     effectiveTypeFilter !== (moduleConfig.fixedType ?? "all") ||
@@ -1516,7 +1539,7 @@ export function AgendaPanel({
 
   function clearFilters() {
     setSearchTerm("");
-    setDateFilter("today");
+    setDateFilter(defaultDateFilter);
     setSelectedDate(toDateKey(new Date()));
     setQueueFilter("all");
     setProfessionalFilter("all");
@@ -1979,6 +2002,42 @@ export function AgendaPanel({
     setCancelReason("");
   }
 
+  async function handleDeleteAppointment() {
+    if (!supabase || !canWriteAgenda || !deleteAppointment) return;
+
+    setProcessingId(deleteAppointment.id);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const { error } = await supabase
+      .from("appointments")
+      .delete()
+      .eq("clinic_id", clinicId)
+      .eq("id", deleteAppointment.id);
+
+    setProcessingId(null);
+    if (error) {
+      setErrorMessage(
+        mapDbError(
+          error.message,
+          moduleVariant === "grooming"
+            ? "Não foi possível apagar o serviço de banho e tosa."
+            : "Não foi possível apagar o agendamento."
+        )
+      );
+      return;
+    }
+
+    setDeleteId(null);
+    setSuccessMessage(
+      moduleVariant === "grooming"
+        ? "Serviço de banho e tosa apagado com sucesso."
+        : "Agendamento apagado com sucesso."
+    );
+    cacheRef.current = null;
+    await loadData(true);
+  }
+
   function openReschedule(appointment: AppointmentRow) {
     const start = parseDate(appointment.scheduled_start);
     const end = parseDate(appointment.scheduled_end);
@@ -1987,7 +2046,11 @@ export function AgendaPanel({
     setRescheduleStart(toLocalDateTimeInput(start));
     setRescheduleEnd(toLocalDateTimeInput(end));
     setRescheduleProfessional(appointment.professional_id ?? "");
-    setRescheduleProfessionalLabel(shortProfessional(appointment.professional_id));
+    setRescheduleProfessionalLabel(
+      formatProfessionalName(appointment.professional_id, professionalNameMap, {
+        unassignedLabel: "Não atribuído"
+      })
+    );
   }
 
   async function handleCreateGroomingQuote(row: AppointmentViewModel) {
@@ -2153,6 +2216,25 @@ export function AgendaPanel({
           </Button>
           <Button type="button" size="sm" variant="danger" onClick={() => setCancelId(row.id)} disabled={isProcessing}>
             <CircleX size={13} /> Cancelar
+          </Button>
+        </>
+      );
+    }
+
+    if (row.status === "cancelled") {
+      return (
+        <>
+          {financeButton}
+          {followUpButton}
+          {renderGroomingQuoteAction(row, isProcessing)}
+          <Button type="button" size="sm" variant="secondary" onClick={() => void updateStatus(row, "scheduled")} disabled={isProcessing}>
+            <RotateCcw size={13} /> Reabrir
+          </Button>
+          <Button type="button" size="sm" variant="secondary" onClick={() => openReschedule(row)} disabled={isProcessing}>
+            <CalendarClock size={13} /> Remarcar
+          </Button>
+          <Button type="button" size="sm" variant="danger" onClick={() => setDeleteId(row.id)} disabled={isProcessing}>
+            <Trash2 size={13} /> Apagar
           </Button>
         </>
       );
@@ -3010,6 +3092,45 @@ export function AgendaPanel({
           />
           <p className={styles.muted}>O motivo do cancelamento fica registrado no histórico.</p>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteAppointment)}
+        title={moduleVariant === "grooming" ? "Apagar banho e tosa" : "Apagar agendamento"}
+        onClose={() => setDeleteId(null)}
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={() => setDeleteId(null)}>
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => void handleDeleteAppointment()}
+              disabled={!canWriteAgenda || (deleteAppointment ? processingId === deleteAppointment.id : false)}
+            >
+              <Trash2 size={14} />{" "}
+              {deleteAppointment && processingId === deleteAppointment.id ? "Apagando..." : "Apagar definitivamente"}
+            </Button>
+          </>
+        }
+      >
+        {deleteAppointment ? (
+          <div className={styles.deleteConfirm}>
+            <p className={styles.deleteConfirmNotice}>
+              Esta aÃ§Ã£o remove o registro definitivamente e nÃ£o pode ser desfeita.
+            </p>
+            <div className={styles.deleteConfirmMeta}>
+              <strong>{deleteAppointment.pets?.name ?? "Pet nÃ£o informado"}</strong>
+              <p>{deleteAppointment.customers?.full_name ?? "Tutor nÃ£o informado"}</p>
+              <p>
+                {toDateTimeLabel(deleteAppointment.scheduled_start)} atÃ©{" "}
+                {toTimeLabel(deleteAppointment.scheduled_end)}
+              </p>
+              <p>{typeLabel(deleteAppointment.appointment_type)}</p>
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

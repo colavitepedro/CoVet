@@ -1,19 +1,22 @@
 "use client";
 
-import { Download, Plus } from "lucide-react";
+import { CalendarRange, Download, Plus } from "lucide-react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge, Button, Card, CardBody, CardHeader, Select } from "@/components/ui";
+import { Badge, Button, Card, CardBody, CardHeader, Dropdown, Input, Tabs } from "@/components/ui";
 import { ACTIVE_CLINIC_COOKIE } from "@/lib/active-clinic";
+import { createProfessionalNameMap, formatProfessionalName, listClinicProfessionals } from "@/lib/professionals";
 import { buildCsvContent } from "@/lib/schedule-export";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./dashboard.module.css";
 
-type PeriodFilter = "today" | "week" | "month";
+type PeriodFilter = "today" | "week" | "month" | "custom";
 type SyncState = "carregando" | "sincronizado" | "erro";
 type Tone = "blue" | "green" | "orange" | "red";
+type AnalyticsTab = "operacao" | "comercial";
 type SupabaseRelation<T> = T | T[] | null;
 
 interface KpiTile {
@@ -31,6 +34,21 @@ interface ChartPoint {
   key: string;
 }
 
+interface DistributionPoint {
+  label: string;
+  value: number;
+}
+
+interface ActiveRange {
+  start: Date;
+  end: Date;
+  startIso: string;
+  endIso: string;
+  label: string;
+  stamp: string;
+  exportSlug: string;
+}
+
 interface UpcomingAppointment {
   id: string;
   petName: string;
@@ -38,6 +56,7 @@ interface UpcomingAppointment {
   time: string;
   type: string;
   professional: string;
+  href: string;
 }
 
 interface RecentRegistration {
@@ -45,16 +64,19 @@ interface RecentRegistration {
   name: string;
   pet: string;
   createdAt: string;
+  href: string;
 }
 
 interface AppointmentPeriodRow {
   id: string;
   status: string;
   scheduled_start: string;
+  appointment_type: string | null;
 }
 
 interface UpcomingAppointmentRow {
   id: string;
+  customer_id: string | null;
   appointment_type: string;
   status: string;
   scheduled_start: string;
@@ -84,6 +106,14 @@ interface PetRow {
 
 const OperationalChart = dynamic(
   () => import("./operational-chart").then((module) => module.OperationalChart),
+  {
+    ssr: false,
+    loading: () => <div className={styles.chartLoading}>Carregando gráfico...</div>
+  }
+);
+
+const MetricBarChart = dynamic(
+  () => import("./operational-chart").then((module) => module.MetricBarChart),
   {
     ssr: false,
     loading: () => <div className={styles.chartLoading}>Carregando gráfico...</div>
@@ -154,27 +184,111 @@ function startOfDay(value: Date) {
   return result;
 }
 
-function periodStart(period: PeriodFilter, now: Date) {
-  const today = startOfDay(now);
-  if (period === "today") {
-    return today;
-  }
-  if (period === "week") {
-    const start = new Date(today);
-    start.setDate(start.getDate() - 6);
-    return start;
-  }
-  return new Date(today.getFullYear(), today.getMonth(), 1);
+function endOfDay(value: Date) {
+  const result = new Date(value);
+  result.setHours(23, 59, 59, 999);
+  return result;
+}
+
+function formatDate(value: Date) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(value);
+}
+
+function toDateInputValue(value: Date) {
+  return value.toISOString().slice(0, 10);
+}
+
+function parseDateInputValue(value: string) {
+  if (!value) return null;
+  const parsed = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed;
 }
 
 function dateKey(value: string) {
   return value.slice(0, 10);
 }
 
-function periodLabel(period: PeriodFilter) {
-  if (period === "today") return "Hoje";
-  if (period === "week") return "Últimos 7 dias";
-  return "Mês atual";
+function buildActiveRange(period: PeriodFilter, customRange: { start: string; end: string }): ActiveRange {
+  const now = new Date();
+  const today = startOfDay(now);
+
+  if (period === "today") {
+    return {
+      start: today,
+      end: now,
+      startIso: today.toISOString(),
+      endIso: now.toISOString(),
+      label: "Hoje",
+      stamp: `Hoje, ${formatDate(now)}`,
+      exportSlug: `hoje-${toDateInputValue(now)}`
+    };
+  }
+
+  if (period === "week") {
+    const start = new Date(today);
+    start.setDate(start.getDate() - 6);
+    return {
+      start,
+      end: now,
+      startIso: start.toISOString(),
+      endIso: now.toISOString(),
+      label: "Últimos 7 dias",
+      stamp: `${formatDate(start)} até ${formatDate(now)}`,
+      exportSlug: `ultimos-7-dias-${toDateInputValue(start)}-${toDateInputValue(now)}`
+    };
+  }
+
+  if (period === "month") {
+    const start = new Date(today.getFullYear(), today.getMonth(), 1);
+    return {
+      start,
+      end: now,
+      startIso: start.toISOString(),
+      endIso: now.toISOString(),
+      label: "Mês atual",
+      stamp: `${formatDate(start)} até ${formatDate(now)}`,
+      exportSlug: `mes-atual-${toDateInputValue(start)}-${toDateInputValue(now)}`
+    };
+  }
+
+  const parsedStart = parseDateInputValue(customRange.start) ?? today;
+  const parsedEnd = parseDateInputValue(customRange.end) ?? now;
+  const orderedStart = parsedStart <= parsedEnd ? parsedStart : parsedEnd;
+  const orderedEnd = parsedEnd >= parsedStart ? parsedEnd : parsedStart;
+  const start = startOfDay(orderedStart);
+  const end = endOfDay(orderedEnd);
+
+  return {
+    start,
+    end,
+    startIso: start.toISOString(),
+    endIso: end.toISOString(),
+    label: "Período personalizado",
+    stamp: `${formatDate(orderedStart)} até ${formatDate(orderedEnd)}`,
+    exportSlug: `personalizado-${toDateInputValue(orderedStart)}-${toDateInputValue(orderedEnd)}`
+  };
+}
+
+function quoteStatusLabel(value: string) {
+  if (value === "draft") return "Rascunho";
+  if (value === "sent") return "Enviado";
+  if (value === "approved") return "Aceito";
+  if (value === "converted") return "Convertido";
+  if (value === "rejected") return "Rejeitado";
+  return "Outro";
+}
+
+function buildCustomerProfileHref(customerId: string) {
+  return `/clientes/${encodeURIComponent(customerId)}`;
+}
+
+function buildAgendaDateHref(value: string) {
+  return `/agenda?data=${encodeURIComponent(dateKey(value))}`;
 }
 
 function readCookieValue(name: string) {
@@ -219,13 +333,39 @@ function buildDayBuckets(start: Date, end: Date) {
   return buckets;
 }
 
+function formatCompactNumber(value: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    notation: "compact",
+    compactDisplay: "short",
+    maximumFractionDigits: value >= 1000 ? 1 : 0
+  }).format(value);
+}
+
+function formatCompactCurrency(value: number) {
+  if (Math.abs(value) < 1000) {
+    return formatCurrency(value);
+  }
+
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    notation: "compact",
+    compactDisplay: "short",
+    maximumFractionDigits: 1
+  }).format(value);
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [resolvedClinicId, setResolvedClinicId] = useState<string | null>(null);
   const [period, setPeriod] = useState<PeriodFilter>("today");
+  const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>("operacao");
   const [kpis, setKpis] = useState<KpiTile[]>([]);
   const [chartData, setChartData] = useState<ChartPoint[]>([]);
+  const [appointmentTypeData, setAppointmentTypeData] = useState<DistributionPoint[]>([]);
+  const [quoteStatusData, setQuoteStatusData] = useState<DistributionPoint[]>([]);
+  const [quoteValueData, setQuoteValueData] = useState<DistributionPoint[]>([]);
   const [upcomingAppointments, setUpcomingAppointments] = useState<UpcomingAppointment[]>([]);
   const [recentRegistrations, setRecentRegistrations] = useState<RecentRegistration[]>([]);
   const [pendingToday, setPendingToday] = useState(0);
@@ -233,13 +373,54 @@ export default function DashboardPage() {
   const [approvedQuotes, setApprovedQuotes] = useState(0);
   const [syncState, setSyncState] = useState<SyncState>("carregando");
   const [syncMessage, setSyncMessage] = useState("Carregando painel...");
+  const [customStartInput, setCustomStartInput] = useState(() =>
+    toDateInputValue(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  );
+  const [customEndInput, setCustomEndInput] = useState(() => toDateInputValue(new Date()));
+  const [appliedCustomRange, setAppliedCustomRange] = useState(() => ({
+    start: toDateInputValue(new Date(new Date().getFullYear(), new Date().getMonth(), 1)),
+    end: toDateInputValue(new Date())
+  }));
+
+  const activeRange = useMemo(
+    () => buildActiveRange(period, appliedCustomRange),
+    [appliedCustomRange, period]
+  );
+
+  const customRangeError = useMemo(() => {
+    const start = parseDateInputValue(customStartInput);
+    const end = parseDateInputValue(customEndInput);
+    if (!start || !end) {
+      return "Selecione a data inicial e a data final.";
+    }
+    if (start > end) {
+      return "A data inicial não pode ser maior que a data final.";
+    }
+    return null;
+  }, [customEndInput, customStartInput]);
+
+  const hasPendingCustomRange =
+    customStartInput !== appliedCustomRange.start || customEndInput !== appliedCustomRange.end;
+
+  function downloadCsvFile(filename: string, headers: string[], rows: string[][]) {
+    const csv = buildCsvContent(headers, rows);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  }
 
   function handleExportDashboard() {
     if (syncState !== "sincronizado") return;
 
     const generatedAt = new Date();
     const rows: string[][] = [
-      ["Resumo", "Período", periodLabel(period), "", "", ""],
+      ["Resumo", "Período", activeRange.label, activeRange.stamp, "", ""],
       ["Resumo", "Status da sincronização", syncMessage, "", "", ""],
       ["Resumo", "Exportado em", formatDateTime(generatedAt.toISOString()), "", "", ""],
       ["Indicadores", "Agendamentos aguardando check-in", String(pendingToday), "", "", ""],
@@ -260,6 +441,25 @@ export default function DashboardPage() {
         "",
         ""
       ]);
+    }
+
+    for (const point of appointmentTypeData) {
+      rows.push([
+        "Distribuição de atendimentos",
+        point.label,
+        String(point.value),
+        "",
+        "",
+        ""
+      ]);
+    }
+
+    for (const point of quoteStatusData) {
+      rows.push(["Pipeline comercial", point.label, String(point.value), "", "", ""]);
+    }
+
+    for (const point of quoteValueData) {
+      rows.push(["Valor por etapa", point.label, formatCurrency(point.value), "", "", ""]);
     }
 
     for (const appointment of upcomingAppointments) {
@@ -284,19 +484,56 @@ export default function DashboardPage() {
       ]);
     }
 
-    const csv = buildCsvContent(
+    downloadCsvFile(
+      `painel-operacional-${activeRange.exportSlug}.csv`,
       ["Seção", "Item", "Detalhe 1", "Detalhe 2", "Detalhe 3", "Detalhe 4"],
       rows
     );
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `painel-operacional-${period}-${generatedAt.toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
+  }
+
+  function handleExportAppointments() {
+    if (syncState !== "sincronizado") return;
+
+    const rows = upcomingAppointments.map((appointment) => [
+      appointment.petName,
+      appointment.tutorName,
+      appointment.time,
+      appointment.type,
+      appointment.professional,
+      appointment.href
+    ]);
+
+    downloadCsvFile(
+      `proximos-agendamentos-fila-atual-${toDateInputValue(new Date())}.csv`,
+      ["Pet", "Tutor", "Horário", "Tipo", "Profissional", "Link"],
+      rows
+    );
+  }
+
+  function handleExportRegistrations() {
+    if (syncState !== "sincronizado") return;
+
+    const rows = recentRegistrations.map((registration) => [
+      registration.name,
+      registration.pet,
+      registration.createdAt,
+      registration.href
+    ]);
+
+    downloadCsvFile(
+      `cadastros-${activeRange.exportSlug}.csv`,
+      ["Cliente", "Pet", "Criado em", "Perfil"],
+      rows
+    );
+  }
+
+  function applyCustomRange() {
+    if (customRangeError) return;
+
+    setAppliedCustomRange({
+      start: customStartInput,
+      end: customEndInput
+    });
   }
 
   useEffect(() => {
@@ -369,6 +606,9 @@ export default function DashboardPage() {
         if (!alive) return;
         setKpis([]);
         setChartData([]);
+        setAppointmentTypeData([]);
+        setQuoteStatusData([]);
+        setQuoteValueData([]);
         setUpcomingAppointments([]);
         setRecentRegistrations([]);
         setPendingToday(0);
@@ -388,8 +628,10 @@ export default function DashboardPage() {
       setSyncState("carregando");
       setSyncMessage("Carregando painel...");
       const now = new Date();
-      const start = periodStart(period, now);
-      const startIso = start.toISOString();
+      const startIso = activeRange.startIso;
+      const endIso = activeRange.endIso;
+      const start = new Date(startIso);
+      const end = new Date(endIso);
       const nowIso = now.toISOString();
       const todayStart = startOfDay(now).toISOString();
       const tomorrowStart = new Date(startOfDay(now));
@@ -403,19 +645,20 @@ export default function DashboardPage() {
         customersPeriodResult,
         recentCustomersResult,
         overdueVaccinationsResult,
-        todayPendingResult
+        todayPendingResult,
+        professionalRows
       ] = await Promise.all([
         supabase
           .from("appointments")
-          .select("id, status, scheduled_start")
+          .select("id, status, scheduled_start, appointment_type")
           .eq("clinic_id", resolvedClinicId)
           .gte("scheduled_start", startIso)
-          .lte("scheduled_start", nowIso)
+          .lte("scheduled_start", endIso)
           .limit(2500),
         supabase
           .from("appointments")
           .select(
-            "id, appointment_type, status, scheduled_start, professional_id, pets!appointments_pet_clinic_fk(name), customers(full_name)"
+            "id, customer_id, appointment_type, status, scheduled_start, professional_id, pets!appointments_pet_clinic_fk(name), customers(full_name)"
           )
           .eq("clinic_id", resolvedClinicId)
           .gte("scheduled_start", nowIso)
@@ -426,19 +669,21 @@ export default function DashboardPage() {
           .select("id, total, status, created_at")
           .eq("clinic_id", resolvedClinicId)
           .gte("created_at", startIso)
-          .lte("created_at", nowIso)
+          .lte("created_at", endIso)
           .limit(2500),
         supabase
           .from("customers")
           .select("id, full_name, created_at")
           .eq("clinic_id", resolvedClinicId)
           .gte("created_at", startIso)
-          .lte("created_at", nowIso)
+          .lte("created_at", endIso)
           .limit(2500),
         supabase
           .from("customers")
           .select("id, full_name, created_at")
           .eq("clinic_id", resolvedClinicId)
+          .gte("created_at", startIso)
+          .lte("created_at", endIso)
           .order("created_at", { ascending: false })
           .limit(5),
         supabase
@@ -452,7 +697,8 @@ export default function DashboardPage() {
           .eq("clinic_id", resolvedClinicId)
           .eq("status", "scheduled")
           .gte("scheduled_start", todayStart)
-          .lt("scheduled_start", tomorrowIso)
+          .lt("scheduled_start", tomorrowIso),
+        listClinicProfessionals(supabase, resolvedClinicId)
       ]);
 
       if (!alive) return;
@@ -476,6 +722,7 @@ export default function DashboardPage() {
       const quotes = (quotesResult.data ?? []) as QuoteRow[];
       const periodCustomers = (customersPeriodResult.data ?? []) as CustomerRow[];
       const recentCustomers = (recentCustomersResult.data ?? []) as CustomerRow[];
+      const professionalNameMap = createProfessionalNameMap(professionalRows);
 
       const recentCustomerIds = recentCustomers.map((customer) => customer.id);
       let petsByCustomer = new Map<string, string>();
@@ -547,7 +794,7 @@ export default function DashboardPage() {
         }
       ];
 
-      const buckets = buildDayBuckets(start, now);
+      const buckets = buildDayBuckets(start, end);
       const chartByDay = new Map<string, ChartPoint>();
       for (const bucket of buckets) {
         chartByDay.set(bucket.key, { ...bucket });
@@ -567,18 +814,55 @@ export default function DashboardPage() {
         point.faturamento += toNumber(quote.total);
       }
 
+      const appointmentTypeOrder = [
+        "consultation",
+        "vaccine",
+        "exam",
+        "surgery",
+        "grooming"
+      ];
+      const appointmentTypeCounts = appointmentsPeriod.reduce((map, appointment) => {
+        const type = appointment.appointment_type ?? "other";
+        map.set(type, (map.get(type) ?? 0) + 1);
+        return map;
+      }, new Map<string, number>());
+      const appointmentMix = appointmentTypeOrder.map((type) => ({
+        label: appointmentTypeLabel[type] ?? "Atendimento",
+        value: appointmentTypeCounts.get(type) ?? 0
+      }));
+
+      const quoteStatusOrder = ["draft", "sent", "approved", "converted", "rejected"];
+      const quoteStatusCounts = quotes.reduce((map, quote) => {
+        map.set(quote.status, (map.get(quote.status) ?? 0) + 1);
+        return map;
+      }, new Map<string, number>());
+      const quoteStatusTotals = quotes.reduce((map, quote) => {
+        map.set(quote.status, (map.get(quote.status) ?? 0) + toNumber(quote.total));
+        return map;
+      }, new Map<string, number>());
+      const quotePipeline = quoteStatusOrder.map((status) => ({
+        label: quoteStatusLabel(status),
+        value: quoteStatusCounts.get(status) ?? 0
+      }));
+      const quoteValuePipeline = quoteStatusOrder.map((status) => ({
+        label: quoteStatusLabel(status),
+        value: quoteStatusTotals.get(status) ?? 0
+      }));
+
       const upcomingList: UpcomingAppointment[] = upcomingRows.map((row) => {
         const pet = firstRelationItem(row.pets);
         const customer = firstRelationItem(row.customers);
+        const href = row.customer_id
+          ? buildCustomerProfileHref(row.customer_id)
+          : buildAgendaDateHref(row.scheduled_start);
         return {
           id: row.id,
           petName: pet?.name ?? "Pet não identificado",
           tutorName: customer?.full_name ?? "Tutor não identificado",
           time: formatHour(row.scheduled_start),
           type: appointmentTypeLabel[row.appointment_type] ?? "Atendimento",
-          professional: row.professional_id
-            ? `Profissional ${row.professional_id.slice(0, 8)}`
-            : "Sem profissional"
+          professional: formatProfessionalName(row.professional_id, professionalNameMap),
+          href
         };
       });
 
@@ -586,11 +870,15 @@ export default function DashboardPage() {
         id: customer.id,
         name: customer.full_name,
         pet: petsByCustomer.get(customer.id) ?? "Sem pet vinculado",
-        createdAt: formatDateTime(customer.created_at)
+        createdAt: formatDateTime(customer.created_at),
+        href: buildCustomerProfileHref(customer.id)
       }));
 
       setKpis(periodKpis);
       setChartData(Array.from(chartByDay.values()));
+      setAppointmentTypeData(appointmentMix);
+      setQuoteStatusData(quotePipeline);
+      setQuoteValueData(quoteValuePipeline);
       setUpcomingAppointments(upcomingList);
       setRecentRegistrations(recentList);
       setPendingToday(todayPendingResult.count ?? 0);
@@ -605,7 +893,7 @@ export default function DashboardPage() {
     return () => {
       alive = false;
     };
-  }, [period, resolvedClinicId, supabase]);
+  }, [activeRange.endIso, activeRange.startIso, resolvedClinicId, supabase]);
 
   return (
     <div className={styles.grid}>
@@ -614,29 +902,9 @@ export default function DashboardPage() {
         title="Painel Operacional"
         description="Visão consolidada de atendimento, comercial e financeiro da unidade."
         actions={
-          <>
-            <Select
-              id="dashboard-periodo"
-              value={period}
-              onChange={(event) => setPeriod(event.target.value as PeriodFilter)}
-              options={[
-                { value: "today", label: "Hoje" },
-                { value: "week", label: "Últimos 7 dias" },
-                { value: "month", label: "Mês atual" }
-              ]}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleExportDashboard}
-              disabled={syncState !== "sincronizado"}
-            >
-              <Download size={15} /> Exportar
-            </Button>
-            <Button type="button" onClick={() => router.push("/agenda?novo=1")}>
-              <Plus size={15} /> Novo agendamento
-            </Button>
-          </>
+          <Button type="button" onClick={() => router.push("/agenda?novo=1")}>
+            <Plus size={15} /> Novo agendamento
+          </Button>
         }
       />
 
@@ -645,6 +913,115 @@ export default function DashboardPage() {
           <Badge variant={syncState === "erro" ? "red" : "gray"}>{syncMessage}</Badge>
         </div>
       ) : null}
+
+      <section className={styles.controlsSection}>
+        <Card>
+          <CardHeader
+            title="Período e exportação"
+            description="Escolha rapidamente a janela de análise e exporte os dados visíveis com clareza."
+            actions={<Badge variant="gray">{activeRange.label}</Badge>}
+          />
+          <CardBody>
+            <div className={styles.controlsGrid}>
+              <div className={styles.controlBlock}>
+                <p className={styles.controlLabel}>Período de visualização</p>
+                <Tabs
+                  value={period}
+                  onChange={(value) => setPeriod(value as PeriodFilter)}
+                  options={[
+                    { value: "today", label: "Hoje" },
+                    { value: "week", label: "7 dias" },
+                    { value: "month", label: "Este mês" },
+                    { value: "custom", label: "Personalizado" }
+                  ]}
+                />
+                {period === "custom" ? (
+                  <div className={styles.customRangeGrid}>
+                    <Input
+                      id="dashboard-range-start"
+                      type="date"
+                      label="Data inicial"
+                      value={customStartInput}
+                      onChange={(event) => setCustomStartInput(event.target.value)}
+                    />
+                    <Input
+                      id="dashboard-range-end"
+                      type="date"
+                      label="Data final"
+                      value={customEndInput}
+                      onChange={(event) => setCustomEndInput(event.target.value)}
+                    />
+                    <div className={styles.customRangeActions}>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={applyCustomRange}
+                        disabled={Boolean(customRangeError) || !hasPendingCustomRange}
+                      >
+                        <CalendarRange size={15} /> Aplicar período
+                      </Button>
+                      {customRangeError ? (
+                        <p className={styles.controlHintError}>{customRangeError}</p>
+                      ) : hasPendingCustomRange ? (
+                        <p className={styles.controlHint}>Há alterações de período ainda não aplicadas.</p>
+                      ) : (
+                        <p className={styles.controlHint}>Período personalizado aplicado ao painel.</p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <p className={styles.controlHint}>
+                    O período selecionado atualiza KPIs, gráficos e os últimos cadastros da tela.
+                  </p>
+                )}
+                <div className={styles.periodSummary}>
+                  <span className={styles.periodSummaryLabel}>Período selecionado</span>
+                  <strong>{activeRange.stamp}</strong>
+                </div>
+              </div>
+
+              <div className={styles.controlBlock}>
+                <p className={styles.controlLabel}>Exportação</p>
+                <div className={styles.exportActions}>
+                  {syncState === "sincronizado" ? (
+                    <Dropdown
+                      trigger={
+                        <span className={styles.exportTrigger}>
+                          <Download size={15} /> Exportar dados
+                        </span>
+                      }
+                      items={[
+                        {
+                          id: "dashboard-overview",
+                          label: "Painel consolidado (.csv)",
+                          onSelect: handleExportDashboard
+                        },
+                        {
+                          id: "dashboard-appointments",
+                          label: "Próximos agendamentos (.csv)",
+                          onSelect: handleExportAppointments
+                        },
+                        {
+                          id: "dashboard-registrations",
+                          label: "Últimos cadastros (.csv)",
+                          onSelect: handleExportRegistrations
+                        }
+                      ]}
+                    />
+                  ) : (
+                    <Button type="button" variant="secondary" disabled>
+                      <Download size={15} /> Exportar dados
+                    </Button>
+                  )}
+                </div>
+                <p className={styles.controlHint}>
+                  O painel consolidado e os cadastros respeitam o período selecionado. A fila de próximos agendamentos exporta o estado atual.
+                </p>
+              </div>
+            </div>
+          </CardBody>
+        </Card>
+      </section>
 
       <section className={styles.kpiGrid}>
         {kpis.map((kpi) => (
@@ -656,19 +1033,103 @@ export default function DashboardPage() {
         ))}
       </section>
 
-      <section className={styles.contentGrid}>
+      <section className={styles.analyticsSection}>
         <Card>
           <CardHeader
-            title="Atendimentos e faturamento"
-            description="Comportamento diário por período selecionado."
+            title="Radar operacional"
+            description="Gráficos centralizados com leitura real da agenda e do comercial."
+            actions={
+              <Tabs
+                value={analyticsTab}
+                onChange={(value) => setAnalyticsTab(value as AnalyticsTab)}
+                options={[
+                  { value: "operacao", label: "Operação" },
+                  { value: "comercial", label: "Comercial" }
+                ]}
+              />
+            }
           />
           <CardBody>
-            <div className={styles.chartWrap}>
-              <OperationalChart data={chartData} />
-            </div>
+            {analyticsTab === "operacao" ? (
+              <div className={styles.analyticsGrid}>
+                <article className={styles.analyticsPanel}>
+                  <div className={styles.analyticsHeader}>
+                    <p className={styles.analyticsEyebrow}>Volume diário</p>
+                    <h3 className={styles.analyticsTitle}>Atendimentos x faturamento aceito</h3>
+                    <p className={styles.analyticsText}>
+                      Comparativo diário com eixos separados para manter a leitura estável.
+                    </p>
+                  </div>
+                  <div className={styles.analyticsChartWrap}>
+                    <OperationalChart data={chartData} />
+                  </div>
+                </article>
+
+                <article className={styles.analyticsPanel}>
+                  <div className={styles.analyticsHeader}>
+                    <p className={styles.analyticsEyebrow}>Mix clínico</p>
+                    <h3 className={styles.analyticsTitle}>Distribuição por tipo de atendimento</h3>
+                    <p className={styles.analyticsText}>
+                      Mostra em quais frentes a demanda do período está concentrada.
+                    </p>
+                  </div>
+                  <div className={styles.analyticsChartWrap}>
+                    <MetricBarChart
+                      data={appointmentTypeData}
+                      color="#2274e5"
+                      name="Atendimentos"
+                      valueFormatter={(value) => `${value} atendimento(s)`}
+                      tickFormatter={formatCompactNumber}
+                    />
+                  </div>
+                </article>
+              </div>
+            ) : (
+              <div className={styles.analyticsGrid}>
+                <article className={styles.analyticsPanel}>
+                  <div className={styles.analyticsHeader}>
+                    <p className={styles.analyticsEyebrow}>Pipeline</p>
+                    <h3 className={styles.analyticsTitle}>Orçamentos por status</h3>
+                    <p className={styles.analyticsText}>
+                      Ajuda a identificar concentração em rascunho, envio e conversão.
+                    </p>
+                  </div>
+                  <div className={styles.analyticsChartWrap}>
+                    <MetricBarChart
+                      data={quoteStatusData}
+                      color="#c4811f"
+                      name="Orçamentos"
+                      valueFormatter={(value) => `${value} orçamento(s)`}
+                      tickFormatter={formatCompactNumber}
+                    />
+                  </div>
+                </article>
+
+                <article className={styles.analyticsPanel}>
+                  <div className={styles.analyticsHeader}>
+                    <p className={styles.analyticsEyebrow}>Valor acumulado</p>
+                    <h3 className={styles.analyticsTitle}>Valor financeiro por etapa</h3>
+                    <p className={styles.analyticsText}>
+                      Separa o valor da carteira em aberto, aceito, convertido e rejeitado.
+                    </p>
+                  </div>
+                  <div className={styles.analyticsChartWrap}>
+                    <MetricBarChart
+                      data={quoteValueData}
+                      color="#12a05e"
+                      name="Valor"
+                      valueFormatter={formatCurrency}
+                      tickFormatter={formatCompactCurrency}
+                    />
+                  </div>
+                </article>
+              </div>
+            )}
           </CardBody>
         </Card>
+      </section>
 
+      <section className={`${styles.contentGrid} ${styles.singleColumn}`}>
         <Card>
           <CardHeader
             title="Próximos agendamentos"
@@ -683,7 +1144,12 @@ export default function DashboardPage() {
                 </article>
               ) : (
                 upcomingAppointments.map((appointment) => (
-                  <article key={appointment.id} className={styles.listItem}>
+                  <Link
+                    key={appointment.id}
+                    href={appointment.href}
+                    className={`${styles.listItem} ${styles.listItemLink}`}
+                    aria-label={`Abrir detalhes de ${appointment.tutorName}`}
+                  >
                     <div className={styles.linePrimary}>
                       <strong>{appointment.petName}</strong>
                       <Badge variant="gray">{appointment.time}</Badge>
@@ -694,7 +1160,7 @@ export default function DashboardPage() {
                       <span>{appointment.type}</span>
                     </div>
                     <div className={styles.lineSecondary}>{appointment.professional}</div>
-                  </article>
+                  </Link>
                 ))
               )}
             </div>
@@ -706,25 +1172,30 @@ export default function DashboardPage() {
         <Card>
           <CardHeader
             title="Últimos cadastros"
-            description="Clientes cadastrados recentemente."
+            description="Clientes cadastrados dentro do período selecionado."
           />
           <CardBody>
             <div className={styles.listStack}>
               {recentRegistrations.length === 0 ? (
                 <article className={styles.listItem}>
                   <div className={styles.lineSecondary}>
-                    Nenhum cadastro recente encontrado.
+                    Nenhum cadastro encontrado para o período selecionado.
                   </div>
                 </article>
               ) : (
                 recentRegistrations.map((registration) => (
-                  <article key={registration.id} className={styles.listItem}>
+                  <Link
+                    key={registration.id}
+                    href={registration.href}
+                    className={`${styles.listItem} ${styles.listItemLink}`}
+                    aria-label={`Abrir perfil de ${registration.name}`}
+                  >
                     <div className={styles.linePrimary}>
                       <strong>{registration.name}</strong>
                       <span>{registration.createdAt}</span>
                     </div>
                     <div className={styles.lineSecondary}>Pet: {registration.pet}</div>
-                  </article>
+                  </Link>
                 ))
               )}
             </div>

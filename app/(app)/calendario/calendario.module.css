@@ -107,6 +107,7 @@
   display: grid;
   gap: 10px;
   grid-template-columns: 2fr 1fr;
+  margin-bottom: var(--form-table-gap);
 }
 
 .totalsRow {
@@ -512,6 +513,15 @@
   border: 1px solid #f0c4ca;
   background: #fff5f6;
   color: #a72736;
+}
+
+.success {
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  border: 1px solid #bfe2d1;
+  background: var(--color-success-soft);
+  color: #0f7247;
 }
 
 .spin {

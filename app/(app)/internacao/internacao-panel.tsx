@@ -16,6 +16,12 @@ import {
   Select,
   Textarea
 } from "@/components/ui";
+import {
+  createProfessionalNameMap,
+  formatProfessionalName,
+  listClinicProfessionals,
+  type ClinicProfessional
+} from "@/lib/professionals";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./internacao.module.css";
 
@@ -135,6 +141,7 @@ export function InternacaoPanel({
 }: InternacaoPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
+  const [professionals, setProfessionals] = useState<ClinicProfessional[]>([]);
   const [clinicalNotes, setClinicalNotes] = useState<ClinicalNoteRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -188,9 +195,12 @@ export function InternacaoPanel({
         .order("created_at", { ascending: false })
         .limit(2500);
 
-      const [appointmentsResult, notesResult] = await Promise.all([
+      const professionalsPromise = listClinicProfessionals(supabase, clinicId);
+
+      const [appointmentsResult, notesResult, professionalRows] = await Promise.all([
         appointmentsPromise,
-        notesPromise
+        notesPromise,
+        professionalsPromise
       ]);
 
       if (appointmentsResult.error || notesResult.error) {
@@ -198,6 +208,7 @@ export function InternacaoPanel({
       }
 
       setAppointments((appointmentsResult.data ?? []) as AppointmentRow[]);
+      setProfessionals(professionalRows);
       setClinicalNotes((notesResult.data ?? []) as ClinicalNoteRow[]);
       setLoading(false);
       setRefreshing(false);
@@ -208,6 +219,8 @@ export function InternacaoPanel({
   useEffect(() => {
     void loadData(false);
   }, [loadData]);
+
+  const professionalNameMap = useMemo(() => createProfessionalNameMap(professionals), [professionals]);
 
   const notesByAppointment = useMemo(() => {
     const map = new Map<string, ClinicalNoteRow[]>();
@@ -240,10 +253,11 @@ export function InternacaoPanel({
       const customer = firstRelationItem(item.customers)?.full_name ?? "";
       const pet = firstRelationItem(item.pets)?.name ?? "";
       const latestNote = item.latestNote?.note ?? "";
-      const haystack = [customer, pet, latestNote, item.notes ?? ""].join(" ").toLowerCase();
+      const professional = formatProfessionalName(item.professional_id, professionalNameMap);
+      const haystack = [customer, pet, professional, latestNote, item.notes ?? ""].join(" ").toLowerCase();
       return haystack.includes(normalizedTerm);
     });
-  }, [enrichedAppointments, searchTerm, statusFilter, typeFilter]);
+  }, [enrichedAppointments, professionalNameMap, searchTerm, statusFilter, typeFilter]);
 
   const kpis = useMemo(() => {
     const active = enrichedAppointments.filter((item) => item.status === "in_progress").length;
@@ -557,7 +571,7 @@ export function InternacaoPanel({
                 render: (row) => (
                   <div className={styles.entityCell}>
                     <strong>{formatTypeLabel(row.appointment_type)}</strong>
-                    <span>{shortProfessional(row.professional_id)}</span>
+                  <span>{formatProfessionalName(row.professional_id, professionalNameMap)}</span>
                   </div>
                 )
               },

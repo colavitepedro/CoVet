@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, ExternalLink, Printer, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import {
@@ -576,6 +576,7 @@ export function CalendarioPanel({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("todos");
   const [selectedMonth, setSelectedMonth] = useState(() => startOfMonth(new Date()));
@@ -583,6 +584,7 @@ export function CalendarioPanel({
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [editingEvent, setEditingEvent] = useState(false);
   const [savingAppointment, setSavingAppointment] = useState(false);
+  const [deletingAppointment, setDeletingAppointment] = useState(false);
   const [eventStartInput, setEventStartInput] = useState("");
   const [eventEndInput, setEventEndInput] = useState("");
   const [eventStatusInput, setEventStatusInput] = useState<AppointmentStatus>("scheduled");
@@ -882,6 +884,7 @@ export function CalendarioPanel({
     setSelectedEventId(null);
     setEditingEvent(false);
     setSavingAppointment(false);
+    setDeletingAppointment(false);
   }
 
   function openAgendaForDay(dayKey: string) {
@@ -987,6 +990,7 @@ export function CalendarioPanel({
 
     setSavingAppointment(true);
     setErrorMessage(null);
+    setSuccessMessage(null);
     const cancellationReason =
       eventStatusInput === "cancelled" ? eventCancellationReason.trim() || null : null;
 
@@ -1024,9 +1028,46 @@ export function CalendarioPanel({
     cacheRef.current.clear();
     setSavingAppointment(false);
     setEditingEvent(false);
+    setSuccessMessage("Agendamento atualizado com sucesso.");
     if (eventStatusInput === "cancelled") {
       closeEventDetail();
     }
+    await loadData(true, true);
+  }
+
+  async function handleDeleteAppointment() {
+    if (!supabase || !canWriteAgenda || !activeEvent || activeEvent.source !== "appointment") {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Excluir este agendamento? Esta acao remove o registro definitivamente."
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingAppointment(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const { error } = await supabase
+      .from("appointments")
+      .delete()
+      .eq("clinic_id", clinicId)
+      .eq("id", activeEvent.recordId);
+
+    setDeletingAppointment(false);
+
+    if (error) {
+      setErrorMessage(error.message || "Nao foi possivel excluir o agendamento.");
+      return;
+    }
+
+    cacheRef.current.clear();
+    closeEventDetail();
+    setSuccessMessage("Agendamento excluido com sucesso.");
     await loadData(true, true);
   }
 
@@ -1197,6 +1238,7 @@ Status: ${event.statusLabel}`,
       />
 
       {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
+      {successMessage ? <p className={styles.success}>{successMessage}</p> : null}
 
       <section className={styles.kpiGrid}>
         <article className={styles.kpiCard}>
@@ -1485,7 +1527,7 @@ Status: ${event.statusLabel}`,
                       type="button"
                       variant="secondary"
                       onClick={() => setEditingEvent(false)}
-                      disabled={savingAppointment}
+                      disabled={savingAppointment || deletingAppointment}
                     >
                       Cancelar edição
                     </Button>
@@ -1498,9 +1540,23 @@ Status: ${event.statusLabel}`,
                     </Button>
                   </>
                 ) : (
-                  <Button type="button" onClick={() => setEditingEvent(true)}>
-                    Editar
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      onClick={() => void handleDeleteAppointment()}
+                      disabled={deletingAppointment || savingAppointment}
+                    >
+                      <Trash2 size={14} /> {deletingAppointment ? "Excluindo..." : "Excluir"}
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => setEditingEvent(true)}
+                      disabled={deletingAppointment}
+                    >
+                      Editar
+                    </Button>
+                  </>
                 )
               ) : null}
             </>
@@ -1644,5 +1700,3 @@ Status: ${event.statusLabel}`,
     </div>
   );
 }
-
-

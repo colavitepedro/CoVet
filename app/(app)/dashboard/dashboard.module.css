@@ -1,77 +1,278 @@
 .grid {
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 
 .syncRow {
   display: flex;
 }
 
-.kpiGrid {
+.controlsSection {
+  width: 100%;
+}
+
+.controlsGrid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+  align-items: start;
+}
+
+.controlBlock {
+  display: grid;
+  gap: 14px;
+}
+
+.controlLabel {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-soft);
+}
+
+.controlHint,
+.controlHintError {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.controlHint {
+  color: var(--color-text-muted);
+}
+
+.controlHintError {
+  color: var(--color-danger);
+}
+
+.customRangeGrid {
   display: grid;
   gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.customRangeActions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.periodSummary {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
+  box-shadow: var(--shadow-xs);
+}
+
+.periodSummaryLabel {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-soft);
+}
+
+.periodSummary strong {
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.exportActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.exportTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--field-height);
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    box-shadow var(--transition-base),
+    transform var(--transition-base);
+}
+
+.exportTrigger:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.kpiGrid {
+  display: grid;
+  gap: 14px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .kpiTile {
-  padding: 14px;
+  padding: 18px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: #fff;
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--color-border-soft);
+  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
+  box-shadow: var(--shadow-xs);
 }
 
 .kpiLabel {
   font-size: 12px;
-  color: #5d7290;
-  font-weight: 700;
+  color: var(--color-text-muted);
+  font-weight: 800;
+  letter-spacing: 0.02em;
 }
 
 .kpiValue {
-  margin-top: 10px;
-  font-size: 24px;
+  margin-top: 12px;
+  font-size: 28px;
+  line-height: 1.05;
   font-weight: 800;
+  color: var(--color-text);
 }
 
 .kpiDelta {
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
 }
 
 .toneBlue {
-  border-left: 4px solid #2274e5;
+  box-shadow: inset 4px 0 0 #2274e5;
 }
 
 .toneGreen {
-  border-left: 4px solid #12a05e;
+  box-shadow: inset 4px 0 0 #12a05e;
 }
 
 .toneOrange {
-  border-left: 4px solid #c4811f;
+  box-shadow: inset 4px 0 0 #c4811f;
 }
 
 .toneRed {
-  border-left: 4px solid #c8404f;
+  box-shadow: inset 4px 0 0 #c8404f;
 }
 
 .contentGrid {
   display: grid;
-  gap: 16px;
-  grid-template-columns: 1.8fr 1fr;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+}
+
+.singleColumn {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.analyticsSection {
+  width: 100%;
+}
+
+.analyticsGrid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.analyticsPanel {
+  border: 1px solid var(--color-border-soft);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
+  box-shadow: var(--shadow-xs);
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+}
+
+.analyticsHeader {
+  display: grid;
+  gap: 6px;
+}
+
+.analyticsEyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-soft);
+}
+
+.analyticsTitle {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.analyticsText {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+  max-width: 60ch;
+}
+
+.analyticsChartWrap {
+  width: 100%;
+  height: 310px;
 }
 
 .listStack {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .listItem {
   display: grid;
-  gap: 4px;
-  border: 1px solid #e5edf8;
-  border-radius: 10px;
-  padding: 10px 12px;
-  background: #fff;
+  gap: 6px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 16px;
+  padding: 14px;
+  background: var(--color-surface-subtle);
+  box-shadow: var(--shadow-xs);
+}
+
+.listItemLink {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.listItemLink:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.listItemLink:focus-visible {
+  outline: 2px solid #2274e5;
+  outline-offset: 2px;
+  border-color: #2274e5;
 }
 
 .linePrimary {
@@ -88,6 +289,7 @@
   gap: 10px;
   color: var(--color-text-muted);
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .chartWrap {
@@ -98,13 +300,13 @@
 .chartLoading {
   width: 100%;
   height: 100%;
-  border: 1px dashed #c9d9ed;
-  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
   display: grid;
   place-items: center;
-  color: #607896;
+  color: var(--color-text-muted);
   font-size: 13px;
-  background: #f7fbff;
+  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
 }
 
 @media (max-width: 1200px) {
@@ -112,6 +314,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .controlsGrid,
+  .analyticsGrid,
   .contentGrid {
     grid-template-columns: 1fr;
   }
@@ -119,6 +323,10 @@
 
 @media (max-width: 680px) {
   .kpiGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .customRangeGrid {
     grid-template-columns: 1fr;
   }
 }

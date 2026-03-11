@@ -1,48 +1,49 @@
 .page {
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 
 .kpiGrid {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .kpiCard {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
-  background: #fff;
-  box-shadow: var(--shadow-sm);
-  padding: 14px;
+  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
+  box-shadow: var(--shadow-xs);
+  padding: 18px;
   display: grid;
-  gap: 6px;
+  gap: 10px;
 }
 
 .kpiLabel {
   font-size: 12px;
   color: var(--color-text-muted);
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.02em;
 }
 
 .kpiValue {
   font-size: 24px;
-  line-height: 1;
+  line-height: 1.05;
   font-weight: 800;
-  color: #0f4d9d;
+  color: var(--color-text);
 }
 
 .formGrid {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .filtersGrid {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: 12px;
+  margin-bottom: var(--form-table-gap);
 }
 
 .formActions {
@@ -61,7 +62,7 @@
 
 .clinicalForm {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   grid-template-columns: minmax(220px, 320px) 1fr;
   margin-bottom: 12px;
 }
@@ -84,20 +85,21 @@
 .error,
 .success {
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .error {
-  border: 1px solid #f0c4ca;
-  background: #fff5f6;
-  color: #a72736;
+  border: 1px solid #efc5cc;
+  background: var(--color-danger-soft);
+  color: #9f2434;
 }
 
 .success {
-  border: 1px solid #bfe6cd;
-  background: #effcf3;
-  color: #13633b;
+  border: 1px solid #bfe2d1;
+  background: var(--color-success-soft);
+  color: #0f7247;
 }
 
 .spin {

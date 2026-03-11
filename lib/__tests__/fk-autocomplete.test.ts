@@ -30,7 +30,8 @@ function createSupabaseMock(rows: Row[], error: { message: string } | null = nul
   builder.or.mockReturnValue(builder);
 
   const client = {
-    from: vi.fn(() => builder)
+    from: vi.fn(() => builder),
+    rpc: vi.fn(async () => ({ data: rows, error }))
   };
 
   return { client, builder };
@@ -163,28 +164,34 @@ describe("fk-autocomplete", () => {
     ]);
   });
 
-  it("busca profissionais ativos e filtra por email ou papel", async () => {
+  it("busca profissionais ativos e prioriza o nome completo", async () => {
     const { client } = createSupabaseMock([
       {
         user_id: "11111111-1111-1111-1111-111111111111",
-        invited_email: "vet1@clinic.test",
-        roles: { name: "Administrador", code: "ADMIN" }
+        full_name: "Marina Costa",
+        email: "vet1@clinic.test",
+        role_name: "Administrador",
+        role_code: "ADMIN"
       },
       {
         user_id: "22222222-2222-2222-2222-222222222222",
-        invited_email: null,
-        roles: { name: "Funcionario", code: "FUNCIONARIO" }
+        full_name: null,
+        email: "gabriel.brito@clinic.test",
+        role_name: "Funcionario",
+        role_code: "FUNCIONARIO"
       }
     ]);
 
     const result = await searchProfessionalOptions(client as never, "clinic-1", "func");
 
-    expect(client.from).toHaveBeenCalledWith("clinic_memberships");
+    expect(client.rpc).toHaveBeenCalledWith("list_clinic_professionals", {
+      p_clinic_id: "clinic-1"
+    });
     expect(result).toEqual([
       {
         value: "22222222-2222-2222-2222-222222222222",
-        label: "Profissional 22222222",
-        description: "Funcionario"
+        label: "Gabriel Brito",
+        description: "Funcionario - gabriel.brito@clinic.test"
       }
     ]);
   });

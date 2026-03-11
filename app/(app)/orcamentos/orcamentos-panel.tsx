@@ -530,6 +530,24 @@ function quoteNumberLabel(quote: QuoteRow) {
   return quote.quote_number ? `#${quote.quote_number}` : quote.id.slice(0, 8);
 }
 
+function sanitizeFilenamePart(value: string | null | undefined, fallback: string) {
+  const normalized = value
+    ?.normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return normalized && normalized.length > 0 ? normalized : fallback;
+}
+
+function buildExportDateFilenamePart(date = new Date()) {
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function resolveQuoteItemName(item: QuoteItemRow) {
   if (item.description.trim()) {
     return item.description;
@@ -1351,14 +1369,17 @@ export function OrcamentosPanel({
     const responsibleName = normalizeOptionalValue(currentUserName) ?? currentUserEmail;
     const responsibleRole =
       normalizeOptionalValue(currentUserRoleName) ?? "Responsável pela emissão";
-    const generatedAt = formatDateTime(new Date().toISOString());
+    const exportDate = new Date();
+    const generatedAt = formatDateTime(exportDate.toISOString());
+    const customerFileLabel = sanitizeFilenamePart(context.customerName, "cliente");
+    const exportDateFileLabel = buildExportDateFilenamePart(exportDate);
     const customerSignatureDetail =
       normalizeOptionalDocumentValue(context.customerDocument) ??
       normalizeOptionalDocumentValue(context.customerPhone) ??
       normalizeOptionalDocumentValue(context.customerEmail);
 
     return {
-      filename: `orcamento-${quoteNumberLabel(quote).replace("#", "")}${layout === "simple" ? "-simplificado" : ""}.pdf`,
+      filename: `orcamento-${quoteNumberLabel(quote).replace("#", "")}-${customerFileLabel}-${exportDateFileLabel}${layout === "simple" ? "-simplificado" : ""}.pdf`,
       quoteLabel: quoteNumberLabel(quote),
       clinicName: context.clinicName,
       statusLabel: statusLabel(quote.status),

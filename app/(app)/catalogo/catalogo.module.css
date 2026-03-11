@@ -1,11 +1,11 @@
 .page {
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 
 .formGrid {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 12px;
 }
@@ -33,9 +33,9 @@
 
 .sectionBlock {
   display: grid;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #d8e3f3;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-soft);
 }
 
 .sectionBlock:first-child {
@@ -52,7 +52,7 @@
 
 .sectionTitle {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
   color: var(--color-text);
 }
@@ -69,41 +69,44 @@
 
 .infoCallout {
   margin: 0;
-  padding: 10px 12px;
-  border: 1px solid #d8e3f3;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-soft);
   border-radius: 12px;
-  background: #f7fbff;
+  background: var(--color-surface-subtle);
   font-size: 12px;
+  line-height: 1.6;
   color: var(--color-text-muted);
 }
 
 .summaryGrid {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .summaryCard {
   display: grid;
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid #d8e3f3;
-  border-radius: 12px;
-  background: #fff;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
+  box-shadow: var(--shadow-xs);
 }
 
 .summaryLabel {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 .summaryValue {
   font-size: 24px;
-  line-height: 1;
+  line-height: 1.05;
   color: var(--color-text);
+  font-weight: 800;
 }
 
 .summaryHint {
@@ -127,10 +130,10 @@
 .helpButton {
   width: 18px;
   height: 18px;
-  border: 1px solid #c5d6ec;
+  border: 1px solid var(--color-border);
   border-radius: 999px;
-  background: #fff;
-  color: #4f6481;
+  background: var(--color-surface);
+  color: var(--color-text-soft);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -139,13 +142,14 @@
 }
 
 .helpButton:hover {
-  background: #eef4ff;
-  color: #1f4f95;
+  background: var(--color-surface-alt);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
 }
 
 .helpButton:focus-visible {
-  outline: 2px solid #7aa5e2;
-  outline-offset: 1px;
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .kindCell {
@@ -162,20 +166,21 @@
 .error,
 .success {
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .error {
-  border: 1px solid #f0c4ca;
-  background: #fff5f6;
-  color: #a72736;
+  border: 1px solid #efc5cc;
+  background: var(--color-danger-soft);
+  color: #9f2434;
 }
 
 .success {
-  border: 1px solid #bfe6cd;
-  background: #effcf3;
-  color: #13633b;
+  border: 1px solid #bfe2d1;
+  background: var(--color-success-soft);
+  color: #0f7247;
 }
 
 .spin {

@@ -7,16 +7,18 @@
   top: 0;
   left: 0;
   right: 0;
-  height: var(--topbar-height);
-  background: linear-gradient(90deg, var(--brand-topbar-start) 0%, var(--brand-topbar-end) 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
   z-index: 50;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
   gap: var(--space-4);
+  height: var(--topbar-height);
+  padding: 0 18px;
+  color: #f4f8fe;
+  background: linear-gradient(90deg, var(--brand-topbar-start) 0%, var(--brand-topbar-end) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 18px 36px rgba(9, 22, 38, 0.14);
+  backdrop-filter: blur(14px);
 }
 
 .topbarLeft {
@@ -29,18 +31,22 @@
 .menuButton,
 .topbarIcon,
 .panelRefreshButton {
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
   color: inherit;
   cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    transform var(--transition-base),
+    box-shadow var(--transition-base);
 }
 
 .menuButton,
 .topbarIcon {
-  height: 36px;
-  width: 36px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
 }
@@ -48,13 +54,15 @@
 .menuButton:hover,
 .topbarIcon:hover,
 .panelRefreshButton:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px);
 }
 
 .topbarIconActive {
-  background: rgba(255, 255, 255, 0.22);
-  border-color: rgba(255, 255, 255, 0.44);
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 .clinicStack {
@@ -77,9 +85,10 @@
 
 .clinicSwitcherLabel {
   font-size: 10px;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #cfe1fb;
+  color: rgba(226, 237, 251, 0.72);
 }
 
 .clinicSwitcherField {
@@ -89,40 +98,41 @@
 }
 
 .clinicSwitcher {
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  height: 30px;
-  border-radius: 9px;
-  padding: 0 10px;
   min-width: 220px;
   max-width: 320px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
 }
 
 .clinicSwitcher option {
-  color: #0f223f;
+  color: #10233e;
 }
 
 .rolePill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
+  min-height: 26px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f4f8fe;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   white-space: nowrap;
 }
 
 .topbarCenter {
-  flex: 1;
-  max-width: 560px;
   position: relative;
+  flex: 1;
+  max-width: 620px;
 }
 
 .searchWrap {
@@ -132,30 +142,35 @@
 
 .searchIcon {
   position: absolute;
-  left: 10px;
+  left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  color: #c7daf8;
+  color: rgba(229, 238, 252, 0.72);
 }
 
 .searchInput {
   width: 100%;
-  height: 38px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.12);
+  height: 40px;
+  padding: 0 14px 0 38px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
   color: #fff;
-  padding: 0 12px 0 34px;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    box-shadow var(--transition-base);
 }
 
 .searchInput::placeholder {
-  color: #d2e2fa;
+  color: rgba(229, 238, 252, 0.66);
 }
 
 .searchInput:focus {
   outline: none;
-  border-color: rgba(255, 255, 255, 0.48);
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08);
 }
 
 .topbarRight {
@@ -170,8 +185,8 @@
 
 .iconBadge {
   position: absolute;
-  top: -5px;
-  right: -4px;
+  top: -6px;
+  right: -5px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -183,48 +198,53 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(13, 32, 57, 0.22);
+  box-shadow: 0 8px 16px rgba(13, 32, 57, 0.18);
 }
 
 .avatarButton {
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  height: 36px;
-  border-radius: 10px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
   cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    transform var(--transition-base);
 }
 
 .avatarButton:hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px);
 }
 
 .panelSurface {
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: min(380px, 88vw);
-  border-radius: 18px;
-  background: #ffffff;
-  color: #10263f;
-  border: 1px solid #d6e1f0;
-  box-shadow: 0 16px 34px rgba(16, 38, 63, 0.18);
-  padding: 16px;
   z-index: 65;
+  width: min(380px, 88vw);
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(18px);
 }
 
 .topbarCenter .panelSurface {
-  width: min(560px, 94vw);
   left: 0;
   right: auto;
+  width: min(620px, 94vw);
 }
 
 .panelHeader {
@@ -237,51 +257,54 @@
 
 .panelHeader strong {
   display: block;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
 }
 
 .panelHeader span {
   display: block;
   margin-top: 4px;
-  color: #5f7290;
   font-size: 12px;
   line-height: 1.5;
+  color: var(--color-text-muted);
 }
 
 .panelRefreshButton {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  color: #234a7f;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  color: var(--color-primary-strong);
+  background: var(--color-surface-alt);
+  border-color: var(--color-border);
 }
 
 .panelEmpty {
-  min-height: 88px;
-  border-radius: 14px;
-  border: 1px dashed #d6e1f0;
-  background: #f7fbff;
-  color: #5f7290;
+  min-height: 96px;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
+  color: var(--color-text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   text-align: center;
-  padding: 18px;
   font-size: 13px;
   line-height: 1.5;
 }
 
 .searchSection + .searchSection {
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .sectionLabel {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #5f7290;
   margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-soft);
 }
 
 .searchList,
@@ -294,21 +317,26 @@
 .searchResult,
 .notificationItem,
 .quickActionButton {
-  border: 1px solid #d6e1f0;
-  border-radius: 14px;
-  background: #f9fbff;
-  text-align: left;
   padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface-subtle);
+  text-align: left;
   cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+  transition:
+    border-color var(--transition-base),
+    background-color var(--transition-base),
+    transform var(--transition-base),
+    box-shadow var(--transition-base);
 }
 
 .searchResult:hover,
 .notificationItem:hover,
 .quickActionButton:hover {
-  border-color: #8eb2e6;
-  background: #f2f8ff;
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
   transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 
 .searchResult {
@@ -329,7 +357,7 @@
 .quickActionTitle {
   font-size: 14px;
   font-weight: 700;
-  color: #10263f;
+  color: var(--color-text);
 }
 
 .searchResultSubtitle,
@@ -338,20 +366,20 @@
 .searchResultMeta {
   font-size: 12px;
   line-height: 1.5;
-  color: #5f7290;
+  color: var(--color-text-muted);
 }
 
 .searchTypeTag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
+  min-height: 24px;
   padding: 0 10px;
   border-radius: 999px;
-  background: #e9f2ff;
-  color: #234a7f;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
 }
 
@@ -363,24 +391,25 @@
 }
 
 .summaryCard {
-  border-radius: 14px;
-  background: #f7fbff;
-  border: 1px solid #d6e1f0;
-  padding: 12px;
   display: grid;
   gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface-subtle);
 }
 
 .summaryValue {
-  font-size: 20px;
+  font-size: 22px;
+  line-height: 1;
   font-weight: 800;
-  color: #10263f;
+  color: var(--color-text);
 }
 
 .summaryLabel {
   font-size: 11px;
   line-height: 1.4;
-  color: #5f7290;
+  color: var(--color-text-muted);
 }
 
 .notificationItem {
@@ -389,13 +418,13 @@
 }
 
 .notificationItemWarning {
-  border-color: #e8c47a;
-  background: #fff8eb;
+  border-color: #ead19a;
+  background: #fff9ee;
 }
 
 .notificationItemDanger {
-  border-color: #efb1b1;
-  background: #fff3f3;
+  border-color: #efc2c7;
+  background: #fff4f5;
 }
 
 .quickActionsGrid {
@@ -404,15 +433,15 @@
 
 .quickActionButton {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .quickActionIcon {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: #e9f2ff;
-  color: #234a7f;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -423,17 +452,15 @@
   top: var(--topbar-height);
   left: 0;
   bottom: 0;
-  width: var(--sidebar-width);
-  background: linear-gradient(
-    180deg,
-    var(--brand-sidebar-start) 0%,
-    var(--brand-sidebar-end) 100%
-  );
-  color: #e4efff;
-  padding: 14px 10px;
-  overflow-y: auto;
-  transition: width 0.2s ease;
   z-index: 45;
+  width: var(--sidebar-width);
+  padding: 16px 10px 18px;
+  overflow-y: auto;
+  color: #d9e8fa;
+  background: linear-gradient(180deg, var(--brand-sidebar-start) 0%, var(--brand-sidebar-end) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.02);
+  transition: width var(--transition-base);
 }
 
 .sidebarCollapsed {
@@ -441,11 +468,12 @@
 }
 
 .groupLabel {
+  margin: 16px 8px 8px;
   font-size: 11px;
-  text-transform: uppercase;
+  font-weight: 800;
   letter-spacing: 0.08em;
-  color: #93aecf;
-  margin: 14px 8px 6px;
+  text-transform: uppercase;
+  color: rgba(169, 193, 220, 0.78);
 }
 
 .menuList {
@@ -454,34 +482,35 @@
 }
 
 .menuLink {
-  height: 38px;
-  border-radius: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
-  color: #d6e6fc;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #d7e5f7;
   font-size: 13px;
   font-weight: 600;
-  border: 1px solid transparent;
-  transition: background 0.18s ease, border-color 0.18s ease;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    color var(--transition-base),
+    transform var(--transition-base);
 }
 
 .menuLink:hover {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.08);
   color: #fff;
+  transform: translateX(1px);
 }
 
 .menuLinkActive {
-  background: linear-gradient(
-    180deg,
-    var(--brand-menu-active-start) 0%,
-    var(--brand-menu-active-end) 100%
-  );
+  background: linear-gradient(180deg, var(--brand-menu-active-start) 0%, var(--brand-menu-active-end) 100%);
+  border-color: rgba(203, 223, 250, 0.18);
   color: #fff;
-  border-color: rgba(194, 219, 255, 0.3);
-  box-shadow: 0 5px 12px var(--theme-primary-shadow);
+  box-shadow: 0 12px 22px rgba(18, 64, 124, 0.26);
 }
 
 .menuTextHidden {
@@ -489,15 +518,22 @@
 }
 
 .main {
-  padding-top: calc(var(--topbar-height) + 20px);
-  padding-left: calc(var(--sidebar-width) + 20px);
+  padding-top: calc(var(--topbar-height) + 24px);
+  padding-left: calc(var(--sidebar-width) + 24px);
   padding-right: 20px;
-  padding-bottom: 24px;
-  transition: padding-left 0.2s ease;
+  padding-bottom: 28px;
+  transition: padding-left var(--transition-base);
 }
 
 .mainCollapsed {
-  padding-left: calc(var(--sidebar-collapsed) + 20px);
+  padding-left: calc(var(--sidebar-collapsed) + 24px);
+}
+
+.mainInner {
+  width: min(var(--content-max-width), 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-6);
 }
 
 .mobileBackdrop {
@@ -524,6 +560,10 @@
   .clinicSwitcherWrap {
     display: none;
   }
+
+  .topbarCenter {
+    max-width: 520px;
+  }
 }
 
 @media (max-width: 980px) {
@@ -538,7 +578,7 @@
   .sidebar {
     transform: translateX(-100%);
     width: min(var(--sidebar-width), 88vw);
-    transition: transform 0.2s ease;
+    transition: transform var(--transition-base);
   }
 
   .sidebarOpenMobile {
@@ -556,8 +596,8 @@
     position: fixed;
     inset: 0;
     top: var(--topbar-height);
-    background: rgba(8, 21, 39, 0.42);
     z-index: 44;
+    background: rgba(8, 21, 39, 0.42);
   }
 
   .panelSurface {
@@ -565,7 +605,7 @@
   }
 
   .topbarCenter .panelSurface {
-    width: min(520px, calc(100vw - 24px));
+    width: min(560px, calc(100vw - 24px));
   }
 }
 
@@ -573,5 +613,9 @@
   .summaryGrid,
   .quickActionsGrid {
     grid-template-columns: 1fr;
+  }
+
+  .avatarButton {
+    padding-inline: 10px;
   }
 }

@@ -57,7 +57,9 @@ function LoginPageFallback() {
     <main className={styles.page}>
       <section className={styles.card}>
         <header className={styles.head}>
+          <span className={styles.eyebrow}>Gestao SaaS para clinicas veterinarias</span>
           <h1 className={styles.title}>CoVet</h1>
+          <p className={styles.subtitle}>Operacao clinica, agenda e equipe com fluxo mais previsivel.</p>
         </header>
       </section>
     </main>
@@ -439,7 +441,9 @@ function LoginPageContent() {
     <main className={styles.page}>
       <section className={styles.card}>
         <header className={styles.head}>
+          <span className={styles.eyebrow}>Gestao SaaS para clinicas veterinarias</span>
           <h1 className={styles.title}>CoVet</h1>
+          <p className={styles.subtitle}>Operacao clinica, agenda e atendimento em uma interface mais clara.</p>
         </header>
 
         <div className={styles.body}>
@@ -484,17 +488,25 @@ function LoginPageContent() {
           )}
 
           {invitation ? (
-            <div className={styles.hint}>
-              <p>
-                Convite para <strong>{invitation.clinic_name}</strong>
-              </p>
-              <p>
-                Papel: <Badge variant="blue">{invitation.role_name}</Badge>
-              </p>
-              <p>
-                E-mail esperado: <strong>{invitation.email}</strong>
-              </p>
-            </div>
+            <section className={styles.contextPanel} aria-label="Detalhes do convite">
+              <div className={styles.contextHeader}>
+                <div>
+                  <p className={styles.contextEyebrow}>Convite ativo</p>
+                  <strong className={styles.contextTitle}>{invitation.clinic_name}</strong>
+                </div>
+                <Badge variant="blue">{invitation.role_name}</Badge>
+              </div>
+              <div className={styles.contextGrid}>
+                <div className={styles.contextItem}>
+                  <span className={styles.contextLabel}>Clinica</span>
+                  <strong>{invitation.clinic_name}</strong>
+                </div>
+                <div className={styles.contextItem}>
+                  <span className={styles.contextLabel}>E-mail esperado</span>
+                  <strong>{invitation.email}</strong>
+                </div>
+              </div>
+            </section>
           ) : null}
 
           {inviteToken && invitationLoading ? <p className={styles.hint}>Validando convite...</p> : null}

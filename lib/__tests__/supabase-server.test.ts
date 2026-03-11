@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockState = vi.hoisted(() => ({
   cookieStore: {
-    get: vi.fn(),
+    getAll: vi.fn(),
     set: vi.fn()
   },
   cookies: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock("@/lib/supabase/env", () => ({
 describe("createSupabaseServerClient", () => {
   beforeEach(() => {
     vi.resetModules();
-    mockState.cookieStore.get.mockReset();
+    mockState.cookieStore.getAll.mockReset();
     mockState.cookieStore.set.mockReset();
     mockState.cookies.mockReset();
     mockState.cookies.mockImplementation(() => mockState.cookieStore);
@@ -43,7 +43,7 @@ describe("createSupabaseServerClient", () => {
   it("builds server client with env values and cookie adapters", async () => {
     const client = { auth: { getUser: vi.fn() } };
     mockState.createServerClient.mockReturnValue(client);
-    mockState.cookieStore.get.mockReturnValue({ value: "token-123" });
+    mockState.cookieStore.getAll.mockReturnValue([{ name: "sb-access-token", value: "token-123" }]);
 
     const { createSupabaseServerClient } = await import("@/lib/supabase/server");
     const result = createSupabaseServerClient();
@@ -58,23 +58,38 @@ describe("createSupabaseServerClient", () => {
 
     const options = mockState.createServerClient.mock.calls[0]?.[2] as {
       cookies: {
-        get: (name: string) => string | undefined;
-        set: (name: string, value: string, options: Record<string, unknown>) => void;
-        remove: (name: string, options: Record<string, unknown>) => void;
+        getAll: () => { name: string; value: string }[];
+        setAll: (
+          cookiesToSet: {
+            name: string;
+            value: string;
+            options: Record<string, unknown>;
+          }[]
+        ) => void;
       };
     };
 
-    expect(options.cookies.get("sb-access-token")).toBe("token-123");
+    expect(options.cookies.getAll()).toEqual([{ name: "sb-access-token", value: "token-123" }]);
 
-    options.cookies.set("sb-access-token", "abc", { path: "/" });
-    expect(mockState.cookieStore.set).toHaveBeenCalledWith({
+    options.cookies.setAll([
+      {
+        name: "sb-access-token",
+        value: "abc",
+        options: { path: "/" }
+      },
+      {
+        name: "sb-refresh-token",
+        value: "",
+        options: { path: "/" }
+      }
+    ]);
+
+    expect(mockState.cookieStore.set).toHaveBeenNthCalledWith(1, {
       name: "sb-access-token",
       value: "abc",
       path: "/"
     });
-
-    options.cookies.remove("sb-refresh-token", { path: "/" });
-    expect(mockState.cookieStore.set).toHaveBeenCalledWith({
+    expect(mockState.cookieStore.set).toHaveBeenNthCalledWith(2, {
       name: "sb-refresh-token",
       value: "",
       path: "/"
@@ -92,12 +107,24 @@ describe("createSupabaseServerClient", () => {
 
     const options = mockState.createServerClient.mock.calls[0]?.[2] as {
       cookies: {
-        set: (name: string, value: string, options: Record<string, unknown>) => void;
-        remove: (name: string, options: Record<string, unknown>) => void;
+        setAll: (
+          cookiesToSet: {
+            name: string;
+            value: string;
+            options: Record<string, unknown>;
+          }[]
+        ) => void;
       };
     };
 
-    expect(() => options.cookies.set("token", "abc", { path: "/" })).not.toThrow();
-    expect(() => options.cookies.remove("token", { path: "/" })).not.toThrow();
+    expect(() =>
+      options.cookies.setAll([
+        {
+          name: "token",
+          value: "abc",
+          options: { path: "/" }
+        }
+      ])
+    ).not.toThrow();
   });
 });

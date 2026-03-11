@@ -785,7 +785,9 @@ export function AppShell({
         ))}
       </aside>
 
-      <main className={cn(styles.main, collapsed && styles.mainCollapsed)}>{children}</main>
+      <main className={cn(styles.main, collapsed && styles.mainCollapsed)}>
+        <div className={styles.mainInner}>{children}</div>
+      </main>
     </div>
   );
 }
