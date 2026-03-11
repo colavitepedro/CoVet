@@ -719,6 +719,7 @@ export function OrcamentosPanel({
   const [processingQuoteId, setProcessingQuoteId] = useState<string | null>(null);
   const [sharingQuoteId, setSharingQuoteId] = useState<string | null>(null);
   const [deletingQuoteId, setDeletingQuoteId] = useState<string | null>(null);
+  const [quotePendingDeletion, setQuotePendingDeletion] = useState<QuoteRow | null>(null);
   const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
   const [redeemingLoyalty, setRedeemingLoyalty] = useState(false);
 
@@ -1517,7 +1518,6 @@ export function OrcamentosPanel({
 
   async function updateQuoteStatus(quote: QuoteRow, nextStatus: QuoteStatus) {
     if (!supabase) return;
-
     if (nextStatus === "converted" && !canConvertQuotes) {
       setErrorMessage("Seu perfil não possui permissão quotes.convert.");
       return;
@@ -1568,9 +1568,8 @@ export function OrcamentosPanel({
     await loadSelectedQuoteDetails();
   }
 
-  async function handleDeleteQuote(quote: QuoteRow) {
+  async function handleAskDeleteQuote(quote: QuoteRow) {
     if (!supabase) return;
-
     if (!canWriteQuotes) {
       setErrorMessage("Seu perfil nÃ£o possui permissÃ£o quotes.write.");
       return;
@@ -1580,6 +1579,13 @@ export function OrcamentosPanel({
       setErrorMessage(
         "Somente orÃ§amentos em rascunho, enviados ou rejeitados podem ser excluÃ­dos."
       );
+      return;
+    }
+
+    setErrorMessage(null);
+    setFeedbackMessage(null);
+    setQuotePendingDeletion(quote);
+    if (Date.now() >= 0) {
       return;
     }
 
@@ -1614,6 +1620,39 @@ export function OrcamentosPanel({
     }
 
     setFeedbackMessage(`OrÃ§amento ${quoteNumberLabel(quote)} excluÃ­do com sucesso.`);
+    await loadQuotes(true);
+  }
+
+  async function handleConfirmDeleteQuote() {
+    if (!supabase || !quotePendingDeletion) return;
+
+    const quote = quotePendingDeletion;
+
+    setDeletingQuoteId(quote.id);
+    setErrorMessage(null);
+    setFeedbackMessage(null);
+
+    const { error } = await supabase
+      .from("quotes")
+      .delete()
+      .eq("clinic_id", clinicId)
+      .eq("id", quote.id);
+
+    setDeletingQuoteId(null);
+
+    if (error) {
+      const detail = error.message ? ` (${error.message})` : "";
+      setErrorMessage(`NÃƒÂ£o foi possÃƒÂ­vel excluir o orÃƒÂ§amento.${detail}`);
+      return;
+    }
+
+    setQuotePendingDeletion(null);
+
+    if (selectedQuoteId === quote.id) {
+      closeQuotePanel();
+    }
+
+    setFeedbackMessage(`OrÃƒÂ§amento ${quoteNumberLabel(quote)} excluÃƒÂ­do com sucesso.`);
     await loadQuotes(true);
   }
 
@@ -2358,7 +2397,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                         type="button"
                         variant="danger"
                         size="sm"
-                        onClick={() => void handleDeleteQuote(row)}
+                        onClick={() => void handleAskDeleteQuote(row)}
                         disabled={deletingQuoteId === row.id}
                       >
                         <Trash2 size={14} />{" "}
@@ -2508,7 +2547,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                     type="button"
                     variant="danger"
                     size="sm"
-                    onClick={() => void handleDeleteQuote(selectedQuote)}
+                    onClick={() => void handleAskDeleteQuote(selectedQuote)}
                     disabled={deletingQuoteId === selectedQuote.id}
                   >
                     <Trash2 size={14} />{" "}
@@ -2939,6 +2978,60 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
           </div>
         </Modal>
       ) : null}
+
+      <Modal
+        open={Boolean(quotePendingDeletion)}
+        title="Confirmar exclusÃ£o"
+        onClose={() => {
+          if (!deletingQuoteId) {
+            setQuotePendingDeletion(null);
+          }
+        }}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setQuotePendingDeletion(null)}
+              disabled={Boolean(deletingQuoteId)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => void handleConfirmDeleteQuote()}
+              disabled={Boolean(deletingQuoteId)}
+            >
+              <Trash2 size={14} />{" "}
+              {deletingQuoteId === quotePendingDeletion?.id ? "Excluindo..." : "Excluir orÃ§amento"}
+            </Button>
+          </>
+        }
+      >
+        {quotePendingDeletion ? (
+          <div className={styles.deleteConfirmContent}>
+            <p className={styles.deleteConfirmText}>
+              VocÃª estÃ¡ prestes a excluir o orÃ§amento <strong>{quoteNumberLabel(quotePendingDeletion)}</strong>.
+            </p>
+            <div className={styles.deleteConfirmMeta}>
+              <span>
+                <strong>Cliente:</strong>{" "}
+                {resolveQuoteSnapshotContext(quotePendingDeletion, clinicSettings, clinicName).customerName}
+              </span>
+              <span>
+                <strong>Status:</strong> {statusLabel(quotePendingDeletion.status)}
+              </span>
+              <span>
+                <strong>Total:</strong> {formatCurrency(toNumber(quotePendingDeletion.total))}
+              </span>
+            </div>
+            <p className={styles.deleteConfirmNotice}>
+              Essa aÃ§Ã£o remove tambÃ©m os itens do orÃ§amento e o histÃ³rico de envios vinculados. NÃ£o Ã© possÃ­vel desfazer.
+            </p>
+          </div>
+        ) : null}
+      </Modal>
         </>
       ) : null}
     </div>

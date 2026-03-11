@@ -266,6 +266,42 @@
   color: #5a7394;
 }
 
+.deleteConfirmContent {
+  display: grid;
+  gap: 12px;
+}
+
+.deleteConfirmText {
+  margin: 0;
+  font-size: 14px;
+  color: #17365f;
+}
+
+.deleteConfirmMeta {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #e3eaf5;
+  border-radius: 12px;
+  background: #f8fbff;
+}
+
+.deleteConfirmMeta span {
+  font-size: 13px;
+  color: #26476f;
+}
+
+.deleteConfirmNotice {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #f2d5da;
+  border-radius: 12px;
+  background: #fff7f8;
+  color: #9a2a38;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .actionPrimary {
   background: linear-gradient(180deg, #1e5bb5 0%, #0d4b9c 100%) !important;
   color: #fff !important;
