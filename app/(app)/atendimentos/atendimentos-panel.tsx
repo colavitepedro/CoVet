@@ -27,6 +27,7 @@ import {
   Textarea
 } from "@/components/ui";
 import { searchCustomerOptions, searchPetOptions } from "@/lib/fk-autocomplete";
+import { formatPackageConsumptionFeedback } from "@/lib/package-usage";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./atendimentos.module.css";
 
@@ -457,11 +458,7 @@ export function AtendimentosPanel({
       successParts.push("O financeiro foi lançado automaticamente.");
     }
     if (result?.customerPackageId) {
-      successParts.push(
-        (result.packageUsageCount ?? 0) > 1
-          ? "Os itens do pacote do cliente foram consumidos."
-          : "O item do pacote do cliente foi consumido."
-      );
+      successParts.push(formatPackageConsumptionFeedback(result.packageUsageCount));
     }
     setSuccessMessage(successParts.join(" "));
     await loadData(true);
@@ -956,5 +953,4 @@ export function AtendimentosPanel({
     </div>
   );
 }
-
 

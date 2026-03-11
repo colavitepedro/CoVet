@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { PawPrint, RefreshCw } from "lucide-react";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   AutocompleteSelect,
@@ -94,6 +94,8 @@ export function PetsPanel({
   const [petWeight, setPetWeight] = useState("");
   const [petNotes, setPetNotes] = useState("");
   const [editingPetId, setEditingPetId] = useState<string | null>(null);
+  const formCardRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   function resetPetForm() {
     setEditingPetId(null);
@@ -213,6 +215,8 @@ export function PetsPanel({
 
   function handleStartEditPet(pet: PetRow) {
     if (!canWritePets) return;
+    setErrorMessage(null);
+    setFeedbackMessage("Pet carregado para edição.");
     setEditingPetId(pet.id);
     setPetCustomerId(pet.customer_id);
     setPetCustomerLabel(customerMap.get(pet.customer_id) ?? "");
@@ -224,6 +228,16 @@ export function PetsPanel({
     setPetWeight(pet.weight_kg === null ? "" : String(pet.weight_kg));
     setPetNotes(pet.notes ?? "");
   }
+
+  useEffect(() => {
+    if (!editingPetId) return;
+
+    requestAnimationFrame(() => {
+      formCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const petNameInput = formRef.current?.querySelector<HTMLInputElement>("#pet-name");
+      petNameInput?.focus();
+    });
+  }, [editingPetId]);
 
   async function handleCreatePet(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -368,6 +382,7 @@ export function PetsPanel({
         </article>
       </section>
 
+      <div ref={formCardRef}>
       <Card>
         <CardHeader
           title={editingPetId ? "Editar pet" : "Novo pet"}
@@ -378,7 +393,7 @@ export function PetsPanel({
           }
         />
         <CardBody>
-          <form className={styles.formCard} onSubmit={handleCreatePet}>
+          <form ref={formRef} className={styles.formCard} onSubmit={handleCreatePet}>
             <AutocompleteSelect
               id="pet-customer"
               label="Tutor"
@@ -496,6 +511,7 @@ export function PetsPanel({
           </form>
         </CardBody>
       </Card>
+      </div>
 
       <CollapsibleCardSection
         title="Base de pets"

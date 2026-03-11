@@ -37,13 +37,18 @@ import {
 } from "@/lib/catalog";
 import {
   formatPackageBalanceSummary,
-  formatPackageQuantity,
   formatPackageItemBalanceLabel,
   groupCustomerPackageBalances,
   packageDisplayName,
   type CustomerPackageBalanceRow,
   type GroupedCustomerPackageBalance
 } from "@/lib/package-balances";
+import {
+  formatPackageConsumptionFeedback,
+  formatPackageUsageSummary,
+  normalizePackageUsageItems,
+  type PackageUsageItem
+} from "@/lib/package-usage";
 import {
   searchCatalogItemOptions,
   searchCustomerOptions,
@@ -151,12 +156,6 @@ interface GroomingCatalogItem {
   name: string;
   sale_price: number | string | null;
   grooming_service_kind: GroomingCatalogKind | null;
-}
-
-interface AppointmentPackageUsageItem {
-  packageItemId: string;
-  packageItemLabel: string | null;
-  quantity: number;
 }
 
 interface PackageUsageSelection {
@@ -622,57 +621,6 @@ function createPackageUsageSelection(id: number): PackageUsageSelection {
     packageItemId: "",
     quantity: "1"
   };
-}
-
-function normalizePackageUsageItems(appointment: Pick<
-  AppointmentRow,
-  "package_usage_items" | "package_item_id" | "package_item_label" | "package_usage_quantity"
->): AppointmentPackageUsageItem[] {
-  if (Array.isArray(appointment.package_usage_items) && appointment.package_usage_items.length > 0) {
-    return appointment.package_usage_items.flatMap((item) => {
-      const packageItemId = typeof item?.packageItemId === "string" ? item.packageItemId.trim() : "";
-      if (!packageItemId) {
-        return [];
-      }
-
-      const quantity = toNumber(item?.quantity);
-      if (quantity <= 0) {
-        return [];
-      }
-
-      return [
-        {
-          packageItemId,
-          packageItemLabel:
-            typeof item?.packageItemLabel === "string" && item.packageItemLabel.trim()
-              ? item.packageItemLabel.trim()
-              : null,
-          quantity
-        } satisfies AppointmentPackageUsageItem
-      ];
-    });
-  }
-
-  if (!appointment.package_item_id) {
-    return [];
-  }
-
-  return [
-    {
-      packageItemId: appointment.package_item_id,
-      packageItemLabel: appointment.package_item_label,
-      quantity: toNumber(appointment.package_usage_quantity) || 1
-    }
-  ];
-}
-
-function formatPackageUsageSummary(items: AppointmentPackageUsageItem[]) {
-  return items
-    .map((item) => {
-      const label = item.packageItemLabel?.trim() || "Item do pacote";
-      return `${label} (${formatPackageQuantity(item.quantity)})`;
-    })
-    .join(" | ");
 }
 
 function groomingSummaryLines(meta: GroomingServiceMeta | null) {
@@ -1141,10 +1089,17 @@ export function AgendaPanel({
             packageItemId: item.packageItemId,
             packageItemLabel: item.itemName,
             quantity
-          } satisfies AppointmentPackageUsageItem
+          } satisfies PackageUsageItem
         ];
       }),
     [packageUsageSelections, selectedPackageBalance]
+  );
+  const selectedPackageUsageIds = useMemo(
+    () =>
+      packageUsageSelections
+        .map((selection) => selection.packageItemId)
+        .filter((value): value is string => Boolean(value)),
+    [packageUsageSelections]
   );
 
   const supportsPackageBilling = Boolean(customerId && petId);
@@ -1713,11 +1668,7 @@ export function AgendaPanel({
       successParts.push("O financeiro foi lançado automaticamente.");
     }
     if (result?.customerPackageId) {
-      successParts.push(
-        (result.packageUsageCount ?? 0) > 1
-          ? "Os itens do pacote foram consumidos."
-          : "O item do pacote foi consumido."
-      );
+      successParts.push(formatPackageConsumptionFeedback(result.packageUsageCount));
     }
     setSuccessMessage(successParts.join(" "));
     cacheRef.current = null;
@@ -2781,10 +2732,16 @@ export function AgendaPanel({
                               }
                               options={[
                                 { value: "", label: "Selecione o item do pacote" },
-                                ...selectedPackageBalance.items.map((item) => ({
-                                  value: item.packageItemId,
-                                  label: formatPackageItemBalanceLabel(item)
-                                }))
+                                ...selectedPackageBalance.items
+                                  .filter(
+                                    (item) =>
+                                      item.packageItemId === selection.packageItemId ||
+                                      !selectedPackageUsageIds.includes(item.packageItemId)
+                                  )
+                                  .map((item) => ({
+                                    value: item.packageItemId,
+                                    label: formatPackageItemBalanceLabel(item)
+                                  }))
                               ]}
                             />
                             <Input

@@ -7,6 +7,7 @@ import {
   MessageCircle,
   RefreshCw,
   Send,
+  Trash2,
   XCircle
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
@@ -385,6 +386,10 @@ function statusVariant(status: QuoteStatus) {
   return "red";
 }
 
+function canDeleteQuote(status: QuoteStatus) {
+  return status === "draft" || status === "sent" || status === "rejected";
+}
+
 function itemTypeLabel(type: QuoteItemType) {
   if (type === "product") return "Produto";
   if (type === "grooming") return "Banho e Tosa";
@@ -713,6 +718,7 @@ export function OrcamentosPanel({
   const [savingQuoteDetails, setSavingQuoteDetails] = useState(false);
   const [processingQuoteId, setProcessingQuoteId] = useState<string | null>(null);
   const [sharingQuoteId, setSharingQuoteId] = useState<string | null>(null);
+  const [deletingQuoteId, setDeletingQuoteId] = useState<string | null>(null);
   const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
   const [redeemingLoyalty, setRedeemingLoyalty] = useState(false);
 
@@ -779,6 +785,9 @@ export function OrcamentosPanel({
 
   const canManageDraftSelectedQuote = Boolean(
     selectedQuote && canWriteQuotes && selectedQuote.status === "draft"
+  );
+  const canDeleteSelectedQuote = Boolean(
+    selectedQuote && canWriteQuotes && canDeleteQuote(selectedQuote.status)
   );
   const isEditingSelectedQuote = Boolean(quotePanelMode === "edit" && canManageDraftSelectedQuote);
   const activeItemTypeConfig = useMemo(() => itemTypeConfig(itemType), [itemType]);
@@ -1559,6 +1568,55 @@ export function OrcamentosPanel({
     await loadSelectedQuoteDetails();
   }
 
+  async function handleDeleteQuote(quote: QuoteRow) {
+    if (!supabase) return;
+
+    if (!canWriteQuotes) {
+      setErrorMessage("Seu perfil nÃ£o possui permissÃ£o quotes.write.");
+      return;
+    }
+
+    if (!canDeleteQuote(quote.status)) {
+      setErrorMessage(
+        "Somente orÃ§amentos em rascunho, enviados ou rejeitados podem ser excluÃ­dos."
+      );
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Excluir o orÃ§amento ${quoteNumberLabel(quote)}? Essa aÃ§Ã£o remove tambÃ©m os itens e o histÃ³rico de envios vinculados.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingQuoteId(quote.id);
+    setErrorMessage(null);
+    setFeedbackMessage(null);
+
+    const { error } = await supabase
+      .from("quotes")
+      .delete()
+      .eq("clinic_id", clinicId)
+      .eq("id", quote.id);
+
+    setDeletingQuoteId(null);
+
+    if (error) {
+      const detail = error.message ? ` (${error.message})` : "";
+      setErrorMessage(`NÃ£o foi possÃ­vel excluir o orÃ§amento.${detail}`);
+      return;
+    }
+
+    if (selectedQuoteId === quote.id) {
+      closeQuotePanel();
+    }
+
+    setFeedbackMessage(`OrÃ§amento ${quoteNumberLabel(quote)} excluÃ­do com sucesso.`);
+    await loadQuotes(true);
+  }
+
   async function handleSaveQuoteDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
@@ -2295,6 +2353,18 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                     >
                       Editar
                     </Button>
+                    {canWriteQuotes && canDeleteQuote(row.status) ? (
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        onClick={() => void handleDeleteQuote(row)}
+                        disabled={deletingQuoteId === row.id}
+                      >
+                        <Trash2 size={14} />{" "}
+                        {deletingQuoteId === row.id ? "Excluindo..." : "Excluir"}
+                      </Button>
+                    ) : null}
                   </div>
                 )
               }
@@ -2431,6 +2501,18 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                     onClick={() => setQuotePanelMode(isEditingSelectedQuote ? "view" : "edit")}
                   >
                     {isEditingSelectedQuote ? "Somente visualização" : "Editar orçamento"}
+                  </Button>
+                ) : null}
+                {canDeleteSelectedQuote && selectedQuote ? (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={() => void handleDeleteQuote(selectedQuote)}
+                    disabled={deletingQuoteId === selectedQuote.id}
+                  >
+                    <Trash2 size={14} />{" "}
+                    {deletingQuoteId === selectedQuote.id ? "Excluindo..." : "Excluir"}
                   </Button>
                 ) : null}
                 <Button type="button" variant="ghost" size="sm" onClick={closeQuotePanel}>
@@ -2862,4 +2944,3 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
     </div>
   );
 }
-
