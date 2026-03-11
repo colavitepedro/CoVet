@@ -1568,16 +1568,15 @@ export function OrcamentosPanel({
     await loadSelectedQuoteDetails();
   }
 
-  async function handleAskDeleteQuote(quote: QuoteRow) {
-    if (!supabase) return;
+  function handleAskDeleteQuote(quote: QuoteRow) {
     if (!canWriteQuotes) {
-      setErrorMessage("Seu perfil nÃ£o possui permissÃ£o quotes.write.");
+      setErrorMessage("Seu perfil não possui permissão quotes.write.");
       return;
     }
 
     if (!canDeleteQuote(quote.status)) {
       setErrorMessage(
-        "Somente orÃ§amentos em rascunho, enviados ou rejeitados podem ser excluÃ­dos."
+        "Somente orçamentos em rascunho, enviados ou rejeitados podem ser excluídos."
       );
       return;
     }
@@ -1585,42 +1584,6 @@ export function OrcamentosPanel({
     setErrorMessage(null);
     setFeedbackMessage(null);
     setQuotePendingDeletion(quote);
-    if (Date.now() >= 0) {
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Excluir o orÃ§amento ${quoteNumberLabel(quote)}? Essa aÃ§Ã£o remove tambÃ©m os itens e o histÃ³rico de envios vinculados.`
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
-    setDeletingQuoteId(quote.id);
-    setErrorMessage(null);
-    setFeedbackMessage(null);
-
-    const { error } = await supabase
-      .from("quotes")
-      .delete()
-      .eq("clinic_id", clinicId)
-      .eq("id", quote.id);
-
-    setDeletingQuoteId(null);
-
-    if (error) {
-      const detail = error.message ? ` (${error.message})` : "";
-      setErrorMessage(`NÃ£o foi possÃ­vel excluir o orÃ§amento.${detail}`);
-      return;
-    }
-
-    if (selectedQuoteId === quote.id) {
-      closeQuotePanel();
-    }
-
-    setFeedbackMessage(`OrÃ§amento ${quoteNumberLabel(quote)} excluÃ­do com sucesso.`);
-    await loadQuotes(true);
   }
 
   async function handleConfirmDeleteQuote() {
@@ -1642,7 +1605,7 @@ export function OrcamentosPanel({
 
     if (error) {
       const detail = error.message ? ` (${error.message})` : "";
-      setErrorMessage(`NÃƒÂ£o foi possÃƒÂ­vel excluir o orÃƒÂ§amento.${detail}`);
+      setErrorMessage(`Não foi possível excluir o orçamento.${detail}`);
       return;
     }
 
@@ -1652,7 +1615,7 @@ export function OrcamentosPanel({
       closeQuotePanel();
     }
 
-    setFeedbackMessage(`OrÃƒÂ§amento ${quoteNumberLabel(quote)} excluÃƒÂ­do com sucesso.`);
+    setFeedbackMessage(`Orçamento ${quoteNumberLabel(quote)} excluído com sucesso.`);
     await loadQuotes(true);
   }
 
@@ -2981,7 +2944,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
 
       <Modal
         open={Boolean(quotePendingDeletion)}
-        title="Confirmar exclusÃ£o"
+        title="Confirmar exclusão"
         onClose={() => {
           if (!deletingQuoteId) {
             setQuotePendingDeletion(null);
@@ -3004,7 +2967,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
               disabled={Boolean(deletingQuoteId)}
             >
               <Trash2 size={14} />{" "}
-              {deletingQuoteId === quotePendingDeletion?.id ? "Excluindo..." : "Excluir orÃ§amento"}
+              {deletingQuoteId === quotePendingDeletion?.id ? "Excluindo..." : "Excluir orçamento"}
             </Button>
           </>
         }
@@ -3012,7 +2975,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
         {quotePendingDeletion ? (
           <div className={styles.deleteConfirmContent}>
             <p className={styles.deleteConfirmText}>
-              VocÃª estÃ¡ prestes a excluir o orÃ§amento <strong>{quoteNumberLabel(quotePendingDeletion)}</strong>.
+              Você está prestes a excluir o orçamento <strong>{quoteNumberLabel(quotePendingDeletion)}</strong>.
             </p>
             <div className={styles.deleteConfirmMeta}>
               <span>
@@ -3027,7 +2990,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
               </span>
             </div>
             <p className={styles.deleteConfirmNotice}>
-              Essa aÃ§Ã£o remove tambÃ©m os itens do orÃ§amento e o histÃ³rico de envios vinculados. NÃ£o Ã© possÃ­vel desfazer.
+              Essa ação remove também os itens do orçamento e o histórico de envios vinculados. Não é possível desfazer.
             </p>
           </div>
         ) : null}
