@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Manrope, Sora } from "next/font/google";
 import { ThemeBootstrap } from "@/components/theme/theme-bootstrap";
 import "./globals.css";
@@ -18,7 +18,17 @@ const sora = Sora({
 
 export const metadata: Metadata = {
   title: "CoVet",
-  description: "Gestão operacional para clínica veterinária"
+  applicationName: "CoVet",
+  description: "Gestão operacional para clínicas veterinárias",
+  icons: {
+    icon: "/brand/covet-icon.svg",
+    shortcut: "/brand/covet-icon.svg",
+    apple: "/brand/covet-icon.svg"
+  }
+};
+
+export const viewport: Viewport = {
+  themeColor: "#17365F"
 };
 
 export default function RootLayout({

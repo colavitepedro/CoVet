@@ -1,0 +1,43 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+}
+
+.mark {
+  flex-shrink: 0;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-heading), "Sora", "Segoe UI", sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.94;
+}
+
+.toneDark {
+  color: #111111;
+}
+
+.toneLight {
+  color: #ffffff;
+}
+
+.sizeSm .wordmark {
+  font-size: 21px;
+}
+
+.sizeMd .wordmark {
+  font-size: 25px;
+}
+
+.sizeLg .wordmark {
+  font-size: 33px;
+}
+
+.iconOnly .wordmark {
+  display: none;
+}

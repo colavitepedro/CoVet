@@ -2,6 +2,7 @@
 
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CoVetLogo } from "@/components/brand/covet-logo";
 import { Badge, Button, Input } from "@/components/ui";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./login.module.css";
@@ -56,13 +57,19 @@ function LoginPageFallback() {
   return (
     <main className={styles.page}>
       <section className={styles.card}>
-        <header className={styles.head}>
-          <span className={styles.eyebrow}>Gestao SaaS para clinicas veterinarias</span>
-          <h1 className={styles.title}>CoVet</h1>
-          <p className={styles.subtitle}>Operacao clinica, agenda e equipe com fluxo mais previsivel.</p>
-        </header>
+        <LoginBrandHeader subtitle="Operação clínica, agenda e equipe com fluxo mais previsível." />
       </section>
     </main>
+  );
+}
+
+function LoginBrandHeader({ subtitle }: { subtitle: string }) {
+  return (
+    <header className={styles.head}>
+      <CoVetLogo tone="light" size="lg" className={styles.brand} />
+      <span className={styles.eyebrow}>Gestão SaaS para clínicas veterinárias</span>
+      <p className={styles.subtitle}>{subtitle}</p>
+    </header>
   );
 }
 
@@ -440,11 +447,7 @@ function LoginPageContent() {
   return (
     <main className={styles.page}>
       <section className={styles.card}>
-        <header className={styles.head}>
-          <span className={styles.eyebrow}>Gestao SaaS para clinicas veterinarias</span>
-          <h1 className={styles.title}>CoVet</h1>
-          <p className={styles.subtitle}>Operacao clinica, agenda e atendimento em uma interface mais clara.</p>
-        </header>
+        <LoginBrandHeader subtitle="Operação clínica, agenda e atendimento em uma interface mais clara." />
 
         <div className={styles.body}>
           {showModeTabs ? (

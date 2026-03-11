@@ -26,6 +26,7 @@ import {
   useRef,
   useState
 } from "react";
+import { CoVetMark } from "@/components/brand/covet-logo";
 import { cn } from "@/lib/cn";
 import { Dropdown } from "@/components/ui/dropdown";
 import { applyTheme, saveThemeToStorage } from "@/lib/theme";
@@ -469,6 +470,9 @@ export function AppShell({
           >
             <Menu size={18} />
           </button>
+          <Link href="/dashboard" className={styles.brandHome} aria-label="Abrir a página inicial do CoVet">
+            <CoVetMark width={32} height={32} />
+          </Link>
           <div className={styles.clinicStack}>
             <span className={styles.clinicName}>{clinicName}</span>
             {clinicOptions.length > 1 ? (

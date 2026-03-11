@@ -28,6 +28,19 @@
   min-width: 0;
 }
 
+.brandHome {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform var(--transition-base), filter var(--transition-base);
+}
+
+.brandHome:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.03);
+}
+
 .menuButton,
 .topbarIcon,
 .panelRefreshButton {
