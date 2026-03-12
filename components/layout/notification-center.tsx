@@ -92,6 +92,16 @@ export function NotificationCenter() {
     }
   }, [loadOverview, notificationOpen, overview, overviewLoadedAt, overviewLoading]);
 
+  useEffect(() => {
+    if (!overview) {
+      return;
+    }
+
+    overview.items.slice(0, 6).forEach((item) => {
+      router.prefetch(item.href);
+    });
+  }, [overview, router]);
+
   function handleRouteChange(href: string) {
     setNotificationOpen(false);
     router.push(href);
@@ -174,6 +184,7 @@ export function NotificationCenter() {
                     item.tone === "danger" && styles.notificationItemDanger,
                     item.tone === "warning" && styles.notificationItemWarning
                   )}
+                  data-prefetch-href={item.href}
                   onClick={() => handleRouteChange(item.href)}
                 >
                   <span className={styles.notificationTitle}>{item.title}</span>

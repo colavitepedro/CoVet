@@ -1,6 +1,7 @@
 import dynamic from "next/dynamic";
 import { Bell, Search, Zap } from "lucide-react";
 import type { ActiveClinicOption } from "@/lib/active-clinic";
+import { AppShellPerformance } from "./app-shell-performance";
 import styles from "./app-shell.module.css";
 import { AppShellFrame } from "./app-shell-frame";
 import { AppShellNavigation } from "./app-shell-navigation";
@@ -88,6 +89,22 @@ export function AppShell({
     value: membership.clinicId,
     label: `${membership.clinicName} · ${membership.roleName}`
   }));
+  const prefetchRoutes = Array.from(
+    new Set([
+      "/dashboard",
+      "/agenda",
+      "/clientes",
+      "/orcamentos",
+      "/pets",
+      "/configuracoes",
+      ...visibleNavGroups.flatMap((group) => group.items.map((item) => item.href)),
+      ...(permissions.includes("agenda.write") ? ["/agenda?novo=1", "/banho-e-tosa?novo=1"] : []),
+      ...(permissions.includes("quotes.write") ? ["/orcamentos?tab=criar"] : []),
+      ...(permissions.includes("customers.write") ? ["/clientes"] : []),
+      ...(permissions.includes("pets.write") ? ["/pets"] : []),
+      "/meu-perfil"
+    ])
+  );
 
   return (
     <AppShellFrame
@@ -104,6 +121,7 @@ export function AppShell({
         </>
       }
       sidebar={<AppShellNavigation groups={visibleNavGroups} />}
+      performance={<AppShellPerformance routes={prefetchRoutes} />}
     >
       {children}
     </AppShellFrame>

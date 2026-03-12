@@ -279,6 +279,11 @@ export function AccessControlPanel({
     }));
   }, [clinicRolePermissions, matrixRoles, rolePermissions]);
 
+  const pageMessages = [
+    errorMessage ? { tone: "error" as const, text: errorMessage } : null,
+    feedbackMessage ? { tone: "success" as const, text: feedbackMessage } : null
+  ].filter((message): message is { tone: "error" | "success"; text: string } => Boolean(message));
+
   async function handleCreateInvitation() {
     setErrorMessage(null);
     setFeedbackMessage(null);
@@ -397,13 +402,25 @@ export function AccessControlPanel({
 
   return (
     <div className={styles.page}>
-      {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
-      {feedbackMessage ? <p className={styles.success}>{feedbackMessage}</p> : null}
+      {pageMessages.length > 0 ? (
+        <div className={styles.statusStack}>
+          {pageMessages.map((message, index) => (
+            <p
+              key={`${message.tone}-${index}`}
+              className={`${styles.statusMessage} ${
+                message.tone === "error" ? styles.error : styles.success
+              }`}
+            >
+              {message.text}
+            </p>
+          ))}
+        </div>
+      ) : null}
 
-      <Card>
+      <Card className={styles.sectionCard}>
         <CardHeader
           title="Convites de acesso"
-          description="Convide usuários com os perfis simplificados da clínica."
+          description="Envie novos acessos com menos atrito e mantenha um fluxo claro de entrada."
           actions={
             <Button
               type="button"
@@ -416,33 +433,48 @@ export function AccessControlPanel({
           }
         />
         <CardBody>
-          <div className={styles.clinicGrid}>
-            <Input
-              id="invite-email"
-              label="E-mail do usuário"
-              value={inviteEmail}
-              onChange={(event) => setInviteEmail(event.target.value)}
-              placeholder="voce@clinica.com"
-            />
-            <Select
-              id="invite-role"
-              label="Perfil"
-              value={inviteRoleId}
-              onChange={(event) => setInviteRoleId(event.target.value)}
-              options={roleOptions}
-            />
-          </div>
-          <div className={`${styles.actionsInline} ${styles.inviteActions}`}>
-            <Button type="button" onClick={() => void handleCreateInvitation()} disabled={submitting || loading}>
-              <MailPlus size={14} /> {submitting ? "Enviando..." : "Enviar convite"}
-            </Button>
-            {generatedLink ? (
-              <Button type="button" variant="secondary" onClick={() => void copyInviteLink(generatedLink)}>
-                <Link2 size={14} /> Copiar link
+          <div className={styles.inviteComposer}>
+            <div className={styles.sectionGrid}>
+              <Input
+                id="invite-email"
+                label="E-mail do usuário"
+                value={inviteEmail}
+                onChange={(event) => setInviteEmail(event.target.value)}
+                placeholder="voce@clinica.com"
+              />
+              <Select
+                id="invite-role"
+                label="Perfil"
+                value={inviteRoleId}
+                onChange={(event) => setInviteRoleId(event.target.value)}
+                options={roleOptions}
+              />
+            </div>
+            <div className={`${styles.actionsInline} ${styles.inviteActions}`}>
+              <Button
+                type="button"
+                onClick={() => void handleCreateInvitation()}
+                disabled={submitting || loading}
+              >
+                <MailPlus size={14} /> {submitting ? "Enviando..." : "Enviar convite"}
               </Button>
+              {generatedLink ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void copyInviteLink(generatedLink)}
+                >
+                  <Link2 size={14} /> Copiar link
+                </Button>
+              ) : null}
+            </div>
+            {generatedLink ? (
+              <div className={styles.generatedLinkPanel}>
+                <span className={styles.generatedLinkLabel}>Link manual do convite</span>
+                <p className={styles.generatedLinkValue}>{generatedLink}</p>
+              </div>
             ) : null}
           </div>
-          {generatedLink ? <p className={styles.info}>{generatedLink}</p> : null}
         </CardBody>
       </Card>
 
@@ -451,6 +483,7 @@ export function AccessControlPanel({
         description="Histórico de convites pendentes, aceitos ou revogados."
         storageKey="config.convites"
         defaultCollapsed
+        className={styles.sectionCard}
       >
         <DataTable
           data={invitations}
@@ -516,8 +549,9 @@ export function AccessControlPanel({
         description="Abra a matriz apenas para ajustes finos na clínica atual."
         storageKey="config.matriz-permissoes"
         defaultCollapsed
+        className={styles.sectionCard}
       >
-        <div className={styles.actionsInline}>
+        <div className={styles.permissionSummary}>
           {permissions.map((permission) => (
             <Badge key={permission} variant="blue">
               {permissionLabelMap.get(permission) ?? permission}

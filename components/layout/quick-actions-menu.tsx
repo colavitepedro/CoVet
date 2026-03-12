@@ -83,6 +83,12 @@ export function QuickActionsMenu({ permissions }: QuickActionsMenuProps) {
   }, [pathname]);
 
   useEffect(() => {
+    quickActions.forEach((action) => {
+      router.prefetch(action.href);
+    });
+  }, [quickActions, router]);
+
+  useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
       const target = event.target as Node;
       if (!quickActionsRef.current?.contains(target)) {
@@ -137,6 +143,7 @@ export function QuickActionsMenu({ permissions }: QuickActionsMenuProps) {
                     key={action.id}
                     type="button"
                     className={styles.quickActionButton}
+                    data-prefetch-href={action.href}
                     onClick={() => handleRouteChange(action.href)}
                   >
                     <span className={styles.quickActionIcon}>

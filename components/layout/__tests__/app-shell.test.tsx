@@ -19,10 +19,12 @@ vi.mock("next/link", () => ({
   default: ({
     href,
     children,
+    prefetch: _prefetch,
     ...props
   }: {
     href: string;
     children: ReactNode;
+    prefetch?: boolean | null;
   } & AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a href={href} {...props}>
       {children}
@@ -92,6 +94,7 @@ vi.mock("@/components/ui/dropdown", () => ({
 interface RouterMock {
   push: ReturnType<typeof vi.fn>;
   refresh: ReturnType<typeof vi.fn>;
+  prefetch: ReturnType<typeof vi.fn>;
 }
 
 let routerMock: RouterMock;
@@ -130,7 +133,8 @@ describe("AppShell", () => {
   beforeEach(() => {
     routerMock = {
       push: vi.fn(),
-      refresh: vi.fn()
+      refresh: vi.fn(),
+      prefetch: vi.fn()
     };
 
     mockState.usePathname.mockReset();

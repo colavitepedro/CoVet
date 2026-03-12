@@ -35,9 +35,12 @@ export interface NavGroup {
 
 export const navGroups: NavGroup[] = [
   {
-    group: "Operação",
+    group: "Visão geral",
+    items: [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }]
+  },
+  {
+    group: "Rotina clínica",
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       {
         label: "Agenda",
         href: "/agenda",
@@ -45,7 +48,7 @@ export const navGroups: NavGroup[] = [
         requiredPermissions: ["agenda.read"]
       },
       {
-        label: "Banho e Tosa",
+        label: "Banho e tosa",
         href: "/banho-e-tosa",
         icon: Scissors,
         requiredPermissions: ["agenda.read"]
@@ -86,7 +89,7 @@ export const navGroups: NavGroup[] = [
         requiredPermissions: ["pets.read", "pets.write"]
       },
       {
-        label: "Produtos e Serviços",
+        label: "Produtos e serviços",
         href: "/catalogo",
         icon: Package,
         requiredPermissions: [
@@ -141,7 +144,7 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
-    group: "Gestão",
+    group: "Administração",
     items: [
       {
         label: "Indicadores",
@@ -154,12 +157,7 @@ export const navGroups: NavGroup[] = [
         href: "/auditoria",
         icon: FileSearch,
         requiredPermissions: ["audit.read"]
-      }
-    ]
-  },
-  {
-    group: "Configurações",
-    items: [
+      },
       {
         label: "Sistema",
         href: "/configuracoes",
@@ -169,7 +167,7 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
-    group: "Ajuda",
+    group: "Suporte",
     items: [{ label: "Guia de uso", href: "/guia", icon: BookOpen }]
   }
 ];

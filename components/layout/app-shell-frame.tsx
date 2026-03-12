@@ -22,6 +22,7 @@ interface AppShellFrameProps {
   topbarCenter: React.ReactNode;
   topbarRight: React.ReactNode;
   sidebar: React.ReactNode;
+  performance?: React.ReactNode;
 }
 
 function isActiveNavItem(pathname: string, href: string) {
@@ -36,7 +37,8 @@ export function AppShellFrame({
   activeClinicId,
   topbarCenter,
   topbarRight,
-  sidebar
+  sidebar,
+  performance
 }: AppShellFrameProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -96,6 +98,7 @@ export function AppShellFrame({
 
   return (
     <div className={styles.shell}>
+      {performance}
       <header className={styles.topbar}>
         <div className={styles.topbarLeft}>
           <button
@@ -106,7 +109,12 @@ export function AppShellFrame({
           >
             <Menu size={18} />
           </button>
-          <Link href="/dashboard" className={styles.brandHome} aria-label="Abrir a página inicial do CoVet">
+          <Link
+            href="/dashboard"
+            className={styles.brandHome}
+            aria-label="Abrir a página inicial do CoVet"
+            data-prefetch-href="/dashboard"
+          >
             <CoVetMark width={32} height={32} />
           </Link>
           <div className={styles.clinicStack}>

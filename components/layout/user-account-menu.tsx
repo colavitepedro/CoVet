@@ -2,7 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Dropdown } from "@/components/ui/dropdown";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./app-shell.module.css";
@@ -22,6 +22,10 @@ export function UserAccountMenu({ userEmail, userDisplayName }: UserAccountMenuP
   const router = useRouter();
   const supabase = createSupabaseBrowserClient();
   const initials = useMemo(() => buildInitials(userDisplayName || userEmail), [userDisplayName, userEmail]);
+
+  useEffect(() => {
+    router.prefetch("/meu-perfil");
+  }, [router]);
 
   const userMenuItems = useMemo(
     () => [

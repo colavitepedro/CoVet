@@ -1,5 +1,7 @@
 .shell {
+  position: relative;
   min-height: 100vh;
+  isolation: isolate;
 }
 
 .topbar {
@@ -13,35 +15,12 @@
   justify-content: space-between;
   gap: var(--space-4);
   height: var(--topbar-height);
-  padding: 0 20px;
+  padding: 0 16px;
   color: #f4f8fe;
-  background: linear-gradient(120deg, var(--brand-topbar-start) 0%, var(--brand-topbar-end) 56%, #163251 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 20px 48px rgba(8, 21, 38, 0.18);
-  backdrop-filter: blur(18px);
-  overflow: hidden;
-}
-
-.topbar::before,
-.topbar::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-}
-
-.topbar::before {
-  inset: 0;
-  background:
-    radial-gradient(circle at 16% -10%, rgba(255, 255, 255, 0.16), transparent 28%),
-    radial-gradient(circle at 84% 18%, rgba(213, 164, 68, 0.16), transparent 20%);
-}
-
-.topbar::after {
-  left: 20px;
-  right: 20px;
-  bottom: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.18) 50%, transparent 100%);
+  background: var(--brand-topbar-start);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 8px 18px rgba(8, 21, 38, 0.1);
+  overflow: visible;
 }
 
 .topbarLeft {
@@ -49,8 +28,6 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  position: relative;
-  z-index: 1;
 }
 
 .brandHome {
@@ -58,12 +35,11 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
   transition: transform var(--transition-base), filter var(--transition-base);
 }
 
@@ -76,23 +52,21 @@
 .topbarIcon,
 .panelRefreshButton {
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
   color: inherit;
   cursor: pointer;
   transition:
     background-color var(--transition-base),
     border-color var(--transition-base),
     transform var(--transition-base),
-    box-shadow var(--transition-base),
-    backdrop-filter var(--transition-base);
-  backdrop-filter: blur(10px);
+    box-shadow var(--transition-base);
 }
 
 .menuButton,
 .topbarIcon {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
 }
@@ -106,9 +80,8 @@
 }
 
 .topbarIconActive {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.36);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 .clinicStack {
@@ -118,7 +91,7 @@
 }
 
 .clinicName {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.015em;
   white-space: nowrap;
@@ -130,7 +103,7 @@
 }
 
 .clinicSwitcherLabel {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -146,13 +119,12 @@
 .clinicSwitcher {
   min-width: 220px;
   max-width: 320px;
-  height: 32px;
+  height: 30px;
   padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
   color: #fff;
-  backdrop-filter: blur(10px);
 }
 
 .clinicSwitcher option {
@@ -163,13 +135,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 26px;
-  padding: 0 10px;
+  min-height: 24px;
+  padding: 0 8px;
   border-radius: 999px;
-  border: 1px solid rgba(243, 214, 149, 0.16);
-  background: rgba(213, 164, 68, 0.14);
-  color: #fff6da;
-  font-size: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(244, 248, 254, 0.88);
+  font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -181,6 +153,7 @@
   flex: 1;
   max-width: 620px;
   z-index: 1;
+  overflow: visible;
 }
 
 .searchWrap {
@@ -198,18 +171,16 @@
 
 .searchInput {
   width: 100%;
-  height: 40px;
+  height: 38px;
   padding: 0 14px 0 38px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
   color: #fff;
   transition:
     background-color var(--transition-base),
     border-color var(--transition-base),
-    box-shadow var(--transition-base),
-    backdrop-filter var(--transition-base);
-  backdrop-filter: blur(12px);
+    box-shadow var(--transition-base);
 }
 
 .searchInput::placeholder {
@@ -229,10 +200,12 @@
   gap: 8px;
   position: relative;
   z-index: 1;
+  overflow: visible;
 }
 
 .iconButtonWrap {
   position: relative;
+  overflow: visible;
 }
 
 .iconBadge {
@@ -243,7 +216,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ffd37a 0%, #f1b748 100%);
+  background: #f2c55d;
   color: #10263f;
   font-size: 10px;
   font-weight: 800;
@@ -257,11 +230,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 38px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
   color: #fff;
   font-size: 12px;
   font-weight: 800;
@@ -269,9 +242,7 @@
   transition:
     background-color var(--transition-base),
     border-color var(--transition-base),
-    transform var(--transition-base),
-    box-shadow var(--transition-base);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transform var(--transition-base);
 }
 
 .avatarButton:hover {
@@ -284,26 +255,14 @@
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  z-index: 65;
+  z-index: 70;
   width: min(380px, 88vw);
-  padding: 16px;
-  border: 1px solid rgba(143, 163, 185, 0.22);
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 250, 253, 0.96) 100%);
+  padding: 14px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 14px;
+  background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(22px);
-  overflow: hidden;
-}
-
-.panelSurface::before {
-  content: "";
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  top: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.9) 50%, transparent 100%);
+  box-shadow: var(--shadow-md);
 }
 
 .topbarCenter .panelSurface {
@@ -322,33 +281,33 @@
 
 .panelHeader strong {
   display: block;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
 }
 
 .panelHeader span {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.5;
   color: var(--color-text-muted);
 }
 
 .panelRefreshButton {
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   color: var(--color-primary-strong);
   background: var(--color-surface-alt);
   border-color: var(--color-border);
 }
 
 .panelEmpty {
-  min-height: 96px;
-  padding: 18px;
-  border: 1px solid rgba(143, 163, 185, 0.18);
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(251, 252, 254, 0.94) 0%, rgba(244, 248, 252, 0.96) 100%);
+  min-height: 88px;
+  padding: 16px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 12px;
+  background: var(--color-surface-subtle);
   color: var(--color-text-muted);
   display: flex;
   align-items: center;
@@ -382,10 +341,10 @@
 .searchResult,
 .notificationItem,
 .quickActionButton {
-  padding: 12px 14px;
-  border: 1px solid rgba(143, 163, 185, 0.18);
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(250, 252, 254, 0.96) 0%, rgba(245, 248, 252, 0.98) 100%);
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 12px;
+  background: var(--color-surface);
   text-align: left;
   cursor: pointer;
   transition:
@@ -441,7 +400,7 @@
   min-height: 24px;
   padding: 0 10px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(29, 99, 198, 0.12) 0%, rgba(213, 164, 68, 0.14) 100%);
+  background: var(--color-primary-soft);
   color: var(--color-primary-strong);
   font-size: 11px;
   font-weight: 800;
@@ -458,10 +417,10 @@
 .summaryCard {
   display: grid;
   gap: 4px;
-  padding: 12px;
-  border: 1px solid rgba(143, 163, 185, 0.18);
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgba(250, 252, 254, 0.94) 0%, rgba(245, 248, 252, 0.96) 100%);
+  padding: 10px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 12px;
+  background: var(--color-surface-subtle);
 }
 
 .summaryValue {
@@ -484,12 +443,12 @@
 
 .notificationItemWarning {
   border-color: #ead19a;
-  background: linear-gradient(180deg, #fffaf0 0%, #fff5e6 100%);
+  background: #fff9ee;
 }
 
 .notificationItemDanger {
   border-color: #efc2c7;
-  background: linear-gradient(180deg, #fff6f7 0%, #fff0f2 100%);
+  background: #fff4f5;
 }
 
 .quickActionsGrid {
@@ -502,10 +461,10 @@
 }
 
 .quickActionIcon {
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(29, 99, 198, 0.14) 0%, rgba(213, 164, 68, 0.16) 100%);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--color-primary-soft);
   color: var(--color-primary-strong);
   display: inline-flex;
   align-items: center;
@@ -519,132 +478,197 @@
   bottom: 0;
   z-index: 45;
   width: var(--sidebar-width);
-  padding: 18px 12px 24px;
+  padding: 16px 12px 22px;
   overflow-y: auto;
-  color: #d9e8fa;
-  background: linear-gradient(180deg, var(--brand-sidebar-start) 0%, #0c2544 46%, var(--brand-sidebar-end) 100%);
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.02);
+  color: #eef4fb;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 120px),
+    linear-gradient(180deg, var(--brand-sidebar-start) 0%, var(--brand-sidebar-end) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.04),
+    10px 0 28px rgba(5, 15, 26, 0.16);
   transition: width var(--transition-base);
   overflow-x: hidden;
 }
 
-.sidebar::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 220px;
-  background:
-    radial-gradient(circle at 22% 0%, rgba(255, 255, 255, 0.08) 0%, transparent 42%),
-    radial-gradient(circle at 84% 0%, rgba(213, 164, 68, 0.12) 0%, transparent 34%);
-  pointer-events: none;
+.navigationStack {
+  display: grid;
+  gap: 12px;
 }
 
 .menuGroup {
-  position: relative;
-  padding: 10px 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0.015) 100%);
+  padding: 12px 10px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .menuGroup + .menuGroup {
-  margin-top: 10px;
+  margin-top: 0;
 }
 
 .sidebarCollapsed {
   width: var(--sidebar-collapsed);
 }
 
+.menuGroupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+
 .groupLabel {
-  margin: 0 8px 10px;
-  font-size: 11px;
+  margin: 0;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(169, 193, 220, 0.78);
+  color: rgba(232, 240, 249, 0.86);
+}
+
+.groupCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(242, 247, 253, 0.92);
+  font-size: 11px;
+  font-weight: 800;
 }
 
 .menuList {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
 .menuLink {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid rgba(255, 255, 255, 0);
-  border-radius: 14px;
-  color: #d7e5f7;
-  font-size: 13px;
-  font-weight: 600;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: rgba(228, 237, 247, 0.9);
+  font-size: 12px;
+  font-weight: 700;
   transition:
     background-color var(--transition-base),
     border-color var(--transition-base),
     color var(--transition-base),
-    transform var(--transition-base);
+    transform var(--transition-base),
+    box-shadow var(--transition-base);
 }
 
-.menuLink::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.54) 0%, rgba(255, 255, 255, 0) 100%);
-  opacity: 0;
-  transform: scaleY(0.6);
-  transform-origin: center;
-  transition: opacity var(--transition-base), transform var(--transition-base);
+.menuLinkIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(241, 247, 253, 0.94);
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    color var(--transition-base);
+}
+
+.menuLinkContent {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
 }
 
 .menuLink:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  transform: translateX(1px);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  transform: translateX(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
-.menuLink:hover::before {
-  opacity: 0.45;
-  transform: scaleY(1);
+.menuLink:hover .menuLinkIcon {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .menuLinkActive {
-  background: linear-gradient(180deg, var(--brand-menu-active-start) 0%, var(--brand-menu-active-end) 100%);
-  border-color: rgba(203, 223, 250, 0.18);
-  color: #fff;
-  box-shadow: 0 12px 22px rgba(18, 64, 124, 0.26);
+  background: linear-gradient(
+    180deg,
+    var(--brand-menu-active-start) 0%,
+    var(--brand-menu-active-end) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow: 0 10px 22px rgba(8, 20, 34, 0.2);
 }
 
 .menuLink[data-active="true"] {
-  background: linear-gradient(180deg, var(--brand-menu-active-start) 0%, var(--brand-menu-active-end) 100%);
-  border-color: rgba(203, 223, 250, 0.18);
-  color: #fff;
-  box-shadow: 0 12px 22px rgba(18, 64, 124, 0.26);
+  background: linear-gradient(
+    180deg,
+    var(--brand-menu-active-start) 0%,
+    var(--brand-menu-active-end) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow: 0 10px 22px rgba(8, 20, 34, 0.2);
 }
 
-.menuLinkActive::before,
-.menuLink[data-active="true"]::before {
-  opacity: 1;
-  transform: scaleY(1);
-  background: linear-gradient(180deg, #f7d27d 0%, #ffffff 100%);
+.menuLinkActive .menuLinkIcon,
+.menuLink[data-active="true"] .menuLinkIcon {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .menuLabel {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
+  line-height: 1.35;
 }
 
+.sidebarCollapsed .menuGroupHeader,
 .sidebarCollapsed .groupLabel,
+.sidebarCollapsed .groupCount,
 .sidebarCollapsed .menuLabel {
   display: none;
+}
+
+.sidebarCollapsed .navigationStack {
+  gap: 10px;
+}
+
+.sidebarCollapsed .menuGroup {
+  padding: 8px 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sidebarCollapsed .menuLink {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebarCollapsed .menuLinkIcon {
+  flex-basis: 36px;
+  width: 36px;
+  height: 36px;
 }
 
 .menuTextHidden {
@@ -652,22 +676,22 @@
 }
 
 .main {
-  padding-top: calc(var(--topbar-height) + 28px);
-  padding-left: calc(var(--sidebar-width) + 24px);
-  padding-right: 20px;
-  padding-bottom: 36px;
+  padding-top: calc(var(--topbar-height) + 18px);
+  padding-left: calc(var(--sidebar-width) + 18px);
+  padding-right: 16px;
+  padding-bottom: 24px;
   transition: padding-left var(--transition-base);
 }
 
 .mainCollapsed {
-  padding-left: calc(var(--sidebar-collapsed) + 24px);
+  padding-left: calc(var(--sidebar-collapsed) + 18px);
 }
 
 .mainInner {
   width: min(var(--content-max-width), 100%);
   margin: 0 auto;
   display: grid;
-  gap: 28px;
+  gap: 22px;
 }
 
 .mobileBackdrop {

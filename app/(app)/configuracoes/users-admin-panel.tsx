@@ -463,6 +463,16 @@ export function UsersAdminPanel({
     [memberships]
   );
 
+  const pageMessages = [
+    errorMessage ? { tone: "error" as const, text: errorMessage } : null,
+    feedbackMessage ? { tone: "success" as const, text: feedbackMessage } : null
+  ].filter((message): message is { tone: "error" | "success"; text: string } => Boolean(message));
+
+  const passwordMessages = [
+    passwordError ? { tone: "error" as const, text: passwordError } : null,
+    passwordFeedback ? { tone: "success" as const, text: passwordFeedback } : null
+  ].filter((message): message is { tone: "error" | "success"; text: string } => Boolean(message));
+
   async function handleSelectTheme(themeId: ThemeId) {
     if (!canManageClinic) {
       setErrorMessage("Sem permissão clinic.manage para alterar a identidade visual.");
@@ -751,7 +761,7 @@ export function UsersAdminPanel({
       <PageHeader
         breadcrumbs={["CoVet", "Configurações", "Sistema"]}
         title="Configurações do sistema"
-        description={`Ajustes de usuários, segurança e dados comerciais da ${clinicName}.`}
+        description={`Centralize acessos, identidade visual e dados operacionais da ${clinicName}.`}
         actions={
           <Button
             type="button"
@@ -764,301 +774,371 @@ export function UsersAdminPanel({
         }
       />
 
-      {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
-      {feedbackMessage ? <p className={styles.success}>{feedbackMessage}</p> : null}
-      {passwordError ? <p className={styles.error}>{passwordError}</p> : null}
-      {passwordFeedback ? <p className={styles.success}>{passwordFeedback}</p> : null}
-      {themeFeedback ? <p className={styles.success}>{themeFeedback}</p> : null}
+      {pageMessages.length > 0 ? (
+        <div className={styles.statusStack}>
+          {pageMessages.map((message, index) => (
+            <p
+              key={`${message.tone}-${index}`}
+              className={`${styles.statusMessage} ${
+                message.tone === "error" ? styles.error : styles.success
+              }`}
+            >
+              {message.text}
+            </p>
+          ))}
+        </div>
+      ) : null}
 
       {canManageUsers ? (
         <section className={styles.kpiGrid}>
           <article className={styles.kpiCard}>
-            <p className={styles.kpiLabel}>
-              <ShieldAlert size={16} /> Pendentes
-            </p>
-            <p className={styles.kpiValue}>{pendingMemberships.length}</p>
+            <span className={styles.kpiIcon} aria-hidden>
+              <ShieldAlert size={15} />
+            </span>
+            <div className={styles.kpiContent}>
+              <p className={styles.kpiLabel}>Solicitações pendentes</p>
+              <p className={styles.kpiValue}>{pendingMemberships.length}</p>
+              <p className={styles.kpiMeta}>Aguardando liberação administrativa.</p>
+            </div>
           </article>
           <article className={styles.kpiCard}>
-            <p className={styles.kpiLabel}>
-              <UserCheck size={16} /> Ativos
-            </p>
-            <p className={styles.kpiValue}>{activeMemberships.length}</p>
+            <span className={styles.kpiIcon} aria-hidden>
+              <UserCheck size={15} />
+            </span>
+            <div className={styles.kpiContent}>
+              <p className={styles.kpiLabel}>Usuários ativos</p>
+              <p className={styles.kpiValue}>{activeMemberships.length}</p>
+              <p className={styles.kpiMeta}>Equipe com acesso liberado nesta unidade.</p>
+            </div>
           </article>
           <article className={styles.kpiCard}>
-            <p className={styles.kpiLabel}>
-              <UserX size={16} /> Revogados
-            </p>
-            <p className={styles.kpiValue}>{revokedMemberships.length}</p>
+            <span className={styles.kpiIcon} aria-hidden>
+              <UserX size={15} />
+            </span>
+            <div className={styles.kpiContent}>
+              <p className={styles.kpiLabel}>Acessos revogados</p>
+              <p className={styles.kpiValue}>{revokedMemberships.length}</p>
+              <p className={styles.kpiMeta}>Histórico disponível para reativação.</p>
+            </div>
           </article>
         </section>
       ) : null}
 
       {canManageClinic ? (
-        <Card>
+        <Card className={styles.sectionCard}>
           <CardHeader
-            title="Perfil da clínica e orçamentos"
-            description="Dados comerciais usados no PDF, WhatsApp e e-mails operacionais da clínica."
+            title="Perfil da clínica"
+            description="Organize dados institucionais, comunicação e padrões operacionais em um único fluxo."
           />
           <CardBody>
-            <form className={styles.clinicGrid} onSubmit={handleSaveClinic}>
-              <Input
-                id="clinic-name"
-                label="Nome fantasia"
-                value={clinicForm.name}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, name: event.target.value }))
-                }
-                placeholder="Nome público da clínica"
-                required
-              />
-              <Input
-                id="clinic-legal-name"
-                label="Razão social"
-                value={clinicForm.legalName}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, legalName: event.target.value }))
-                }
-                placeholder="Razão social"
-              />
-              <Input
-                id="clinic-tax-id"
-                label="Documento fiscal"
-                mask="cpfCnpj"
-                value={clinicForm.taxId}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, taxId: event.target.value }))
-                }
-                placeholder="000.000.000-00 / 00.000.000/0000-00"
-              />
-              <Input
-                id="clinic-email"
-                type="email"
-                label="E-mail comercial"
-                value={clinicForm.email}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, email: event.target.value }))
-                }
-                placeholder="contato@clinica.com"
-              />
-              <Input
-                id="clinic-phone"
-                type="tel"
-                label="Telefone"
-                mask="phone"
-                value={clinicForm.phone}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, phone: event.target.value }))
-                }
-                placeholder="(00) 00000-0000"
-              />
-              <Input
-                id="clinic-whatsapp"
-                type="tel"
-                label="WhatsApp comercial"
-                mask="phone"
-                value={clinicForm.whatsappPhone}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, whatsappPhone: event.target.value }))
-                }
-                placeholder="(00) 00000-0000"
-              />
-              <Select
-                id="clinic-notification-sender-mode"
-                label="Remetente dos e-mails"
-                value={clinicForm.notificationSenderMode}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({
-                    ...prev,
-                    notificationSenderMode:
-                      event.target.value === "custom" ? "custom" : "clinic"
-                  }))
-                }
-                options={[
-                  {
-                    value: "clinic",
-                    label: "Usar e-mail comercial da clínica"
-                  },
-                  {
-                    value: "custom",
-                    label: "Usar remetente personalizado"
-                  }
-                ]}
-                helpText="Controla o endereço que aparece como remetente nos orçamentos e notificações por e-mail."
-                disabled={!clinicSenderFieldsAvailable}
-              />
-              <Input
-                id="clinic-notification-sender-name"
-                label="Nome exibido no remetente"
-                value={clinicForm.notificationSenderName}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({
-                    ...prev,
-                    notificationSenderName: event.target.value
-                  }))
-                }
-                placeholder="Ex.: CoVet Unidade Centro"
-                helpText="Se ficar vazio, o sistema usa o nome da clínica."
-                disabled={!clinicSenderFieldsAvailable}
-              />
-              <Input
-                id="clinic-notification-sender-email"
-                type="email"
-                label="E-mail do remetente personalizado"
-                value={clinicForm.notificationSenderEmail}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({
-                    ...prev,
-                    notificationSenderEmail: event.target.value
-                  }))
-                }
-                placeholder="financeiro@sua-clinica.com"
-                disabled={
-                  !clinicSenderFieldsAvailable || clinicForm.notificationSenderMode !== "custom"
-                }
-                helpText="Preencha apenas se quiser usar um remetente diferente do e-mail comercial."
-              />
-              <Input
-                id="clinic-notification-reply-to"
-                type="email"
-                label="Responder para"
-                value={clinicForm.notificationReplyToEmail}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({
-                    ...prev,
-                    notificationReplyToEmail: event.target.value
-                  }))
-                }
-                placeholder="contato@sua-clinica.com"
-                helpText="Opcional. Se ficar vazio, o sistema usa o e-mail comercial da clínica."
-                disabled={!clinicSenderFieldsAvailable}
-              />
-              {!clinicSenderFieldsAvailable ? (
-                <p className={`${styles.info} ${styles.fullWidth}`}>
-                  Remetente personalizado ainda não está disponível nesta base. O sistema segue
-                  usando o e-mail comercial da clínica ou o remetente padrão do ambiente.
-                </p>
-              ) : null}
-              <Input
-                id="clinic-website"
-                label="Site"
-                value={clinicForm.website}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, website: event.target.value }))
-                }
-                placeholder="https://sua-clinica.com"
-              />
-              <Input
-                id="clinic-logo"
-                label="URL da logo"
-                value={clinicForm.logoUrl}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, logoUrl: event.target.value }))
-                }
-                placeholder="https://.../logo.png"
-              />
+            <form className={styles.clinicForm} onSubmit={handleSaveClinic}>
+              <section className={styles.formSection}>
+                <div className={styles.formSectionHeader}>
+                  <h4 className={styles.formSectionTitle}>Identificação e contato</h4>
+                  <p className={styles.formSectionDescription}>
+                    Dados públicos e canais principais usados em relatórios, PDFs e comunicações.
+                  </p>
+                </div>
+                <div className={styles.sectionGrid}>
+                  <Input
+                    id="clinic-name"
+                    label="Nome fantasia"
+                    value={clinicForm.name}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, name: event.target.value }))
+                    }
+                    placeholder="Nome público da clínica"
+                    required
+                  />
+                  <Input
+                    id="clinic-legal-name"
+                    label="Razão social"
+                    value={clinicForm.legalName}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, legalName: event.target.value }))
+                    }
+                    placeholder="Razão social"
+                  />
+                  <Input
+                    id="clinic-tax-id"
+                    label="Documento fiscal"
+                    mask="cpfCnpj"
+                    value={clinicForm.taxId}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, taxId: event.target.value }))
+                    }
+                    placeholder="000.000.000-00 / 00.000.000/0000-00"
+                  />
+                  <Input
+                    id="clinic-email"
+                    type="email"
+                    label="E-mail comercial"
+                    value={clinicForm.email}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, email: event.target.value }))
+                    }
+                    placeholder="contato@clinica.com"
+                  />
+                  <Input
+                    id="clinic-phone"
+                    type="tel"
+                    label="Telefone"
+                    mask="phone"
+                    value={clinicForm.phone}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, phone: event.target.value }))
+                    }
+                    placeholder="(00) 00000-0000"
+                  />
+                  <Input
+                    id="clinic-whatsapp"
+                    type="tel"
+                    label="WhatsApp comercial"
+                    mask="phone"
+                    value={clinicForm.whatsappPhone}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, whatsappPhone: event.target.value }))
+                    }
+                    placeholder="(00) 00000-0000"
+                  />
+                  <Input
+                    id="clinic-website"
+                    label="Site"
+                    value={clinicForm.website}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, website: event.target.value }))
+                    }
+                    placeholder="https://sua-clinica.com"
+                  />
+                  <Input
+                    id="clinic-logo"
+                    label="URL da logo"
+                    value={clinicForm.logoUrl}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, logoUrl: event.target.value }))
+                    }
+                    placeholder="https://.../logo.png"
+                  />
+                </div>
+              </section>
 
-              <Input
-                id="clinic-address-street"
-                label="Rua"
-                value={clinicForm.addressStreet}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, addressStreet: event.target.value }))
-                }
-                placeholder="Logradouro"
-              />
-              <Input
-                id="clinic-address-number"
-                label="Número"
-                value={clinicForm.addressNumber}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, addressNumber: event.target.value }))
-                }
-                placeholder="Número"
-              />
-              <Input
-                id="clinic-address-complement"
-                label="Complemento"
-                value={clinicForm.addressComplement}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, addressComplement: event.target.value }))
-                }
-                placeholder="Sala, bloco, etc."
-              />
-              <Input
-                id="clinic-address-district"
-                label="Bairro"
-                value={clinicForm.addressDistrict}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, addressDistrict: event.target.value }))
-                }
-                placeholder="Bairro"
-              />
-              <Input
-                id="clinic-address-city"
-                label="Cidade"
-                value={clinicForm.addressCity}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, addressCity: event.target.value }))
-                }
-                placeholder="Cidade"
-              />
-              <Input
-                id="clinic-address-state"
-                label="UF"
-                mask="state"
-                value={clinicForm.addressState}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, addressState: event.target.value }))
-                }
-                placeholder="AA"
-              />
-              <Input
-                id="clinic-address-zip"
-                label="CEP"
-                mask="zipCode"
-                value={clinicForm.addressZip}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, addressZip: event.target.value }))
-                }
-                placeholder="00000-000"
-              />
-              <Input
-                id="default-quote-validity"
-                type="number"
-                label="Validade padrão (dias)"
-                value={clinicForm.defaultQuoteValidityDays}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({
-                    ...prev,
-                    defaultQuoteValidityDays: event.target.value
-                  }))
-                }
-                min={1}
-                max={365}
-              />
-              <Textarea
-                id="clinic-quote-terms"
-                label="Termos padrão do orçamento"
-                className={styles.fullWidth}
-                value={clinicForm.quoteTerms}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, quoteTerms: event.target.value }))
-                }
-                placeholder="Termos comerciais, regras de validade e observações."
-                rows={4}
-              />
-              <Textarea
-                id="clinic-quote-footer"
-                label="Rodapé padrão"
-                className={styles.fullWidth}
-                value={clinicForm.quoteFooter}
-                onChange={(event) =>
-                  setClinicForm((prev) => ({ ...prev, quoteFooter: event.target.value }))
-                }
-                placeholder="Mensagem final do PDF."
-                rows={3}
-              />
-              <div className={styles.clinicActions}>
+              <section className={styles.formSection}>
+                <div className={styles.formSectionHeader}>
+                  <h4 className={styles.formSectionTitle}>Comunicação por e-mail</h4>
+                  <p className={styles.formSectionDescription}>
+                    Defina qual identidade será usada no envio de orçamentos e notificações.
+                  </p>
+                </div>
+                <div className={styles.sectionGrid}>
+                  <Select
+                    id="clinic-notification-sender-mode"
+                    label="Remetente dos e-mails"
+                    value={clinicForm.notificationSenderMode}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({
+                        ...prev,
+                        notificationSenderMode:
+                          event.target.value === "custom" ? "custom" : "clinic"
+                      }))
+                    }
+                    options={[
+                      {
+                        value: "clinic",
+                        label: "Usar e-mail comercial da clínica"
+                      },
+                      {
+                        value: "custom",
+                        label: "Usar remetente personalizado"
+                      }
+                    ]}
+                    helpText="Controla o endereço que aparece como remetente nos orçamentos e notificações por e-mail."
+                    disabled={!clinicSenderFieldsAvailable}
+                  />
+                  <Input
+                    id="clinic-notification-sender-name"
+                    label="Nome exibido no remetente"
+                    value={clinicForm.notificationSenderName}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({
+                        ...prev,
+                        notificationSenderName: event.target.value
+                      }))
+                    }
+                    placeholder="Ex.: CoVet Unidade Centro"
+                    helpText="Se ficar vazio, o sistema usa o nome da clínica."
+                    disabled={!clinicSenderFieldsAvailable}
+                  />
+                  <Input
+                    id="clinic-notification-sender-email"
+                    type="email"
+                    label="E-mail do remetente personalizado"
+                    value={clinicForm.notificationSenderEmail}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({
+                        ...prev,
+                        notificationSenderEmail: event.target.value
+                      }))
+                    }
+                    placeholder="financeiro@sua-clinica.com"
+                    disabled={
+                      !clinicSenderFieldsAvailable || clinicForm.notificationSenderMode !== "custom"
+                    }
+                    helpText="Preencha apenas se quiser usar um remetente diferente do e-mail comercial."
+                  />
+                  <Input
+                    id="clinic-notification-reply-to"
+                    type="email"
+                    label="Responder para"
+                    value={clinicForm.notificationReplyToEmail}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({
+                        ...prev,
+                        notificationReplyToEmail: event.target.value
+                      }))
+                    }
+                    placeholder="contato@sua-clinica.com"
+                    helpText="Opcional. Se ficar vazio, o sistema usa o e-mail comercial da clínica."
+                    disabled={!clinicSenderFieldsAvailable}
+                  />
+                  {!clinicSenderFieldsAvailable ? (
+                    <p className={`${styles.info} ${styles.statusMessage} ${styles.fullWidth}`}>
+                      Remetente personalizado ainda não está disponível nesta base. O sistema segue
+                      usando o e-mail comercial da clínica ou o remetente padrão do ambiente.
+                    </p>
+                  ) : null}
+                </div>
+              </section>
+
+              <section className={styles.formSection}>
+                <div className={styles.formSectionHeader}>
+                  <h4 className={styles.formSectionTitle}>Endereço</h4>
+                  <p className={styles.formSectionDescription}>
+                    Endereço institucional utilizado em documentos e dados cadastrais.
+                  </p>
+                </div>
+                <div className={styles.addressGrid}>
+                  <div className={styles.spanTwo}>
+                    <Input
+                      id="clinic-address-street"
+                      label="Rua"
+                      value={clinicForm.addressStreet}
+                      onChange={(event) =>
+                        setClinicForm((prev) => ({ ...prev, addressStreet: event.target.value }))
+                      }
+                      placeholder="Logradouro"
+                    />
+                  </div>
+                  <Input
+                    id="clinic-address-number"
+                    label="Número"
+                    value={clinicForm.addressNumber}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, addressNumber: event.target.value }))
+                    }
+                    placeholder="Número"
+                  />
+                  <Input
+                    id="clinic-address-complement"
+                    label="Complemento"
+                    value={clinicForm.addressComplement}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, addressComplement: event.target.value }))
+                    }
+                    placeholder="Sala, bloco, etc."
+                  />
+                  <Input
+                    id="clinic-address-district"
+                    label="Bairro"
+                    value={clinicForm.addressDistrict}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, addressDistrict: event.target.value }))
+                    }
+                    placeholder="Bairro"
+                  />
+                  <div className={styles.spanTwo}>
+                    <Input
+                      id="clinic-address-city"
+                      label="Cidade"
+                      value={clinicForm.addressCity}
+                      onChange={(event) =>
+                        setClinicForm((prev) => ({ ...prev, addressCity: event.target.value }))
+                      }
+                      placeholder="Cidade"
+                    />
+                  </div>
+                  <Input
+                    id="clinic-address-state"
+                    label="UF"
+                    mask="state"
+                    value={clinicForm.addressState}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, addressState: event.target.value }))
+                    }
+                    placeholder="AA"
+                  />
+                  <Input
+                    id="clinic-address-zip"
+                    label="CEP"
+                    mask="zipCode"
+                    value={clinicForm.addressZip}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, addressZip: event.target.value }))
+                    }
+                    placeholder="00000-000"
+                  />
+                </div>
+              </section>
+
+              <section className={styles.formSection}>
+                <div className={styles.formSectionHeader}>
+                  <h4 className={styles.formSectionTitle}>Orçamentos e rodapé</h4>
+                  <p className={styles.formSectionDescription}>
+                    Ajustes padrão usados nos documentos comerciais emitidos pela clínica.
+                  </p>
+                </div>
+                <div className={styles.sectionGrid}>
+                  <div className={styles.spanTwo}>
+                    <Input
+                      id="default-quote-validity"
+                      type="number"
+                      label="Validade padrão (dias)"
+                      value={clinicForm.defaultQuoteValidityDays}
+                      onChange={(event) =>
+                        setClinicForm((prev) => ({
+                          ...prev,
+                          defaultQuoteValidityDays: event.target.value
+                        }))
+                      }
+                      min={1}
+                      max={365}
+                    />
+                  </div>
+                  <Textarea
+                    id="clinic-quote-terms"
+                    label="Termos padrão do orçamento"
+                    className={styles.fullWidth}
+                    value={clinicForm.quoteTerms}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, quoteTerms: event.target.value }))
+                    }
+                    placeholder="Termos comerciais, regras de validade e observações."
+                    rows={4}
+                  />
+                  <Textarea
+                    id="clinic-quote-footer"
+                    label="Rodapé padrão"
+                    className={styles.fullWidth}
+                    value={clinicForm.quoteFooter}
+                    onChange={(event) =>
+                      setClinicForm((prev) => ({ ...prev, quoteFooter: event.target.value }))
+                    }
+                    placeholder="Mensagem final do PDF."
+                    rows={3}
+                  />
+                </div>
+              </section>
+
+              <div className={styles.formFooter}>
                 <Button type="submit" disabled={clinicSaving || loading}>
                   {clinicSaving ? "Salvando..." : "Salvar dados da clínica"}
                 </Button>
@@ -1071,10 +1151,10 @@ export function UsersAdminPanel({
       {canManageClinic ? (
         <CollapsibleCardSection
           title="Tema da interface"
-          description="Controle visual da clínica, recolhido por padrão para manter esta tela mais limpa."
+          description="Ajuste a paleta da clínica sem alterar a estrutura do sistema."
           storageKey="config.tema-interface"
           defaultCollapsed
-          className={styles.themeSection}
+          className={`${styles.sectionCard} ${styles.themeSection}`}
           bodyClassName={styles.themeSectionBody}
           actions={
             <div className={styles.themeSummary}>
@@ -1092,6 +1172,9 @@ export function UsersAdminPanel({
           }
         >
           <div className={styles.themeCompactPanel}>
+            {themeFeedback ? (
+              <p className={`${styles.success} ${styles.statusMessage}`}>{themeFeedback}</p>
+            ) : null}
             <div className={styles.themeMeta}>
               <p className={styles.themeMetaLabel}>
                 <Palette size={13} /> Tema ativo
@@ -1110,7 +1193,8 @@ export function UsersAdminPanel({
               />
 
               <div className={styles.themePreviewCard}>
-                <span className={styles.themePreviewLabel}>Pré-visualização</span>
+                <span className={styles.themePreviewLabel}>Paleta ativa</span>
+                <span className={styles.themePreviewText}>{activeThemeOption.label}</span>
                 <div className={styles.themePreviewMain}>
                   <span className={styles.themeSummarySwatches} aria-hidden>
                     {activeThemeOption.swatches.map((color) => (
@@ -1121,7 +1205,6 @@ export function UsersAdminPanel({
                       />
                     ))}
                   </span>
-                  <span className={styles.themePreviewText}>{activeThemeOption.label}</span>
                 </div>
               </div>
 
@@ -1141,9 +1224,26 @@ export function UsersAdminPanel({
         </CollapsibleCardSection>
       ) : null}
 
-      <Card>
-        <CardHeader title="Trocar senha" description="Altere sua senha de acesso ao sistema." />
+      <Card className={styles.sectionCard}>
+        <CardHeader
+          title="Segurança de acesso"
+          description="Atualize sua senha com um fluxo enxuto e sem sair do painel."
+        />
         <CardBody>
+          {passwordMessages.length > 0 ? (
+            <div className={styles.statusStack}>
+              {passwordMessages.map((message, index) => (
+                <p
+                  key={`${message.tone}-${index}`}
+                  className={`${styles.statusMessage} ${
+                    message.tone === "error" ? styles.error : styles.success
+                  }`}
+                >
+                  {message.text}
+                </p>
+              ))}
+            </div>
+          ) : null}
           <form className={styles.passwordGrid} onSubmit={handleChangePassword}>
             <Input
               id="current-password"
@@ -1152,6 +1252,7 @@ export function UsersAdminPanel({
               value={currentPassword}
               onChange={(event) => setCurrentPassword(event.target.value)}
               placeholder="Digite sua senha atual"
+              allowPasswordToggle
               required
             />
             <Input
@@ -1161,6 +1262,7 @@ export function UsersAdminPanel({
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
               placeholder="Digite a nova senha"
+              allowPasswordToggle
               minLength={8}
               required
             />
@@ -1171,6 +1273,7 @@ export function UsersAdminPanel({
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
               placeholder="Repita a nova senha"
+              allowPasswordToggle
               minLength={8}
               required
             />
@@ -1189,6 +1292,7 @@ export function UsersAdminPanel({
             title="Solicitações pendentes"
             description="Contas aguardando liberação do administrador."
             storageKey="config.usuarios-pendentes"
+            className={styles.sectionCard}
           >
               <DataTable
                 data={pendingMemberships}
@@ -1269,6 +1373,7 @@ export function UsersAdminPanel({
             title="Usuários ativos"
             description="Equipe com acesso liberado no sistema."
             storageKey="config.usuarios-ativos"
+            className={styles.sectionCard}
           >
               <DataTable
                 data={activeMemberships}
@@ -1345,6 +1450,7 @@ export function UsersAdminPanel({
             title="Usuários revogados"
             description="Histórico de contas desativadas que podem ser reabilitadas."
             storageKey="config.usuarios-revogados"
+            className={styles.sectionCard}
           >
               <DataTable
                 data={revokedMemberships}

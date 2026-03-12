@@ -135,6 +135,19 @@ export function GlobalSearch() {
     return () => controller.abort();
   }, [deferredSearchQuery]);
 
+  useEffect(() => {
+    if (searchSections.length === 0) {
+      return;
+    }
+
+    searchSections
+      .flatMap((section) => section.items)
+      .slice(0, 6)
+      .forEach((item) => {
+        router.prefetch(item.href);
+      });
+  }, [router, searchSections]);
+
   function handleRouteChange(href: string) {
     setSearchOpen(false);
     router.push(href);
@@ -210,6 +223,7 @@ export function GlobalSearch() {
                       key={item.id}
                       type="button"
                       className={styles.searchResult}
+                      data-prefetch-href={item.href}
                       onClick={() => handleRouteChange(item.href)}
                     >
                       <div className={styles.searchResultMain}>
