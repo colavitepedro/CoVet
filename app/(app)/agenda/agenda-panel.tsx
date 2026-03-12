@@ -74,7 +74,6 @@ import {
   type GroomingServiceMode,
   type GroomingServiceSelection
 } from "@/lib/grooming";
-import { exportTablePdf } from "@/lib/pdf-export";
 import { buildCsvContent, buildIcsCalendar } from "@/lib/schedule-export";
 import { isMissingColumnError } from "@/lib/supabase-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -1613,6 +1612,7 @@ export function AgendaPanel({
     }).format(new Date());
 
     try {
+      const { exportTablePdf } = await import("@/lib/pdf-export");
       await exportTablePdf({
         filename: `${moduleConfig.exportPrefix}-${exportFileLabel}.pdf`,
         title: moduleConfig.exportTitle(clinicName),

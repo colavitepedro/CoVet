@@ -45,7 +45,7 @@ import {
   loyaltyRuleAssignmentSource,
   resolveEffectiveLoyaltyRule
 } from "@/lib/loyalty";
-import { createQuotePdfFile, exportQuotePdf, type QuotePdfLayout } from "@/lib/pdf-export";
+import type { QuotePdfLayout } from "@/lib/pdf-export";
 import { buildQuoteShareMessage, buildQuoteEmailSubject } from "@/lib/quote-sharing";
 import styles from "./orcamentos.module.css";
 
@@ -1959,6 +1959,7 @@ export function OrcamentosPanel({
     }
 
     try {
+      const { exportQuotePdf } = await import("@/lib/pdf-export");
       await exportQuotePdf(buildQuotePdfPayload(quote, items, layout));
     } catch (error) {
       console.error(error);
@@ -2030,6 +2031,7 @@ export function OrcamentosPanel({
           }
 
           try {
+            const { createQuotePdfFile } = await import("@/lib/pdf-export");
             const pdfFile = await createQuotePdfFile(buildQuotePdfPayload(quote, items));
             const shareData: ShareData = {
               files: [pdfFile],

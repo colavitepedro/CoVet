@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope, Sora } from "next/font/google";
-import { ThemeBootstrap } from "@/components/theme/theme-bootstrap";
+import { DEFAULT_THEME_ID, getThemeStyleVars } from "@/lib/theme";
 import "./globals.css";
 import "@/components/ui/ui.css";
 
@@ -37,9 +37,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
+    <html
+      lang="pt-BR"
+      data-theme={DEFAULT_THEME_ID}
+      style={getThemeStyleVars(DEFAULT_THEME_ID) as React.CSSProperties}
+    >
       <body className={`${manrope.variable} ${sora.variable}`}>
-        <ThemeBootstrap />
         {children}
       </body>
     </html>

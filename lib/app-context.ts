@@ -1,5 +1,6 @@
-import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 import { ACTIVE_CLINIC_COOKIE, type ActiveClinicOption, resolveActiveClinic } from "./active-clinic";
 import {
   hasAnyPermission,
@@ -28,6 +29,11 @@ interface RolePermissionRow {
 interface ClinicRolePermissionRow {
   is_enabled: boolean | null;
   permissions: SupabaseRelation<{ code: string | null }>;
+}
+
+interface AppPageContextState {
+  context: AppPageContext | null;
+  redirectTo: "/login" | "/aguardando-aprovacao" | null;
 }
 
 function firstRelationItem<T>(value: SupabaseRelation<T>) {
@@ -88,17 +94,20 @@ function resolveUserDisplayName(user: { email?: string | null; user_metadata?: R
     return titleCaseIdentifier(user.email.split("@")[0]) ?? user.email;
   }
 
-  return "Usuário responsável";
+  return "Usu\u00e1rio respons\u00e1vel";
 }
 
-export async function getAppPageContext(): Promise<AppPageContext> {
+const loadAppPageContextState = cache(async (): Promise<AppPageContextState> => {
   const supabase = createSupabaseServerClient();
   const {
     data: { user }
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    return {
+      context: null,
+      redirectTo: "/login"
+    };
   }
 
   const membershipsResult = await supabase
@@ -117,14 +126,17 @@ export async function getAppPageContext(): Promise<AppPageContext> {
       roleId: membership.role_id,
       roleCode: role?.code ?? "USER",
       activatedAt: membership.activated_at,
-      clinicName: firstRelationItem(membership.clinics)?.name ?? "Clínica sem nome",
+      clinicName: firstRelationItem(membership.clinics)?.name ?? "Cl\u00ednica sem nome",
       roleName: getRoleDisplayName(role?.code, role?.name),
       themeId: firstRelationItem(membership.clinics)?.theme_id ?? "oceano"
     };
   });
 
   if (memberships.length === 0) {
-    redirect("/aguardando-aprovacao");
+    return {
+      context: null,
+      redirectTo: "/aguardando-aprovacao"
+    };
   }
 
   const cookieStore = cookies();
@@ -134,7 +146,10 @@ export async function getAppPageContext(): Promise<AppPageContext> {
   );
 
   if (!activeMembership) {
-    redirect("/aguardando-aprovacao");
+    return {
+      context: null,
+      redirectTo: "/aguardando-aprovacao"
+    };
   }
 
   const [rolePermissionsResult, clinicRolePermissionsResult] = await Promise.all([
@@ -170,15 +185,33 @@ export async function getAppPageContext(): Promise<AppPageContext> {
       : resolveEffectivePermissionCodes(basePermissions, permissionOverrides);
 
   return {
-    userId: user.id,
-    userEmail: user.email ?? "usuario@covet.local",
-    userDisplayName: resolveUserDisplayName(user),
-    activeMembership,
-    memberships,
-    permissions,
-    hasPermission: (code: string) => hasPermission(permissions, code),
-    hasAnyPermission: (codes: readonly string[]) => hasAnyPermission(permissions, codes)
+    context: {
+      userId: user.id,
+      userEmail: user.email ?? "usuario@covet.local",
+      userDisplayName: resolveUserDisplayName(user),
+      activeMembership,
+      memberships,
+      permissions,
+      hasPermission: (code: string) => hasPermission(permissions, code),
+      hasAnyPermission: (codes: readonly string[]) => hasAnyPermission(permissions, codes)
+    },
+    redirectTo: null
   };
+});
+
+export async function getOptionalAppPageContext() {
+  const state = await loadAppPageContextState();
+  return state.context;
+}
+
+export async function getAppPageContext(): Promise<AppPageContext> {
+  const state = await loadAppPageContextState();
+
+  if (state.redirectTo) {
+    redirect(state.redirectTo);
+  }
+
+  return state.context as AppPageContext;
 }
 
 export async function requireAppPageContext(requiredPermissions?: readonly string[]) {

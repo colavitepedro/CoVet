@@ -526,6 +526,23 @@
   box-shadow: 0 12px 22px rgba(18, 64, 124, 0.26);
 }
 
+.menuLink[data-active="true"] {
+  background: linear-gradient(180deg, var(--brand-menu-active-start) 0%, var(--brand-menu-active-end) 100%);
+  border-color: rgba(203, 223, 250, 0.18);
+  color: #fff;
+  box-shadow: 0 12px 22px rgba(18, 64, 124, 0.26);
+}
+
+.menuLabel {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sidebarCollapsed .groupLabel,
+.sidebarCollapsed .menuLabel {
+  display: none;
+}
+
 .menuTextHidden {
   display: none;
 }

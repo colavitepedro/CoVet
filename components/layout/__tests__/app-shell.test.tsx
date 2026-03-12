@@ -7,9 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 const mockState = vi.hoisted(() => ({
   usePathname: vi.fn(),
   useRouter: vi.fn(),
-  createSupabaseBrowserClient: vi.fn(),
-  applyTheme: vi.fn(),
-  saveThemeToStorage: vi.fn()
+  createSupabaseBrowserClient: vi.fn()
 }));
 
 vi.mock("next/navigation", () => ({
@@ -32,13 +30,47 @@ vi.mock("next/link", () => ({
   )
 }));
 
+vi.mock("next/dynamic", async () => {
+  const React = await import("react");
+
+  return {
+    default: (loader: () => Promise<unknown>) => {
+      return function MockDynamicComponent(props: Record<string, unknown>) {
+        const [Component, setComponent] = React.useState<React.ComponentType<Record<string, unknown>> | null>(null);
+
+        React.useEffect(() => {
+          let active = true;
+
+          void loader().then((loaded) => {
+            const resolved =
+              ((typeof loaded === "function"
+                ? loaded
+                : null) as React.ComponentType<Record<string, unknown>> | null) ??
+              ((loaded as { default?: React.ComponentType<Record<string, unknown>> } | null)?.default ?? null) ??
+              (loaded && typeof loaded === "object"
+                ? ((Object.values(loaded as Record<string, unknown>)[0] as React.ComponentType<
+                    Record<string, unknown>
+                  > | undefined) ?? null)
+                : null);
+
+            if (active && resolved) {
+              setComponent(() => resolved);
+            }
+          });
+
+          return () => {
+            active = false;
+          };
+        }, []);
+
+        return Component ? <Component {...props} /> : null;
+      };
+    }
+  };
+});
+
 vi.mock("@/lib/supabase/browser", () => ({
   createSupabaseBrowserClient: mockState.createSupabaseBrowserClient
-}));
-
-vi.mock("@/lib/theme", () => ({
-  applyTheme: mockState.applyTheme,
-  saveThemeToStorage: mockState.saveThemeToStorage
 }));
 
 vi.mock("@/components/ui/dropdown", () => ({
@@ -72,7 +104,6 @@ function renderShell(overrides: Partial<ComponentProps<typeof AppShell>> = {}) {
       userDisplayName="John Doe"
       permissions={["customers.read"]}
       roleName="Attendant"
-      initialThemeId="oceano"
       memberships={[
         {
           clinicId: "clinic-1",
@@ -110,11 +141,6 @@ describe("AppShell", () => {
 
     mockState.createSupabaseBrowserClient.mockReset();
     mockState.createSupabaseBrowserClient.mockReturnValue(null);
-
-    mockState.applyTheme.mockReset();
-    mockState.applyTheme.mockReturnValue("oceano");
-
-    mockState.saveThemeToStorage.mockReset();
   });
 
   it("renders only menu entries allowed by permissions", () => {
@@ -126,17 +152,6 @@ describe("AppShell", () => {
     expect(screen.queryByRole("link", { name: /Relatórios/i })).not.toBeInTheDocument();
   });
 
-  it("applies and persists theme on mount", async () => {
-    mockState.applyTheme.mockReturnValue("lagoa");
-
-    renderShell({ initialThemeId: "terracota" });
-
-    await waitFor(() => {
-      expect(mockState.applyTheme).toHaveBeenCalledWith("terracota");
-      expect(mockState.saveThemeToStorage).toHaveBeenCalledWith("lagoa");
-    });
-  });
-
   it("signs out and redirects when user selects logout", async () => {
     const user = userEvent.setup();
     const signOut = vi.fn().mockResolvedValue(undefined);
@@ -145,7 +160,7 @@ describe("AppShell", () => {
     });
 
     renderShell();
-    await user.click(screen.getByRole("button", { name: "Sair" }));
+    await user.click(await screen.findByRole("button", { name: "Sair" }));
 
     await waitFor(() => {
       expect(signOut).toHaveBeenCalledTimes(1);
@@ -159,7 +174,7 @@ describe("AppShell", () => {
     mockState.createSupabaseBrowserClient.mockReturnValue(null);
 
     renderShell();
-    await user.click(screen.getByRole("button", { name: "Sair" }));
+    await user.click(await screen.findByRole("button", { name: "Sair" }));
 
     await waitFor(() => {
       expect(routerMock.push).toHaveBeenCalledWith("/login");
@@ -211,8 +226,8 @@ describe("AppShell", () => {
       permissions: ["agenda.write", "quotes.write"]
     });
 
-    await user.click(screen.getByRole("button", { name: /Ações rápidas/i }));
-    await user.click(screen.getByRole("button", { name: /Novo agendamento/i }));
+    await user.click(await screen.findByRole("button", { name: /Ações rápidas/i }));
+    await user.click(await screen.findByRole("button", { name: /Novo agendamento/i }));
 
     expect(routerMock.push).toHaveBeenCalledWith("/agenda?novo=1");
   });

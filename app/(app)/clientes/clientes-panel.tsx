@@ -1,8 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RefreshCw, UserPlus } from "lucide-react";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  FormEvent,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition
+} from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Badge,
@@ -19,6 +28,8 @@ import {
 import { loyaltyRuleAssignmentLabel, loyaltyRulePlaceholderLabel } from "@/lib/loyalty";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./clientes.module.css";
+
+type CustomerStatusFilter = "todos" | "ativos" | "inativos";
 
 interface LoyaltyRuleRow {
   id: string;
@@ -46,6 +57,18 @@ interface ClientesPanelProps {
   currentUserId: string;
   canManageLoyalty: boolean;
   canWriteCustomers: boolean;
+  initialCustomers: CustomerRow[];
+  initialLoyaltyRules: LoyaltyRuleRow[];
+  initialSearchTerm: string;
+  initialStatusFilter: CustomerStatusFilter;
+  initialPage: number;
+  totalPages: number;
+  filteredTotal: number;
+  summary: {
+    totalCustomers: number;
+    activeCustomers: number;
+    inactiveCustomers: number;
+  };
 }
 
 function formatDateTime(value: string | null) {
@@ -77,17 +100,28 @@ export function ClientesPanel({
   clinicName,
   currentUserId,
   canManageLoyalty,
-  canWriteCustomers
+  canWriteCustomers,
+  initialCustomers,
+  initialLoyaltyRules,
+  initialSearchTerm,
+  initialStatusFilter,
+  initialPage,
+  totalPages,
+  filteredTotal,
+  summary
 }: ClientesPanelProps) {
-  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-  const [customers, setCustomers] = useState<CustomerRow[]>([]);
-  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [isPending, startTransition] = useTransition();
+  const supabase = createSupabaseBrowserClient();
+
+  const [customers, setCustomers] = useState<CustomerRow[]>(initialCustomers);
+  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>(initialLoyaltyRules);
   const [processingCustomerId, setProcessingCustomerId] = useState<string | null>(null);
   const [submittingCustomer, setSubmittingCustomer] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("todos");
+  const [searchTerm, setSearchTerm] = useState(initialSearchTerm);
+  const [statusFilter, setStatusFilter] = useState<CustomerStatusFilter>(initialStatusFilter);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
@@ -99,6 +133,18 @@ export function ClientesPanel({
   const [customerLoyaltyRuleId, setCustomerLoyaltyRuleId] = useState("");
   const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
 
+  const deferredSearchTerm = useDeferredValue(searchTerm.trim());
+
+  useEffect(() => {
+    setCustomers(initialCustomers);
+    setLoyaltyRules(initialLoyaltyRules);
+  }, [initialCustomers, initialLoyaltyRules]);
+
+  useEffect(() => {
+    setSearchTerm(initialSearchTerm);
+    setStatusFilter(initialStatusFilter);
+  }, [initialSearchTerm, initialStatusFilter]);
+
   function resetCustomerForm() {
     setEditingCustomerId(null);
     setCustomerName("");
@@ -109,94 +155,74 @@ export function ClientesPanel({
     setCustomerLoyaltyRuleId("");
   }
 
-  const loadData = useCallback(
-    async (showRefreshState: boolean) => {
-      if (!supabase) {
-        setErrorMessage(
-          "Supabase não configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY."
-        );
-        setLoading(false);
-        setRefreshing(false);
-        return;
+  const updateListing = useCallback(
+    (updates: {
+      q?: string | null;
+      status?: CustomerStatusFilter | null;
+      page?: number | null;
+    }) => {
+      const params = new URLSearchParams(searchParams.toString());
+
+      if ("q" in updates) {
+        const nextSearch = updates.q?.trim() ?? "";
+        if (nextSearch) {
+          params.set("q", nextSearch);
+        } else {
+          params.delete("q");
+        }
       }
 
-      if (showRefreshState) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
+      if ("status" in updates) {
+        if (updates.status && updates.status !== "todos") {
+          params.set("status", updates.status);
+        } else {
+          params.delete("status");
+        }
       }
 
-      setErrorMessage(null);
-
-      const [customersResult, loyaltyRulesResult] = await Promise.all([
-        supabase
-          .from("customers")
-          .select(
-            "id, full_name, document, email, phone, notes, loyalty_rule_id, is_active, created_at, deleted_at"
-          )
-          .eq("clinic_id", clinicId)
-          .order("created_at", { ascending: false })
-          .limit(500),
-        canManageLoyalty
-          ? supabase
-              .from("loyalty_rules")
-              .select("id, name, is_active, is_default")
-              .eq("clinic_id", clinicId)
-              .order("is_default", { ascending: false })
-              .order("name", { ascending: true })
-          : Promise.resolve({ data: [] as LoyaltyRuleRow[], error: null })
-      ]);
-
-      if (customersResult.error) {
-        setCustomers([]);
-        setErrorMessage(
-          "Não foi possível carregar os clientes. Verifique se você possui permissão para visualizar clientes."
-        );
-        setLoading(false);
-        setRefreshing(false);
-        return;
+      if ("page" in updates) {
+        const nextPage = updates.page ?? 1;
+        if (nextPage > 1) {
+          params.set("page", String(nextPage));
+        } else {
+          params.delete("page");
+        }
       }
 
-      setCustomers((customersResult.data ?? []) as CustomerRow[]);
-      setLoyaltyRules((loyaltyRulesResult.data ?? []) as LoyaltyRuleRow[]);
-      setLoading(false);
-      setRefreshing(false);
+      startTransition(() => {
+        const query = params.toString();
+        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      });
     },
-    [canManageLoyalty, clinicId, supabase]
+    [pathname, router, searchParams]
   );
 
   useEffect(() => {
-    void loadData(false);
-  }, [loadData]);
+    const normalizedInitialSearch = initialSearchTerm.trim();
 
-  const filteredCustomers = useMemo(() => {
-    const normalizedTerm = searchTerm.trim().toLowerCase();
-    return customers.filter((customer) => {
-      const statusMatches =
-        statusFilter === "todos" ||
-        (statusFilter === "ativos" && customer.is_active) ||
-        (statusFilter === "inativos" && !customer.is_active);
+    if (
+      deferredSearchTerm === normalizedInitialSearch &&
+      statusFilter === initialStatusFilter
+    ) {
+      return;
+    }
 
-      if (!statusMatches) return false;
-      if (!normalizedTerm) return true;
+    const timeoutId = window.setTimeout(() => {
+      updateListing({
+        q: deferredSearchTerm || null,
+        status: statusFilter,
+        page: 1
+      });
+    }, 180);
 
-      const haystack = [
-        customer.full_name,
-        customer.document ?? "",
-        customer.email ?? "",
-        customer.phone ?? ""
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      return haystack.includes(normalizedTerm);
-    });
-  }, [customers, searchTerm, statusFilter]);
-
-  const activeCustomers = useMemo(
-    () => customers.filter((customer) => customer.is_active).length,
-    [customers]
-  );
+    return () => window.clearTimeout(timeoutId);
+  }, [
+    deferredSearchTerm,
+    initialSearchTerm,
+    initialStatusFilter,
+    statusFilter,
+    updateListing
+  ]);
 
   const loyaltyRuleSelectOptions = useMemo(
     () => [
@@ -284,11 +310,27 @@ export function ClientesPanel({
       return;
     }
 
+    if (editingCustomerId) {
+      setCustomers((current) =>
+        current.map((customer) =>
+          customer.id === editingCustomerId
+            ? {
+                ...customer,
+                ...payload
+              }
+            : customer
+        )
+      );
+    }
+
     resetCustomerForm();
     setFeedbackMessage(
       editingCustomerId ? "Cliente atualizado com sucesso." : "Cliente cadastrado com sucesso."
     );
-    await loadData(true);
+
+    startTransition(() => {
+      router.refresh();
+    });
   }
 
   async function toggleCustomerStatus(customer: CustomerRow) {
@@ -315,10 +357,24 @@ export function ClientesPanel({
       return;
     }
 
+    setCustomers((current) =>
+      current.map((item) =>
+        item.id === customer.id
+          ? {
+              ...item,
+              is_active: nextStatus,
+              deleted_at: nextStatus ? null : new Date().toISOString()
+            }
+          : item
+      )
+    );
     setFeedbackMessage(
       nextStatus ? "Cliente reativado com sucesso." : "Cliente inativado com sucesso."
     );
-    await loadData(true);
+
+    startTransition(() => {
+      router.refresh();
+    });
   }
 
   return (
@@ -331,10 +387,14 @@ export function ClientesPanel({
           <Button
             type="button"
             variant="secondary"
-            onClick={() => void loadData(true)}
-            disabled={loading || refreshing}
+            onClick={() =>
+              startTransition(() => {
+                router.refresh();
+              })
+            }
+            disabled={isPending}
           >
-            <RefreshCw size={15} className={refreshing ? styles.spin : undefined} /> Atualizar
+            <RefreshCw size={15} className={isPending ? styles.spin : undefined} /> Atualizar
           </Button>
         }
       />
@@ -345,15 +405,15 @@ export function ClientesPanel({
       <section className={styles.kpiGrid}>
         <article className={styles.kpiCard}>
           <p className={styles.kpiLabel}>Clientes cadastrados</p>
-          <p className={styles.kpiValue}>{customers.length}</p>
+          <p className={styles.kpiValue}>{summary.totalCustomers}</p>
         </article>
         <article className={styles.kpiCard}>
           <p className={styles.kpiLabel}>Clientes ativos</p>
-          <p className={styles.kpiValue}>{activeCustomers}</p>
+          <p className={styles.kpiValue}>{summary.activeCustomers}</p>
         </article>
         <article className={styles.kpiCard}>
           <p className={styles.kpiLabel}>Clientes inativos</p>
-          <p className={styles.kpiValue}>{customers.length - activeCustomers}</p>
+          <p className={styles.kpiValue}>{summary.inactiveCustomers}</p>
         </article>
       </section>
 
@@ -371,7 +431,7 @@ export function ClientesPanel({
             <Input
               id="customer-name"
               label="Nome completo"
-              helpText="Nome do tutor responsavel. Use o nome civil para facilitar busca e documentos."
+              helpText="Nome do tutor responsável. Use o nome civil para facilitar busca e documentos."
               value={customerName}
               onChange={(event) => setCustomerName(event.target.value)}
               placeholder="Ex.: Ana Pereira"
@@ -380,7 +440,7 @@ export function ClientesPanel({
             <Input
               id="customer-document"
               label="CPF"
-              helpText="CPF do tutor para cadastro, faturamento e deduplicacao."
+              helpText="CPF do tutor para cadastro, faturamento e deduplicação."
               mask="cpf"
               value={customerDocument}
               onChange={(event) => setCustomerDocument(event.target.value)}
@@ -426,7 +486,7 @@ export function ClientesPanel({
               rows={3}
             />
             <div className={styles.formActions}>
-              <Button type="submit" disabled={submittingCustomer || !canWriteCustomers || loading}>
+              <Button type="submit" disabled={submittingCustomer || !canWriteCustomers || isPending}>
                 <UserPlus size={15} />
                 {submittingCustomer
                   ? "Salvando..."
@@ -454,7 +514,7 @@ export function ClientesPanel({
 
       <CollapsibleCardSection
         title="Base de clientes"
-        description="Use filtros para localizar e manter o status cadastral."
+        description="Use busca, filtros e paginação para manter a consulta rápida mesmo com volume alto."
         storageKey="clientes.base"
       >
         <div className={styles.filtersGrid}>
@@ -471,7 +531,7 @@ export function ClientesPanel({
             label="Status"
             helpText="Mostra todos os clientes ou somente ativos/inativos."
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => setStatusFilter(event.target.value as CustomerStatusFilter)}
             options={[
               { value: "todos", label: "Todos" },
               { value: "ativos", label: "Ativos" },
@@ -481,9 +541,17 @@ export function ClientesPanel({
         </div>
 
         <DataTable
-          data={filteredCustomers}
-          totalLabel={`${filteredCustomers.length} cliente(s) listado(s)`}
-          emptyMessage={loading ? "Carregando clientes..." : "Nenhum cliente encontrado."}
+          data={customers}
+          totalLabel={`Mostrando ${customers.length} de ${filteredTotal} cliente(s)`}
+          emptyMessage={isPending ? "Atualizando clientes..." : "Nenhum cliente encontrado."}
+          page={initialPage}
+          totalPages={totalPages}
+          onPreviousPage={
+            initialPage > 1 ? () => updateListing({ page: initialPage - 1 }) : undefined
+          }
+          onNextPage={
+            initialPage < totalPages ? () => updateListing({ page: initialPage + 1 }) : undefined
+          }
           columns={[
             {
               key: "full_name",
@@ -532,7 +600,7 @@ export function ClientesPanel({
                     variant="secondary"
                     size="sm"
                     onClick={() => handleStartEditCustomer(row)}
-                    disabled={!canWriteCustomers || processingCustomerId === row.id || loading}
+                    disabled={!canWriteCustomers || processingCustomerId === row.id || isPending}
                   >
                     Editar
                   </Button>
@@ -544,7 +612,7 @@ export function ClientesPanel({
                     variant={row.is_active ? "danger" : "secondary"}
                     size="sm"
                     onClick={() => void toggleCustomerStatus(row)}
-                    disabled={!canWriteCustomers || processingCustomerId === row.id || loading}
+                    disabled={!canWriteCustomers || processingCustomerId === row.id || isPending}
                   >
                     {row.is_active ? "Inativar" : "Reativar"}
                   </Button>

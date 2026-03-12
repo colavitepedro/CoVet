@@ -160,6 +160,23 @@ export function getThemeOption(themeId: string | null | undefined): ThemeOption 
   return THEMES_BY_ID.get(resolved) ?? THEME_OPTIONS[0];
 }
 
+export function getThemeStyleVars(themeId: string | null | undefined) {
+  return {
+    ...getThemeOption(themeId).variables
+  } as Record<string, string>;
+}
+
+export function buildThemeBootstrapScript(themeId: string | null | undefined) {
+  const theme = getThemeOption(themeId);
+  const payload = JSON.stringify({
+    id: theme.id,
+    variables: theme.variables,
+    storageKey: THEME_STORAGE_KEY
+  });
+
+  return `(()=>{const theme=${payload};const root=document.documentElement;for(const [property,value] of Object.entries(theme.variables)){root.style.setProperty(property,value);}root.setAttribute("data-theme",theme.id);try{window.localStorage.setItem(theme.storageKey,theme.id);}catch{}})();`;
+}
+
 export function readThemeFromStorage(storage: StorageLike | null = browserStorage()) {
   if (!storage) return null;
   try {
