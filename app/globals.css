@@ -1,31 +1,31 @@
 :root {
   color-scheme: light;
-  --color-bg: #f4f7fb;
-  --color-surface: #ffffff;
-  --color-surface-alt: #f7f9fc;
-  --color-surface-subtle: #fbfcfe;
-  --color-surface-emphasis: #eef4fb;
-  --color-border: #d9e3ee;
-  --color-border-strong: #bfd0e0;
-  --color-border-soft: #e8eef5;
-  --color-text: #162538;
-  --color-text-muted: #60758d;
-  --color-text-soft: #7f92a6;
-  --color-primary: #125fc8;
-  --color-primary-strong: #0a4da8;
-  --color-primary-hover: #0f56b8;
+  --color-bg: #edf2f7;
+  --color-surface: rgba(255, 255, 255, 0.9);
+  --color-surface-alt: #f4f7fb;
+  --color-surface-subtle: #f9fbfd;
+  --color-surface-emphasis: #e7eef7;
+  --color-border: #d2dce8;
+  --color-border-strong: #b8c8da;
+  --color-border-soft: #e4ebf3;
+  --color-text: #13263b;
+  --color-text-muted: #556a81;
+  --color-text-soft: #72869a;
+  --color-primary: #1d63c6;
+  --color-primary-strong: #12479a;
+  --color-primary-hover: #1554af;
   --color-primary-soft: #e7f0ff;
-  --theme-primary-shadow: rgba(10, 75, 165, 0.24);
-  --theme-focus-ring: rgba(32, 106, 206, 0.16);
-  --brand-topbar-start: #17365f;
-  --brand-topbar-end: #132f54;
-  --brand-sidebar-start: #102846;
-  --brand-sidebar-end: #0d213b;
-  --brand-menu-active-start: #1d63c6;
-  --brand-menu-active-end: #174fa0;
-  --brand-bg-orb-1: rgba(18, 95, 200, 0.08);
-  --brand-bg-orb-2: rgba(79, 150, 230, 0.06);
-  --brand-bg-orb-3: rgba(33, 112, 214, 0.04);
+  --theme-primary-shadow: rgba(18, 71, 154, 0.26);
+  --theme-focus-ring: rgba(29, 99, 198, 0.18);
+  --brand-topbar-start: #0f2948;
+  --brand-topbar-end: #173c62;
+  --brand-sidebar-start: #0b203b;
+  --brand-sidebar-end: #0d2b4b;
+  --brand-menu-active-start: #255fbe;
+  --brand-menu-active-end: #173f88;
+  --brand-bg-orb-1: rgba(29, 99, 198, 0.14);
+  --brand-bg-orb-2: rgba(213, 164, 68, 0.08);
+  --brand-bg-orb-3: rgba(63, 145, 128, 0.08);
   --color-success: #11834f;
   --color-warning: #b66f08;
   --color-danger: #bc2435;
@@ -33,14 +33,14 @@
   --color-success-soft: #ecfaf3;
   --color-warning-soft: #fff7e8;
   --color-danger-soft: #fff2f4;
-  --shadow-xs: 0 1px 2px rgba(16, 38, 63, 0.04);
-  --shadow-sm: 0 10px 24px rgba(15, 31, 52, 0.06);
-  --shadow-md: 0 20px 48px rgba(15, 31, 52, 0.1);
-  --shadow-lg: 0 28px 60px rgba(15, 31, 52, 0.14);
-  --radius-xs: 8px;
-  --radius-sm: 12px;
-  --radius-md: 18px;
-  --radius-lg: 24px;
+  --shadow-xs: 0 6px 18px rgba(14, 30, 49, 0.04);
+  --shadow-sm: 0 16px 38px rgba(14, 30, 49, 0.08);
+  --shadow-md: 0 24px 60px rgba(14, 30, 49, 0.12);
+  --shadow-lg: 0 32px 82px rgba(14, 30, 49, 0.16);
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -57,7 +57,7 @@
   --sidebar-collapsed: 88px;
   --field-height: 44px;
   --content-max-width: 1540px;
-  --transition-base: 160ms ease;
+  --transition-base: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 * {
@@ -77,18 +77,52 @@ html {
 }
 
 body {
+  position: relative;
+  isolation: isolate;
   font-family: var(--font-body), "Segoe UI", sans-serif;
   color: var(--color-text);
   background:
-    radial-gradient(circle at 0% 0%, var(--brand-bg-orb-1), transparent 28%),
+    radial-gradient(circle at 0% 0%, var(--brand-bg-orb-1), transparent 30%),
     radial-gradient(circle at 100% 0%, var(--brand-bg-orb-2), transparent 24%),
-    radial-gradient(circle at 100% 100%, var(--brand-bg-orb-3), transparent 22%),
+    radial-gradient(circle at 100% 100%, var(--brand-bg-orb-3), transparent 24%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 36%),
     var(--color-bg);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
   scrollbar-gutter: stable both-edges;
+}
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+body::before {
+  inset: -12%;
+  z-index: -2;
+  background:
+    radial-gradient(circle at 12% 12%, rgba(29, 99, 198, 0.14), transparent 24%),
+    radial-gradient(circle at 84% 18%, rgba(213, 164, 68, 0.12), transparent 18%),
+    radial-gradient(circle at 82% 82%, rgba(63, 145, 128, 0.12), transparent 24%);
+}
+
+body::after {
+  z-index: -1;
+  opacity: 0.26;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.7) 0,
+      rgba(255, 255, 255, 0.7) 1px,
+      transparent 1px,
+      transparent 18px
+    );
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.42), transparent 80%);
 }
 
 h1,
@@ -150,6 +184,11 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  body::before,
+  body::after {
+    display: none;
   }
 
   *,

@@ -8,7 +8,7 @@ interface AppShellNavigationProps {
 
 export function AppShellNavigation({ groups }: AppShellNavigationProps) {
   return groups.map((group) => (
-    <div key={group.group}>
+    <div key={group.group} className={styles.menuGroup}>
       <p className={styles.groupLabel}>{group.group}</p>
       <nav className={styles.menuList} aria-label={group.group}>
         {group.items.map((item) => {

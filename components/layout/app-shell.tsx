@@ -1,10 +1,11 @@
 import dynamic from "next/dynamic";
-import { Bell, ChevronDown, Search, Zap } from "lucide-react";
+import { Bell, Search, Zap } from "lucide-react";
 import type { ActiveClinicOption } from "@/lib/active-clinic";
 import styles from "./app-shell.module.css";
 import { AppShellFrame } from "./app-shell-frame";
 import { AppShellNavigation } from "./app-shell-navigation";
 import { navGroups } from "./navigation";
+import { UserAccountMenu } from "./user-account-menu";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -52,19 +53,6 @@ const QuickActionsMenu = dynamic(
     loading: () => (
       <button type="button" className={styles.topbarIcon} aria-label="Carregando ações rápidas" disabled>
         <Zap size={16} />
-      </button>
-    )
-  }
-);
-
-const UserAccountMenu = dynamic(
-  () => import("./user-account-menu").then((module) => module.UserAccountMenu),
-  {
-    loading: () => (
-      <button type="button" className="ui-dropdown-trigger" disabled>
-        <span className={styles.avatarButton}>
-          US <ChevronDown size={15} />
-        </span>
       </button>
     )
   }

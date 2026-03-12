@@ -1,6 +1,6 @@
 .grid {
   display: grid;
-  gap: 18px;
+  gap: 22px;
 }
 
 .syncRow {
@@ -13,7 +13,7 @@
 
 .controlsGrid {
   display: grid;
-  gap: 18px;
+  gap: 20px;
   grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
   align-items: start;
 }
@@ -62,13 +62,26 @@
 }
 
 .periodSummary {
+  position: relative;
   display: grid;
   gap: 4px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border-soft);
-  border-radius: 16px;
-  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
-  box-shadow: var(--shadow-xs);
+  padding: 18px 18px;
+  border: 1px solid rgba(143, 163, 185, 0.18);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.84) 0%, rgba(244, 248, 252, 0.96) 100%);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.periodSummary::after {
+  content: "";
+  position: absolute;
+  top: -54px;
+  right: -34px;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(29, 99, 198, 0.14) 0%, transparent 72%);
 }
 
 .periodSummaryLabel {
@@ -98,9 +111,9 @@
   gap: 8px;
   min-height: var(--field-height);
   padding: 0 16px;
-  border: 1px solid var(--color-border);
+  border: 1px solid rgba(143, 163, 185, 0.24);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(245, 248, 252, 0.96) 100%);
   color: var(--color-text);
   font-size: 13px;
   font-weight: 700;
@@ -122,54 +135,90 @@
 
 .kpiGrid {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .kpiTile {
-  padding: 18px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-soft);
-  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
-  box-shadow: var(--shadow-xs);
+  position: relative;
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid rgba(143, 163, 185, 0.18);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(247, 250, 253, 0.98) 58%, rgba(239, 245, 251, 0.96) 100%);
+  box-shadow: 0 18px 40px rgba(14, 30, 49, 0.08);
+  overflow: hidden;
+}
+
+.kpiTile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.34) 0%, transparent 52%);
+  pointer-events: none;
+}
+
+.kpiTile::after {
+  content: "";
+  position: absolute;
+  top: -72px;
+  right: -58px;
+  width: 164px;
+  height: 164px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--kpi-glow) 0%, transparent 72%);
 }
 
 .kpiLabel {
-  font-size: 12px;
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
   color: var(--color-text-muted);
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .kpiValue {
+  position: relative;
+  z-index: 1;
   margin-top: 12px;
-  font-size: 28px;
+  font-size: clamp(30px, 3vw, 36px);
   line-height: 1.05;
   font-weight: 800;
   color: var(--color-text);
 }
 
 .kpiDelta {
-  margin-top: 8px;
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(19, 38, 59, 0.06);
   font-size: 12px;
   line-height: 1.5;
   color: var(--color-text-muted);
 }
 
 .toneBlue {
-  box-shadow: inset 4px 0 0 #2274e5;
+  --kpi-glow: rgba(34, 116, 229, 0.2);
+  box-shadow: inset 4px 0 0 #2274e5, 0 18px 40px rgba(14, 30, 49, 0.08);
 }
 
 .toneGreen {
-  box-shadow: inset 4px 0 0 #12a05e;
+  --kpi-glow: rgba(18, 160, 94, 0.18);
+  box-shadow: inset 4px 0 0 #12a05e, 0 18px 40px rgba(14, 30, 49, 0.08);
 }
 
 .toneOrange {
-  box-shadow: inset 4px 0 0 #c4811f;
+  --kpi-glow: rgba(196, 129, 31, 0.18);
+  box-shadow: inset 4px 0 0 #c4811f, 0 18px 40px rgba(14, 30, 49, 0.08);
 }
 
 .toneRed {
-  box-shadow: inset 4px 0 0 #c8404f;
+  --kpi-glow: rgba(200, 64, 79, 0.18);
+  box-shadow: inset 4px 0 0 #c8404f, 0 18px 40px rgba(14, 30, 49, 0.08);
 }
 
 .contentGrid {
@@ -188,19 +237,31 @@
 
 .analyticsGrid {
   display: grid;
-  gap: 18px;
+  gap: 20px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
 }
 
 .analyticsPanel {
-  border: 1px solid var(--color-border-soft);
-  border-radius: 16px;
-  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
-  box-shadow: var(--shadow-xs);
-  padding: 18px;
+  position: relative;
+  border: 1px solid rgba(143, 163, 185, 0.18);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(246, 249, 253, 0.96) 100%);
+  box-shadow: 0 18px 40px rgba(14, 30, 49, 0.07);
+  padding: 20px;
   display: grid;
   gap: 14px;
+  overflow: hidden;
+}
+
+.analyticsPanel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 24px;
+  right: 24px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.92) 50%, transparent 100%);
 }
 
 .analyticsHeader {
@@ -243,13 +304,26 @@
 }
 
 .listItem {
+  position: relative;
   display: grid;
   gap: 6px;
-  border: 1px solid var(--color-border-soft);
-  border-radius: 16px;
-  padding: 14px;
-  background: var(--color-surface-subtle);
+  border: 1px solid rgba(143, 163, 185, 0.18);
+  border-radius: 20px;
+  padding: 16px 18px;
+  background: linear-gradient(180deg, rgba(248, 250, 253, 0.94) 0%, rgba(255, 255, 255, 0.96) 100%);
   box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.listItem::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+  width: 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(29, 99, 198, 0.24) 0%, rgba(213, 164, 68, 0.48) 100%);
 }
 
 .listItemLink {
@@ -300,13 +374,13 @@
 .chartLoading {
   width: 100%;
   height: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
+  border: 1px solid rgba(143, 163, 185, 0.18);
+  border-radius: 20px;
   display: grid;
   place-items: center;
   color: var(--color-text-muted);
   font-size: 13px;
-  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
+  background: linear-gradient(180deg, rgba(251, 252, 254, 0.94) 0%, rgba(244, 248, 252, 0.96) 100%);
 }
 
 @media (max-width: 1200px) {

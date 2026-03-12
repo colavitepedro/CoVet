@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Menu } from "lucide-react";
+import { LoaderCircle, Menu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CoVetMark } from "@/components/brand/covet-logo";
@@ -128,7 +128,7 @@ export function AppShellFrame({
                       </option>
                     ))}
                   </select>
-                  {switchingClinic ? <span className={styles.spin}>⟳</span> : null}
+                  {switchingClinic ? <LoaderCircle size={15} className={styles.spin} /> : null}
                 </span>
               </label>
             ) : null}
