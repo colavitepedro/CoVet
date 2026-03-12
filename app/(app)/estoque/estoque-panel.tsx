@@ -43,6 +43,11 @@ interface EstoquePanelProps {
   clinicName: string;
   currentUserId: string;
   canManageStock: boolean;
+  initialData: {
+    items: CatalogItemRow[];
+    movements: StockMovementRow[];
+    errorMessage: string | null;
+  };
 }
 
 function firstRelationItem<T>(value: SupabaseRelation<T>) {
@@ -84,13 +89,19 @@ function formatCurrency(value: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 }
 
-export function EstoquePanel({ clinicId, clinicName, currentUserId, canManageStock }: EstoquePanelProps) {
+export function EstoquePanel({
+  clinicId,
+  clinicName,
+  currentUserId,
+  canManageStock,
+  initialData
+}: EstoquePanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-  const [items, setItems] = useState<CatalogItemRow[]>([]);
-  const [movements, setMovements] = useState<StockMovementRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<CatalogItemRow[]>(initialData.items);
+  const [movements, setMovements] = useState<StockMovementRow[]>(initialData.movements);
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialData.errorMessage);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [movementFilter, setMovementFilter] = useState("all");
@@ -101,6 +112,15 @@ export function EstoquePanel({ clinicId, clinicName, currentUserId, canManageSto
   const [reason, setReason] = useState("");
   const [referenceType, setReferenceType] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  function resetMovementForm() {
+    setSelectedItemId("");
+    setMovementType("in");
+    setQuantity("1");
+    setUnitCost("");
+    setReason("");
+    setReferenceType("");
+  }
 
   const loadData = useCallback(async (showRefreshState: boolean) => {
     if (!supabase) {
@@ -146,8 +166,21 @@ export function EstoquePanel({ clinicId, clinicName, currentUserId, canManageSto
   }, [clinicId, supabase]);
 
   useEffect(() => {
-    void loadData(false);
-  }, [loadData]);
+    setItems(initialData.items);
+    setMovements(initialData.movements);
+    setLoading(false);
+    setRefreshing(false);
+    setErrorMessage(initialData.errorMessage);
+    setFeedbackMessage(null);
+  }, [initialData.errorMessage, initialData.items, initialData.movements]);
+
+  useEffect(() => {
+    resetMovementForm();
+    setSearchTerm("");
+    setMovementFilter("all");
+    setErrorMessage(initialData.errorMessage);
+    setFeedbackMessage(null);
+  }, [clinicId, initialData.errorMessage]);
 
   const filteredItems = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();

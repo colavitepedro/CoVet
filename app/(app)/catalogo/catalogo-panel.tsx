@@ -107,6 +107,14 @@ interface CatalogoPanelProps {
   canManageLoyalty: boolean;
   canManageStock: boolean;
   canReadStock: boolean;
+  initialData: {
+    catalogItems: CatalogItemRow[];
+    packages: PackageRow[];
+    packageItems: PackageItemRow[];
+    loyaltyRules: LoyaltyRuleRow[];
+    loyaltyRewards: LoyaltyRewardRow[];
+    errorMessage: string | null;
+  };
 }
 
 function toNumber(value: number | string | null | undefined) {
@@ -192,24 +200,25 @@ export function CatalogoPanel({
   canManagePackages,
   canManageLoyalty,
   canManageStock,
-  canReadStock
+  canReadStock,
+  initialData
 }: CatalogoPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [tab, setTab] = useState<TabKey>("catalogo");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialData.errorMessage);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [processingCatalogId, setProcessingCatalogId] = useState<string | null>(null);
   const [processingPackageId, setProcessingPackageId] = useState<string | null>(null);
   const [processingRewardId, setProcessingRewardId] = useState<string | null>(null);
   const [processingLoyaltyRuleId, setProcessingLoyaltyRuleId] = useState<string | null>(null);
 
-  const [catalogItems, setCatalogItems] = useState<CatalogItemRow[]>([]);
-  const [packages, setPackages] = useState<PackageRow[]>([]);
-  const [packageItems, setPackageItems] = useState<PackageItemRow[]>([]);
-  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>([]);
-  const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyRewardRow[]>([]);
+  const [catalogItems, setCatalogItems] = useState<CatalogItemRow[]>(initialData.catalogItems);
+  const [packages, setPackages] = useState<PackageRow[]>(initialData.packages);
+  const [packageItems, setPackageItems] = useState<PackageItemRow[]>(initialData.packageItems);
+  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>(initialData.loyaltyRules);
+  const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyRewardRow[]>(initialData.loyaltyRewards);
 
   const [itemName, setItemName] = useState("");
   const [itemKind, setItemKind] = useState<CatalogKind>("product");
@@ -379,8 +388,51 @@ export function CatalogoPanel({
   );
 
   useEffect(() => {
-    void loadData(false);
-  }, [loadData]);
+    setCatalogItems(initialData.catalogItems);
+    setPackages(initialData.packages);
+    setPackageItems(initialData.packageItems);
+    setLoyaltyRules(initialData.loyaltyRules);
+    setLoyaltyRewards(initialData.loyaltyRewards);
+    setLoading(false);
+    setRefreshing(false);
+    setErrorMessage(initialData.errorMessage);
+    setSuccessMessage(null);
+  }, [
+    initialData.catalogItems,
+    initialData.errorMessage,
+    initialData.loyaltyRewards,
+    initialData.loyaltyRules,
+    initialData.packageItems,
+    initialData.packages
+  ]);
+
+  useEffect(() => {
+    setTab("catalogo");
+    resetCatalogForm();
+    resetPackageForm();
+    resetPackageItemForm(false);
+    setEditingLoyaltyRuleId(null);
+    setRuleName("");
+    setRulePointsFactor("1");
+    setRulePackageMultiplier("1.2");
+    setRuleRedeemPercentCap("20");
+    setRuleRedeemValuePerPoint("0.01");
+    setRuleExpirationDays("365");
+    setRuleIsActive(true);
+    setRuleIsDefault(initialData.loyaltyRules.length === 0);
+    setSelectedLoyaltyCustomerId("");
+    setSelectedLoyaltyCustomerLabel("");
+    setManualPointsAmount("");
+    setManualPointsReason("");
+    setSelectedCustomerLoyalty(null);
+    setLoadingSelectedCustomerLoyalty(false);
+    setErrorMessage(initialData.errorMessage);
+    setSuccessMessage(null);
+    setProcessingCatalogId(null);
+    setProcessingPackageId(null);
+    setProcessingRewardId(null);
+    setProcessingLoyaltyRuleId(null);
+  }, [clinicId, initialData.errorMessage, initialData.loyaltyRules.length]);
 
   useEffect(() => {
     if (editingLoyaltyRuleId) return;

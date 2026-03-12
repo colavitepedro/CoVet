@@ -48,6 +48,11 @@ interface PetsPanelProps {
   currentUserId: string;
   canReadCustomers: boolean;
   canWritePets: boolean;
+  initialData: {
+    customers: CustomerRow[];
+    pets: PetRow[];
+    errorMessage: string | null;
+  };
 }
 
 function formatDate(value: string | null) {
@@ -70,18 +75,19 @@ export function PetsPanel({
   clinicName,
   currentUserId,
   canReadCustomers,
-  canWritePets
+  canWritePets,
+  initialData
 }: PetsPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-  const [customers, setCustomers] = useState<CustomerRow[]>([]);
-  const [pets, setPets] = useState<PetRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [customers, setCustomers] = useState<CustomerRow[]>(initialData.customers);
+  const [pets, setPets] = useState<PetRow[]>(initialData.pets);
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [processingPetId, setProcessingPetId] = useState<string | null>(null);
   const [submittingPet, setSubmittingPet] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialData.errorMessage);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   const [petCustomerId, setPetCustomerId] = useState("");
@@ -174,8 +180,22 @@ export function PetsPanel({
   );
 
   useEffect(() => {
-    void loadData(false);
-  }, [loadData]);
+    setCustomers(initialData.customers);
+    setPets(initialData.pets);
+    setLoading(false);
+    setRefreshing(false);
+    setErrorMessage(initialData.errorMessage);
+    setFeedbackMessage(null);
+  }, [initialData.customers, initialData.errorMessage, initialData.pets]);
+
+  useEffect(() => {
+    resetPetForm();
+    setSearchTerm("");
+    setStatusFilter("todos");
+    setProcessingPetId(null);
+    setErrorMessage(initialData.errorMessage);
+    setFeedbackMessage(null);
+  }, [clinicId, initialData.errorMessage]);
 
   const customerMap = useMemo(
     () => new Map(customers.map((customer) => [customer.id, customer.full_name])),

@@ -3118,13 +3118,13 @@ export function AgendaPanel({
         {deleteAppointment ? (
           <div className={styles.deleteConfirm}>
             <p className={styles.deleteConfirmNotice}>
-              Esta aÃ§Ã£o remove o registro definitivamente e nÃ£o pode ser desfeita.
+              Esta ação remove o registro definitivamente e não pode ser desfeita.
             </p>
             <div className={styles.deleteConfirmMeta}>
-              <strong>{deleteAppointment.pets?.name ?? "Pet nÃ£o informado"}</strong>
-              <p>{deleteAppointment.customers?.full_name ?? "Tutor nÃ£o informado"}</p>
+              <strong>{deleteAppointment.pets?.name ?? "Pet não informado"}</strong>
+              <p>{deleteAppointment.customers?.full_name ?? "Tutor não informado"}</p>
               <p>
-                {toDateTimeLabel(deleteAppointment.scheduled_start)} atÃ©{" "}
+                {toDateTimeLabel(deleteAppointment.scheduled_start)} até{" "}
                 {toTimeLabel(deleteAppointment.scheduled_end)}
               </p>
               <p>{typeLabel(deleteAppointment.appointment_type)}</p>

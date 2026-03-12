@@ -13,6 +13,7 @@
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
+  touch-action: manipulation;
   box-shadow: var(--shadow-xs);
   transition:
     background-color var(--transition-base),
@@ -324,15 +325,23 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
+  flex-wrap: wrap;
   padding: 18px 20px 16px;
   border-bottom: 1px solid var(--color-border-soft);
   background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
+}
+
+.ui-card-header > * {
+  min-width: 0;
 }
 
 .ui-card-header-actions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  justify-content: flex-end;
 }
 
 .ui-card-toggle {
@@ -351,6 +360,7 @@
   font-weight: 800;
   line-height: 1.2;
   color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 
 .ui-card-description {
@@ -359,6 +369,7 @@
   line-height: 1.5;
   color: var(--color-text-muted);
   max-width: 72ch;
+  overflow-wrap: anywhere;
 }
 
 .ui-card-body {
@@ -415,6 +426,14 @@
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface-alt);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ui-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .ui-tab {
@@ -426,6 +445,8 @@
   font-weight: 700;
   color: var(--color-text-muted);
   cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
   transition:
     background-color var(--transition-base),
     color var(--transition-base),
@@ -444,6 +465,8 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-xs);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable both-edges;
 }
 
 .ui-table {
@@ -502,6 +525,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
+  flex-wrap: wrap;
   padding: 12px 14px;
   border-top: 1px solid var(--color-border-soft);
   font-size: 12px;
@@ -513,6 +537,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .ui-dropdown {
@@ -789,6 +814,15 @@
 }
 
 @media (max-width: 760px) {
+  .ui-card-header {
+    flex-direction: column;
+  }
+
+  .ui-card-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .ui-modal-overlay {
     padding: 12px;
     place-items: start center;

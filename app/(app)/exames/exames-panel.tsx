@@ -48,6 +48,10 @@ interface ExamesPanelProps {
   canWriteExams: boolean;
   canReadCustomers: boolean;
   canReadPets: boolean;
+  initialData: {
+    exams: ExamRow[];
+    errorMessage: string | null;
+  };
 }
 
 function todayDate() {
@@ -89,14 +93,15 @@ export function ExamesPanel({
   currentUserId,
   canWriteExams,
   canReadCustomers,
-  canReadPets
+  canReadPets,
+  initialData
 }: ExamesPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-  const [exams, setExams] = useState<ExamRow[]>([]);
-    const [loading, setLoading] = useState(true);
+  const [exams, setExams] = useState<ExamRow[]>(initialData.exams);
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [processingExamId, setProcessingExamId] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialData.errorMessage);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
@@ -111,6 +116,19 @@ export function ExamesPanel({
   const [examRequestedDate, setExamRequestedDate] = useState(todayDate());
   const [examDueDate, setExamDueDate] = useState("");
   const [examNotes, setExamNotes] = useState("");
+
+  function resetExamForm() {
+    setExamCustomerId("");
+    setExamCustomerLabel("");
+    setExamPetId("");
+    setExamPetLabel("");
+    setExamName("");
+    setExamCategory("");
+    setExamLaboratory("");
+    setExamRequestedDate(todayDate());
+    setExamDueDate("");
+    setExamNotes("");
+  }
 
   const loadData = useCallback(
     async (showRefreshState: boolean) => {
@@ -151,8 +169,21 @@ export function ExamesPanel({
   );
 
   useEffect(() => {
-    void loadData(false);
-  }, [loadData]);
+    setExams(initialData.exams);
+    setLoading(false);
+    setRefreshing(false);
+    setErrorMessage(initialData.errorMessage);
+    setSuccessMessage(null);
+  }, [initialData.errorMessage, initialData.exams]);
+
+  useEffect(() => {
+    resetExamForm();
+    setSearchTerm("");
+    setStatusFilter("todos");
+    setProcessingExamId(null);
+    setErrorMessage(initialData.errorMessage);
+    setSuccessMessage(null);
+  }, [clinicId, initialData.errorMessage]);
   const loadCustomerOptions = useCallback(
     async (term: string) => {
       if (!supabase || !canReadCustomers) return [];
@@ -243,16 +274,7 @@ export function ExamesPanel({
       return;
     }
 
-    setExamCustomerId("");
-    setExamCustomerLabel("");
-    setExamPetId("");
-    setExamPetLabel("");
-    setExamName("");
-    setExamCategory("");
-    setExamLaboratory("");
-    setExamRequestedDate(todayDate());
-    setExamDueDate("");
-    setExamNotes("");
+    resetExamForm();
     setSuccessMessage("Exame cadastrado com sucesso.");
     await loadData(true);
   }

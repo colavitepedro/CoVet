@@ -46,6 +46,10 @@ interface VacinasPanelProps {
   canWriteVaccines: boolean;
   canReadCustomers: boolean;
   canReadPets: boolean;
+  initialData: {
+    vaccinations: VaccinationRow[];
+    errorMessage: string | null;
+  };
 }
 
 function todayDate() {
@@ -85,14 +89,15 @@ export function VacinasPanel({
   currentUserId,
   canWriteVaccines,
   canReadCustomers,
-  canReadPets
+  canReadPets,
+  initialData
 }: VacinasPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-  const [vaccinations, setVaccinations] = useState<VaccinationRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [vaccinations, setVaccinations] = useState<VaccinationRow[]>(initialData.vaccinations);
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [processingVaccinationId, setProcessingVaccinationId] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialData.errorMessage);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
@@ -109,6 +114,21 @@ export function VacinasPanel({
   const [batchNumber, setBatchNumber] = useState("");
   const [manufacturer, setManufacturer] = useState("");
   const [notes, setNotes] = useState("");
+
+  function resetVaccinationForm() {
+    setCustomerId("");
+    setCustomerLabel("");
+    setPetId("");
+    setPetLabel("");
+    setVaccineName("");
+    setDose("");
+    setApplicationDate("");
+    setNextDueDate("");
+    setVaccineStatus("scheduled");
+    setBatchNumber("");
+    setManufacturer("");
+    setNotes("");
+  }
 
   const loadData = useCallback(
     async (showRefreshState: boolean) => {
@@ -149,8 +169,21 @@ export function VacinasPanel({
   );
 
   useEffect(() => {
-    void loadData(false);
-  }, [loadData]);
+    setVaccinations(initialData.vaccinations);
+    setLoading(false);
+    setRefreshing(false);
+    setErrorMessage(initialData.errorMessage);
+    setSuccessMessage(null);
+  }, [initialData.errorMessage, initialData.vaccinations]);
+
+  useEffect(() => {
+    resetVaccinationForm();
+    setSearchTerm("");
+    setStatusFilter("todos");
+    setProcessingVaccinationId(null);
+    setErrorMessage(initialData.errorMessage);
+    setSuccessMessage(null);
+  }, [clinicId, initialData.errorMessage]);
 
   const loadCustomerOptions = useCallback(
     async (term: string) => {
