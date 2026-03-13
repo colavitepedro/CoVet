@@ -50,6 +50,7 @@ export function AppShellFrame({
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [switchingClinic, setSwitchingClinic] = useState(false);
   const isMobileShell = useViewportMatch(980);
+  const shouldRenderSidebar = !isMobileShell || mobileOpen;
 
   useBodyScrollLock(mobileOpen || mobileSearchOpen);
 
@@ -66,7 +67,7 @@ export function AppShellFrame({
         delete link.dataset.active;
       }
     });
-  }, [pathname]);
+  }, [isMobileShell, mobileOpen, pathname]);
 
   async function handleClinicChange(nextClinicId: string) {
     if (!nextClinicId || nextClinicId === activeClinicId) return;
@@ -164,7 +165,7 @@ export function AppShellFrame({
           <span className={styles.rolePill}>{roleName}</span>
         </div>
 
-        <div className={styles.topbarCenterDesktop}>{topbarCenter}</div>
+        {!isMobileShell ? <div className={styles.topbarCenterDesktop}>{topbarCenter}</div> : null}
 
         {isMobileShell ? (
           <button
@@ -202,16 +203,18 @@ export function AppShellFrame({
         />
       ) : null}
 
-      <aside
-        ref={sidebarRef}
-        className={cn(
-          styles.sidebar,
-          collapsed && styles.sidebarCollapsed,
-          mobileOpen && styles.sidebarOpenMobile
-        )}
-      >
-        {sidebar}
-      </aside>
+      {shouldRenderSidebar ? (
+        <aside
+          ref={sidebarRef}
+          className={cn(
+            styles.sidebar,
+            collapsed && styles.sidebarCollapsed,
+            mobileOpen && styles.sidebarOpenMobile
+          )}
+        >
+          {sidebar}
+        </aside>
+      ) : null}
 
       <main className={cn(styles.main, collapsed && styles.mainCollapsed)}>
         <div className={styles.mainInner}>{children}</div>

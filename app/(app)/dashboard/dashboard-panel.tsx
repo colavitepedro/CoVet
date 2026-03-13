@@ -227,12 +227,45 @@ export function DashboardPanel({
     message: string;
   } | null>(null);
   const isMobile = useViewportMatch(760);
+  const [analyticsReady, setAnalyticsReady] = useState(false);
 
   useEffect(() => {
     setPeriod(initialPeriod);
     setCustomStartInput(initialData.activeRange.startInput);
     setCustomEndInput(initialData.activeRange.endInput);
   }, [initialData.activeRange.endInput, initialData.activeRange.startInput, initialPeriod]);
+
+  useEffect(() => {
+    if (!isMobile) {
+      setAnalyticsReady(true);
+      return;
+    }
+
+    if (analyticsReady || typeof window === "undefined") {
+      return;
+    }
+
+    let idleHandle: number | null = null;
+    let timeoutHandle: number | null = null;
+
+    const activateCharts = () => setAnalyticsReady(true);
+
+    if (typeof window.requestIdleCallback === "function") {
+      idleHandle = window.requestIdleCallback(activateCharts, { timeout: 250 });
+    } else {
+      timeoutHandle = window.setTimeout(activateCharts, 180);
+    }
+
+    return () => {
+      if (idleHandle !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleHandle);
+      }
+
+      if (timeoutHandle !== null) {
+        window.clearTimeout(timeoutHandle);
+      }
+    };
+  }, [analyticsReady, isMobile]);
 
   const customRangeError = useMemo(() => {
     const start = customStartInput ? new Date(`${customStartInput}T00:00:00`) : null;
@@ -754,7 +787,18 @@ export function DashboardPanel({
             actions={<Tabs value={analyticsTab} onChange={(value) => setAnalyticsTab(value as AnalyticsTab)} options={[{ value: "operacao", label: "Operação" }, { value: "comercial", label: "Comercial" }]} />}
           />
           <CardBody>
-            {analyticsTab === "operacao" ? (
+            {!analyticsReady ? (
+              <div className={styles.analyticsGrid}>
+                <article className={styles.analyticsPanel}>
+                  <div className={styles.analyticsHeader}>
+                    <p className={styles.analyticsEyebrow}>Resumo visual</p>
+                    <h3 className={styles.analyticsTitle}>Preparando gráficos</h3>
+                    <p className={styles.analyticsText}>Os indicadores entram logo após a primeira renderização da tela.</p>
+                  </div>
+                  <div className={styles.chartLoading}>Carregando gráficos...</div>
+                </article>
+              </div>
+            ) : analyticsTab === "operacao" ? (
               <div className={styles.analyticsGrid}>
                 <article className={styles.analyticsPanel}>
                   <div className={styles.analyticsHeader}>
