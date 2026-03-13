@@ -7,7 +7,7 @@ interface TooltipProps {
 
 export function Tooltip({ content, children }: TooltipProps) {
   return (
-    <span className="ui-tooltip-wrap">
+    <span className="ui-tooltip-wrap" title={content}>
       {children}
       <span role="tooltip" className="ui-tooltip-bubble">
         {content}

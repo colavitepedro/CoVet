@@ -666,6 +666,23 @@
     align-items: stretch;
   }
 
+  .toolbarLeft,
+  .toolbarRight {
+    width: 100%;
+  }
+
+  .toolbarLeft :global(.ui-tabs) {
+    width: 100%;
+  }
+
+  .toolbarRight > * {
+    flex: 1 1 calc(50% - 8px);
+  }
+
+  .exportStamp {
+    justify-content: center;
+  }
+
   .toolbarRight {
     justify-content: flex-start;
   }

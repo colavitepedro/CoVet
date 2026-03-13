@@ -582,6 +582,24 @@
     align-items: stretch;
   }
 
+  .toolbarLeft,
+  .toolbarRight,
+  .viewModeBadge {
+    width: 100%;
+  }
+
+  .toolbarLeft :global(.ui-tabs) {
+    width: 100%;
+  }
+
+  .toolbarRight > * {
+    flex: 1 1 100%;
+  }
+
+  .viewModeBadge {
+    justify-content: center;
+  }
+
   .mobileFilterSummary button {
     width: 100%;
   }

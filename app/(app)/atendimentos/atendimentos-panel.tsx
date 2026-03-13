@@ -1139,7 +1139,7 @@ export function AtendimentosPanel({
             label="Buscar"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Tutor, pet, observaÃ§Ã£o ou motivo"
+            placeholder="Tutor, pet, observação ou motivo"
           />
           <Select
             id="appointments-status-mobile"
@@ -1251,7 +1251,7 @@ export function AtendimentosPanel({
                           render: (row) => (
                             <div className={styles.entityCell}>
                               <strong>{toDateTimeLabel(row.scheduled_start)}</strong>
-                              <span>atÃ© {toDateTimeLabel(row.scheduled_end)}</span>
+                              <span>até {toDateTimeLabel(row.scheduled_end)}</span>
                             </div>
                           )
                         },
@@ -1260,8 +1260,8 @@ export function AtendimentosPanel({
                           render: (row) => row.typeName
                         },
                         {
-                          label: "ObservaÃ§Ãµes",
-                          render: (row) => row.displayNotes ?? "Sem observaÃ§Ã£o",
+                          label: "Observações",
+                          render: (row) => row.displayNotes ?? "Sem observação",
                           hideIfEmpty: false
                         }
                       ],
