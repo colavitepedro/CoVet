@@ -79,6 +79,18 @@
   margin-bottom: var(--form-table-gap);
 }
 
+.mobileFilterSummary {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.mobileFilterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .formGrid {
   display: grid;
   gap: 12px;
@@ -483,6 +495,10 @@
   .itemPreview {
     width: 100%;
     min-width: 0;
+  }
+
+  .mobileFilterSummary button {
+    width: 100%;
   }
 }
 

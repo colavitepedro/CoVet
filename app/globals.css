@@ -87,6 +87,10 @@ body {
   scrollbar-gutter: stable both-edges;
 }
 
+body[data-ui-scroll-lock-count] {
+  overflow: hidden;
+}
+
 h1,
 h2,
 h3,

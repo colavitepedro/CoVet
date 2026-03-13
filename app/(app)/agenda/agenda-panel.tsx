@@ -25,7 +25,9 @@ import {
   CardBody,
   CardHeader,
   DataTable,
+  Drawer,
   Input,
+  MobilePageActions,
   Modal,
   Select,
   Tabs,
@@ -77,6 +79,7 @@ import {
 import { buildCsvContent, buildIcsCalendar } from "@/lib/schedule-export";
 import { isMissingColumnError } from "@/lib/supabase-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { useViewportMatch } from "@/lib/use-viewport-match";
 import styles from "./agenda.module.css";
 
 type AppointmentStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
@@ -556,7 +559,7 @@ function addDays(baseDate: Date, days: number) {
 
 function shortProfessional(value: string | null) {
   if (!value) return "Não atribuído";
-  return `Prof. ${value.slice(0, 8)}`;
+  return "Profissional da clínica";
 }
 
 function downloadTextFile(filename: string, content: string, type: string) {
@@ -700,6 +703,8 @@ export function AgendaPanel({
   const [professionalFilter, setProfessionalFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState(moduleConfig.fixedType ?? "all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const isMobile = useViewportMatch(760);
   const [createOpen, setCreateOpen] = useState(false);
   const [customerId, setCustomerId] = useState("");
   const [customerLabel, setCustomerLabel] = useState("");
@@ -821,6 +826,15 @@ export function AgendaPanel({
   useEffect(() => {
     void loadData(false);
   }, [loadData]);
+
+  useEffect(() => {
+    if (isMobile) {
+      setViewMode("list");
+      return;
+    }
+
+    setFiltersOpen(false);
+  }, [isMobile]);
 
   useEffect(() => {
     cacheRef.current = null;
@@ -2330,6 +2344,30 @@ export function AgendaPanel({
         }
       />
 
+      <MobilePageActions
+        primaryAction={
+          <Button
+            type="button"
+            onClick={() =>
+              openCreateModal({
+                dateKey: dateFilter === "specific" ? selectedDate : initialSelectedDate
+              })
+            }
+            disabled={!canWriteAgenda}
+          >
+            <Plus size={15} /> {moduleConfig.createButtonLabel}
+          </Button>
+        }
+        secondaryActions={[
+          <Button key="refresh" type="button" variant="secondary" onClick={() => void loadData(true)} disabled={loading || refreshing}>
+            <RefreshCw size={15} className={refreshing ? styles.spin : undefined} /> Atualizar
+          </Button>,
+          <Button key="filters" type="button" variant="secondary" onClick={() => setFiltersOpen(true)}>
+            Filtros
+          </Button>
+        ]}
+      />
+
       {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
       {successMessage ? <p className={styles.success}>{successMessage}</p> : null}
 
@@ -2365,7 +2403,24 @@ export function AgendaPanel({
           }
         />
         <CardBody>
-          <div className={styles.filtersGrid}>
+          {isMobile ? (
+            <div className={styles.mobileFilterSummary}>
+              <div className={styles.mobileFilterChips}>
+                {searchTerm.trim() ? <Badge variant="gray">{`Busca: ${searchTerm.trim()}`}</Badge> : null}
+                <Badge variant="gray">{periodLabel}</Badge>
+                {statusFilter !== "all" ? (
+                  <Badge variant="gray">{statusLabel(statusFilter as AppointmentStatus, moduleConfig.variant)}</Badge>
+                ) : null}
+                {!moduleConfig.hideTypeFilter && typeFilter !== "all" ? (
+                  <Badge variant="gray">{typeLabel(typeFilter as AppointmentType)}</Badge>
+                ) : null}
+              </div>
+              <Button type="button" variant="secondary" onClick={() => setFiltersOpen(true)}>
+                Abrir filtros
+              </Button>
+            </div>
+          ) : null}
+          {!isMobile ? <div className={styles.filtersGrid}>
             <Input
               id="agenda-search"
               label="Buscar"
@@ -2448,7 +2503,7 @@ export function AgendaPanel({
                 { value: "cancelled", label: "Cancelado" }
               ]}
             />
-          </div>
+          </div> : null}
 
           <div className={styles.toolbar}>
             <div className={styles.toolbarLeft}>
@@ -2491,6 +2546,118 @@ export function AgendaPanel({
         </CardBody>
       </Card>
 
+      <Drawer
+        open={filtersOpen}
+        title="Filtros"
+        subtitle={`Escopo atual: ${periodLabel}`}
+        onClose={() => setFiltersOpen(false)}
+        mobilePresentation="sheet"
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setFiltersOpen(false)}>
+              Fechar
+            </Button>
+            {hasActiveFilters ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  clearFilters();
+                  setFiltersOpen(false);
+                }}
+              >
+                Limpar filtros
+              </Button>
+            ) : null}
+          </>
+        }
+      >
+        <div className={styles.mobileDrawerStack}>
+          <Input
+            id="agenda-search-mobile"
+            label="Buscar"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder={moduleConfig.searchPlaceholder}
+          />
+          <Select
+            id="agenda-date-mobile"
+            label="Período"
+            value={dateFilter}
+            onChange={(event) => setDateFilter(event.target.value as DateFilter)}
+            options={[
+              { value: "today", label: "Hoje" },
+              { value: "tomorrow", label: "Amanhã" },
+              { value: "week", label: "Próximos 7 dias" },
+              { value: "month", label: "Este mês" },
+              { value: "specific", label: "Data específica" },
+              { value: "all", label: "Todos" }
+            ]}
+          />
+          <Input
+            id="agenda-date-specific-mobile"
+            label="Data focada"
+            type="date"
+            value={selectedDate}
+            onChange={(event) => {
+              setSelectedDate(event.target.value);
+              setDateFilter("specific");
+            }}
+          />
+          {moduleConfig.hideQueueFilter ? null : (
+            <Select
+              id="agenda-queue-mobile"
+              label="Fila"
+              value={queueFilter}
+              onChange={(event) => setQueueFilter(event.target.value)}
+              options={queueOptions.map((option) => ({
+                value: option,
+                label: option === "all" ? "Todas" : option
+              }))}
+            />
+          )}
+          <Select
+            id="agenda-professional-mobile"
+            label="Profissional"
+            value={professionalFilter}
+            onChange={(event) => setProfessionalFilter(event.target.value)}
+            options={professionalOptions.map((option) => ({
+              value: option,
+              label: option === "all" ? "Todos" : option
+            }))}
+          />
+          {moduleConfig.hideTypeFilter ? null : (
+            <Select
+              id="agenda-type-mobile"
+              label="Tipo"
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+              options={[
+                { value: "all", label: "Todos" },
+                { value: "consultation", label: "Consulta" },
+                { value: "vaccine", label: "Vacina" },
+                { value: "exam", label: "Exame" },
+                { value: "surgery", label: "Cirurgia" },
+                { value: "grooming", label: "Banho e Tosa" }
+              ]}
+            />
+          )}
+          <Select
+            id="agenda-status-mobile"
+            label="Status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            options={[
+              { value: "all", label: "Todos" },
+              { value: "scheduled", label: statusLabel("scheduled", moduleConfig.variant) },
+              { value: "in_progress", label: statusLabel("in_progress", moduleConfig.variant) },
+              { value: "completed", label: statusLabel("completed", moduleConfig.variant) },
+              { value: "cancelled", label: "Cancelado" }
+            ]}
+          />
+        </div>
+      </Drawer>
+
       {!appointmentsCollapsed && viewMode === "board" ? (
         <section className={styles.board}>
           {groupedByQueue.map((column) => (
@@ -2518,6 +2685,41 @@ export function AgendaPanel({
               data={filteredAppointments}
               totalLabel={moduleConfig.listTotalLabel(filteredAppointments.length)}
               emptyMessage={loading ? moduleConfig.loadingListMessage : moduleConfig.emptyListMessage}
+              mobileLayout={{
+                title: (row) => row.petName,
+                subtitle: (row) => row.customerName,
+                badges: (row) => (
+                  <Badge variant={statusVariant(row.status)}>
+                    {statusLabel(row.status, moduleConfig.variant)}
+                  </Badge>
+                ),
+                fields: [
+                  {
+                    label: "Janela",
+                    render: (row) => (
+                      <div className={styles.entityCell}>
+                        <strong>{toDateTimeLabel(row.scheduled_start)}</strong>
+                        <span>até {toDateTimeLabel(row.scheduled_end)}</span>
+                      </div>
+                    )
+                  },
+                  {
+                    label: "Tipo / Fila",
+                    render: (row) => (
+                      <div className={styles.entityCell}>
+                        <strong>{row.typeName}</strong>
+                        <span>{row.queueName}</span>
+                      </div>
+                    )
+                  },
+                  {
+                    label: "Profissional",
+                    render: (row) => row.professionalName,
+                    hideIfEmpty: false
+                  }
+                ],
+                actions: (row) => <div className={styles.actionsInline}>{renderActions(row)}</div>
+              }}
               columns={[
                 {
                   key: "pet_id",
@@ -2617,6 +2819,8 @@ export function AgendaPanel({
       <Modal
         open={createOpen}
         title={moduleConfig.createModalTitle}
+        mobilePresentation="full-screen"
+        mobileFooterSticky
         onClose={() => setCreateOpen(false)}
         panelClassName={styles.createModalPanel}
         bodyClassName={styles.createModalBody}
@@ -3032,6 +3236,8 @@ export function AgendaPanel({
       <Modal
         open={Boolean(rescheduleAppointment)}
         title={moduleConfig.rescheduleTitle}
+        mobilePresentation="full-screen"
+        mobileFooterSticky
         onClose={() => setRescheduleId(null)}
         footer={
           <>
@@ -3069,6 +3275,8 @@ export function AgendaPanel({
       <Modal
         open={Boolean(cancelAppointment)}
         title={moduleConfig.cancelTitle}
+        mobilePresentation="full-screen"
+        mobileFooterSticky
         onClose={() => setCancelId(null)}
         footer={
           <>
@@ -3097,6 +3305,7 @@ export function AgendaPanel({
       <Modal
         open={Boolean(deleteAppointment)}
         title={moduleVariant === "grooming" ? "Apagar banho e tosa" : "Apagar agendamento"}
+        mobilePresentation="sheet"
         onClose={() => setDeleteId(null)}
         footer={
           <>

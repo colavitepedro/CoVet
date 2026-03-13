@@ -3,91 +3,28 @@
   gap: 18px;
 }
 
-.kpiGrid {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.controlsSection {
+  width: 100%;
 }
 
-.kpiCard {
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-md);
-  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
-  box-shadow: var(--shadow-xs);
-  padding: 18px;
-  display: grid;
-  gap: 10px;
-}
-
-.kpiLabel {
-  font-size: 12px;
-  color: var(--color-text-muted);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.kpiValue {
-  font-size: 24px;
-  line-height: 1.05;
-  font-weight: 800;
-  color: var(--color-text);
-}
-
-.formGrid {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.filtersGrid {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: var(--form-table-gap);
-}
-
-.formActions {
-  display: inline-flex;
+.headerActions,
+.formActions,
+.actionGroup,
+.detailHeaderActions,
+.detailActionBar {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-}
-
-.actionsInline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.clinicalForm {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: minmax(220px, 320px) 1fr;
-  margin-bottom: 12px;
-}
-
-.entityCell {
-  display: grid;
-  gap: 4px;
-}
-
-.entityCell span {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.muted {
-  font-size: 12px;
-  color: var(--color-text-muted);
 }
 
 .error,
 .success {
-  border-radius: 12px;
+  margin: 0;
   padding: 12px 14px;
+  border-radius: 14px;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .error {
@@ -102,6 +39,490 @@
   color: #0f7247;
 }
 
+.kpiGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.kpiCard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--color-border-soft);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.kpiIconWrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-soft);
+}
+
+.kpiContent {
+  display: grid;
+  gap: 6px;
+}
+
+.kpiLabel {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-soft);
+}
+
+.kpiValue {
+  margin: 0;
+  font-size: clamp(24px, 2vw, 30px);
+  line-height: 1.05;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.kpiHint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+}
+
+.toneBlue {
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+
+.toneOrange {
+  box-shadow: inset 3px 0 0 #d97706;
+}
+
+.toneGreen {
+  box-shadow: inset 3px 0 0 #059669;
+}
+
+.toneRed {
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.toolbarLeft,
+.toolbarRight,
+.noteTypeRow,
+.sectionHeaderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sectionHeaderRow {
+  justify-content: space-between;
+}
+
+.sectionHeaderRow h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.viewModeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-soft);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.workspaceGrid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.95fr);
+  align-items: start;
+}
+
+.board {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.column {
+  background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
+  border: 1px solid var(--color-border-soft);
+  border-radius: 16px;
+  min-height: 220px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  box-shadow: var(--shadow-xs);
+}
+
+.columnHeader {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-text-muted);
+}
+
+.columnBody {
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.boardCard {
+  border-radius: 14px;
+  border: 1px solid var(--color-border-soft);
+  padding: 12px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+  display: grid;
+  gap: 10px;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.boardCard:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.boardCard:focus-visible {
+  outline: none;
+  border-color: var(--color-border-strong);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 0 0 1px rgba(37, 99, 235, 0.18);
+}
+
+.boardCardActive {
+  border-color: var(--color-border-strong);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 0 0 1px rgba(37, 99, 235, 0.18);
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardEntity {
+  display: grid;
+  gap: 3px;
+}
+
+.cardEntity strong {
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+.cardEntity span,
+.cardMeta {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cardNote,
+.cardInfo {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.cardNote {
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+}
+
+.cardInfo {
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border-soft);
+  color: var(--color-text-muted);
+}
+
+.queuePanel,
+.detailPanel {
+  min-width: 0;
+}
+
+.panelBody,
+.detailBody {
+  display: grid;
+  gap: 16px;
+}
+
+.filtersGrid,
+.formGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.filtersGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.entityCell {
+  display: grid;
+  gap: 4px;
+}
+
+.entityCell strong {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.entityCell span {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.actionGroup {
+  justify-content: flex-end;
+}
+
+.emptyPanel {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.detailBody {
+  padding-top: 0;
+}
+
+.detailHeaderActions {
+  justify-content: flex-end;
+}
+
+.detailActionBar {
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.summaryGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.directionGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+.summaryCard,
+.detailSection,
+.timelineCard,
+.directionCard {
+  border: 1px solid var(--color-border-soft);
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.summaryCard {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.summaryLabel {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-soft);
+}
+
+.summaryCard strong {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.summaryCard p,
+.notePanel p,
+.inlineAlert p,
+.timelineCard p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--color-text-muted);
+}
+
+.panelStack {
+  display: grid;
+  gap: 14px;
+}
+
+.directionCard {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.directionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.detailSection {
+  padding: 16px;
+  display: grid;
+  gap: 14px;
+}
+
+.inlineMeta span,
+.timelineCard small,
+.muted {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.inlineAlert strong,
+.inlineMeta strong {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.notePanel {
+  display: grid;
+  gap: 12px;
+}
+
+.inlineAlert {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(220, 38, 38, 0.05);
+  border: 1px solid rgba(220, 38, 38, 0.14);
+}
+
+.mobileFilterSummary,
+.filtersDrawerBody {
+  display: grid;
+  gap: 12px;
+}
+
+.mobileFilterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.clinicalForm,
+.modalForm,
+.modalStack,
+.deleteConfirm {
+  display: grid;
+  gap: 14px;
+}
+
+.timelineList {
+  display: grid;
+  gap: 12px;
+}
+
+.timelineCard {
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+.tableDesktop {
+  display: block;
+}
+
+.mobileList {
+  display: none;
+  gap: 10px;
+}
+
+.timelineHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modalBody {
+  display: grid;
+  gap: 14px;
+}
+
+.modalLead,
+.deleteConfirmNotice {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--color-text-muted);
+}
+
+.inlineMeta,
+.deleteConfirmMeta {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-soft);
+}
+
+.deleteConfirmNotice {
+  color: #9f2434;
+}
+
 .spin {
   animation: spin 0.8s linear infinite;
 }
@@ -110,25 +531,58 @@
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
 }
 
-@media (max-width: 1100px) {
-  .kpiGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1180px) {
+  .workspaceGrid {
+    grid-template-columns: 1fr;
   }
 
+  .board,
+  .summaryGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .kpiGrid,
   .formGrid,
-  .filtersGrid,
-  .clinicalForm {
+  .filtersGrid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 640px) {
+  .page {
+    gap: 16px;
+  }
+
   .kpiGrid {
     grid-template-columns: 1fr;
+  }
+
+  .kpiCard {
+    grid-template-columns: 1fr;
+  }
+
+  .tableDesktop {
+    display: block;
+  }
+
+  .mobileList {
+    display: none;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mobileFilterSummary button {
+    width: 100%;
   }
 }

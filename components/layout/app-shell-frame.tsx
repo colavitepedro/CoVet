@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { LoaderCircle, Menu } from "lucide-react";
+import { LoaderCircle, Menu, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CoVetMark } from "@/components/brand/covet-logo";
 import { cn } from "@/lib/cn";
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useViewportMatch } from "@/lib/use-viewport-match";
 import styles from "./app-shell.module.css";
 
 interface ClinicOption {
@@ -45,10 +47,15 @@ export function AppShellFrame({
   const sidebarRef = useRef<HTMLElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [switchingClinic, setSwitchingClinic] = useState(false);
+  const isMobileShell = useViewportMatch(980);
+
+  useBodyScrollLock(mobileOpen || mobileSearchOpen);
 
   useEffect(() => {
     setMobileOpen(false);
+    setMobileSearchOpen(false);
 
     const navLinks = sidebarRef.current?.querySelectorAll<HTMLElement>("[data-nav-href]") ?? [];
     navLinks.forEach((link) => {
@@ -88,13 +95,26 @@ export function AppShellFrame({
   }
 
   function handleToggleMenu() {
-    if (typeof window !== "undefined" && window.matchMedia("(max-width: 980px)").matches) {
+    if (isMobileShell) {
       setMobileOpen((prev) => !prev);
+      setMobileSearchOpen(false);
       return;
     }
 
     setCollapsed((prev) => !prev);
   }
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        setMobileSearchOpen(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, []);
 
   return (
     <div className={styles.shell}>
@@ -144,17 +164,41 @@ export function AppShellFrame({
           <span className={styles.rolePill}>{roleName}</span>
         </div>
 
-        {topbarCenter}
+        <div className={styles.topbarCenterDesktop}>{topbarCenter}</div>
+
+        {isMobileShell ? (
+          <button
+            type="button"
+            className={styles.topbarIcon}
+            aria-label={mobileSearchOpen ? "Fechar busca" : "Abrir busca"}
+            aria-expanded={mobileSearchOpen}
+            onClick={() => {
+              setMobileSearchOpen((prev) => !prev);
+              setMobileOpen(false);
+            }}
+          >
+            {mobileSearchOpen ? <X size={16} /> : <Search size={16} />}
+          </button>
+        ) : null}
 
         <div className={styles.topbarRight}>{topbarRight}</div>
       </header>
 
-      {mobileOpen ? (
+      {mobileSearchOpen ? (
+        <div className={styles.mobileSearchSurface}>
+          <div className={styles.mobileSearchInner}>{topbarCenter}</div>
+        </div>
+      ) : null}
+
+      {mobileOpen || mobileSearchOpen ? (
         <button
           type="button"
           aria-label="Fechar menu"
           className={styles.mobileBackdrop}
-          onClick={() => setMobileOpen(false)}
+          onClick={() => {
+            setMobileOpen(false);
+            setMobileSearchOpen(false);
+          }}
         />
       ) : null}
 

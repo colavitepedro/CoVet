@@ -71,6 +71,35 @@ interface DashboardData {
   approvedQuotes: number;
 }
 
+interface DashboardExportProfile {
+  clinicName: string;
+  clinicLegalName: string;
+  clinicTaxId: string;
+  clinicEmail: string;
+  clinicPhone: string;
+  clinicWhatsappPhone: string;
+  clinicWebsite: string;
+  clinicAddress: string;
+  generatedBy: string;
+}
+
+interface ClinicExportRow {
+  name: string | null;
+  legal_name: string | null;
+  tax_id: string | null;
+  email: string | null;
+  phone: string | null;
+  whatsapp_phone: string | null;
+  website: string | null;
+  address_street: string | null;
+  address_number: string | null;
+  address_complement: string | null;
+  address_district: string | null;
+  address_city: string | null;
+  address_state: string | null;
+  address_zip: string | null;
+}
+
 interface AppointmentPeriodRow {
   id: string;
   status: string;
@@ -206,6 +235,35 @@ function quoteStatusLabel(value: string) {
   if (value === "converted") return "Convertido";
   if (value === "rejected") return "Rejeitado";
   return "Outro";
+}
+
+function normalizeOptionalText(value: string | null | undefined) {
+  const normalized = value?.trim();
+  return normalized && normalized.length > 0 ? normalized : null;
+}
+
+function buildClinicAddress(clinic: {
+  address_street: string | null;
+  address_number: string | null;
+  address_complement: string | null;
+  address_district: string | null;
+  address_city: string | null;
+  address_state: string | null;
+  address_zip: string | null;
+}) {
+  const parts = [
+    clinic.address_street,
+    clinic.address_number,
+    clinic.address_complement,
+    clinic.address_district,
+    clinic.address_city,
+    clinic.address_state,
+    clinic.address_zip
+  ]
+    .map((value) => normalizeOptionalText(value))
+    .filter((value): value is string => Boolean(value));
+
+  return parts.length > 0 ? parts.join(", ") : "-";
 }
 
 function buildCustomerProfileHref(customerId: string) {
@@ -422,11 +480,67 @@ async function loadDashboardData(clinicId: string, activeRange: ActiveRange): Pr
   };
 }
 
+async function loadDashboardExportProfile(
+  clinicId: string,
+  fallbackClinicName: string,
+  generatedBy: string
+): Promise<DashboardExportProfile> {
+  const supabase = createSupabaseServerClient();
+  const { data } = await supabase
+    .from("clinics")
+    .select(
+      [
+        "name",
+        "legal_name",
+        "tax_id",
+        "email",
+        "phone",
+        "whatsapp_phone",
+        "website",
+        "address_street",
+        "address_number",
+        "address_complement",
+        "address_district",
+        "address_city",
+        "address_state",
+        "address_zip"
+      ].join(", ")
+    )
+    .eq("id", clinicId)
+    .maybeSingle();
+  const clinic = (data ?? null) as ClinicExportRow | null;
+
+  return {
+    clinicName: normalizeOptionalText(clinic?.name) ?? fallbackClinicName,
+    clinicLegalName: normalizeOptionalText(clinic?.legal_name) ?? "-",
+    clinicTaxId: normalizeOptionalText(clinic?.tax_id) ?? "-",
+    clinicEmail: normalizeOptionalText(clinic?.email) ?? "-",
+    clinicPhone: normalizeOptionalText(clinic?.phone) ?? "-",
+    clinicWhatsappPhone: normalizeOptionalText(clinic?.whatsapp_phone) ?? "-",
+    clinicWebsite: normalizeOptionalText(clinic?.website) ?? "-",
+    clinicAddress: clinic ? buildClinicAddress(clinic) : "-",
+    generatedBy: normalizeOptionalText(generatedBy) ?? "Equipe CoVet"
+  };
+}
+
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const context = await getAppPageContext();
   const period = normalizePeriod(searchParams?.period);
   const activeRange = buildActiveRange(period, { start: searchParams?.start, end: searchParams?.end });
-  const initialData = await loadDashboardData(context.activeMembership.clinicId, activeRange);
+  const [initialData, exportProfile] = await Promise.all([
+    loadDashboardData(context.activeMembership.clinicId, activeRange),
+    loadDashboardExportProfile(
+      context.activeMembership.clinicId,
+      context.activeMembership.clinicName,
+      context.userDisplayName
+    )
+  ]);
 
-  return <DashboardPanel initialData={initialData} initialPeriod={period} />;
+  return (
+    <DashboardPanel
+      initialData={initialData}
+      initialPeriod={period}
+      exportProfile={exportProfile}
+    />
+  );
 }

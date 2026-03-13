@@ -121,6 +121,18 @@
   flex-wrap: wrap;
 }
 
+.mobileFilterSummary,
+.mobileFilterChips {
+  display: grid;
+  gap: 12px;
+}
+
+.mobileFilterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .muted {
   font-size: 12px;
   color: var(--color-text-muted);
@@ -179,5 +191,9 @@
 
   .inlineFields {
     grid-template-columns: 1fr;
+  }
+
+  .mobileFilterSummary button {
+    width: 100%;
   }
 }

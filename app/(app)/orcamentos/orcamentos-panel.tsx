@@ -21,8 +21,10 @@ import {
   CardHeader,
   CollapsibleCardSection,
   DataTable,
+  Drawer,
   EmptyState,
   Input,
+  MobilePageActions,
   Modal,
   Select,
   Tabs,
@@ -47,6 +49,7 @@ import {
 } from "@/lib/loyalty";
 import type { QuotePdfLayout } from "@/lib/pdf-export";
 import { buildQuoteShareMessage, buildQuoteEmailSubject } from "@/lib/quote-sharing";
+import { useViewportMatch } from "@/lib/use-viewport-match";
 import styles from "./orcamentos.module.css";
 
 type QuoteStatus = "draft" | "sent" | "approved" | "rejected" | "converted";
@@ -746,6 +749,8 @@ export function OrcamentosPanel({
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [activeTab, setActiveTab] = useState<QuotesViewTab>(initialTab);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const isMobile = useViewportMatch(760);
   const [includePdfOnWhatsapp, setIncludePdfOnWhatsapp] = useState(false);
 
   const [quoteTitle, setQuoteTitle] = useState("");
@@ -772,6 +777,12 @@ export function OrcamentosPanel({
   const [itemUnitPrice, setItemUnitPrice] = useState("0");
   const [itemDiscount, setItemDiscount] = useState("0");
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isMobile) {
+      setFiltersOpen(false);
+    }
+  }, [isMobile]);
 
   const viewTabOptions = useMemo(
     () =>
@@ -2161,6 +2172,26 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
         }
       />
 
+      <MobilePageActions
+        primaryAction={
+          <Button
+            type="button"
+            onClick={() => setActiveTab(canWriteQuotes ? "criar" : "consultar")}
+            disabled={!canWriteQuotes}
+          >
+            Novo orçamento
+          </Button>
+        }
+        secondaryActions={[
+          <Button key="refresh" type="button" variant="secondary" onClick={() => void loadQuotes(true)} disabled={loading || refreshing}>
+            <RefreshCw size={15} className={refreshing ? styles.spin : undefined} /> Atualizar
+          </Button>,
+          <Button key="filters" type="button" variant="secondary" onClick={() => setFiltersOpen(true)}>
+            Filtros
+          </Button>
+        ]}
+      />
+
       {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
       {feedbackMessage ? <p className={styles.success}>{feedbackMessage}</p> : null}
 
@@ -2299,7 +2330,19 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
         description="Filtre e acione PDF, oficialização e envio direto."
         storageKey="orcamentos.carteira"
       >
-          <div className={styles.filtersGrid}>
+          {isMobile ? (
+            <div className={styles.mobileFilterSummary}>
+              <div className={styles.mobileFilterChips}>
+                {searchTerm.trim() ? <Badge variant="gray">{`Busca: ${searchTerm.trim()}`}</Badge> : null}
+                {statusFilter !== "all" ? <Badge variant="gray">{`Status: ${statusLabel(statusFilter as QuoteStatus)}`}</Badge> : null}
+                {!searchTerm.trim() && statusFilter === "all" ? <Badge variant="gray">Sem filtros ativos</Badge> : null}
+              </div>
+              <Button type="button" variant="secondary" onClick={() => setFiltersOpen(true)}>
+                Abrir filtros
+              </Button>
+            </div>
+          ) : null}
+          {!isMobile ? <div className={styles.filtersGrid}>
             <Input
               id="quote-search"
               label="Buscar"
@@ -2321,13 +2364,103 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
                 { value: "rejected", label: "Rejeitado" }
               ]}
             />
-          </div>
+          </div> : null}
+
+          <Drawer
+            open={filtersOpen}
+            title="Filtros"
+            subtitle="Refine a carteira por busca e status."
+            onClose={() => setFiltersOpen(false)}
+            mobilePresentation="sheet"
+            footer={
+              <>
+                <Button type="button" variant="ghost" onClick={() => setFiltersOpen(false)}>
+                  Fechar
+                </Button>
+                {(searchTerm.trim() || statusFilter !== "all") ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setSearchTerm("");
+                      setStatusFilter("all");
+                      setFiltersOpen(false);
+                    }}
+                  >
+                    Limpar filtros
+                  </Button>
+                ) : null}
+              </>
+            }
+          >
+            <div className={styles.mobileFilterSummary}>
+              <Input
+                id="quote-search-mobile"
+                label="Buscar"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Número, título, cliente, pet ou status"
+              />
+              <Select
+                id="quote-status-mobile"
+                label="Status"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                options={[
+                  { value: "all", label: "Todos" },
+                  { value: "draft", label: "Rascunho" },
+                  { value: "sent", label: "Enviado" },
+                  { value: "approved", label: "Aceito" },
+                  { value: "converted", label: "Convertido" },
+                  { value: "rejected", label: "Rejeitado" }
+                ]}
+              />
+            </div>
+          </Drawer>
 
           <DataTable
             data={filteredQuotes}
             getRowId={(row) => row.id}
             totalLabel={`${filteredQuotes.length} orçamento(s)`}
             emptyMessage={loading ? "Carregando orçamentos..." : "Nenhum orçamento encontrado."}
+            mobileLayout={{
+              title: (row) => quoteNumberLabel(row),
+              subtitle: (row) => {
+                const context = resolveQuoteSnapshotContext(row, clinicSettings, clinicName);
+                return `${context.customerName} • ${context.petName}`;
+              },
+              badges: (row) => <Badge variant={statusVariant(row.status)}>{statusLabel(row.status)}</Badge>,
+              fields: [
+                { label: "Total", render: (row) => formatCurrency(toNumber(row.total)), hideIfEmpty: false },
+                { label: "Criado em", render: (row) => formatDateTime(row.created_at), hideIfEmpty: false }
+              ],
+              actions: (row) => (
+                <div className={styles.consultActions}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => openQuotePanel(row, "view")}>
+                    Visualizar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => openQuotePanel(row, "edit")}
+                    disabled={!canWriteQuotes || row.status !== "draft"}
+                  >
+                    Editar
+                  </Button>
+                  {canWriteQuotes && canDeleteQuote(row.status) ? (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      onClick={() => void handleAskDeleteQuote(row)}
+                      disabled={deletingQuoteId === row.id}
+                    >
+                      <Trash2 size={14} /> {deletingQuoteId === row.id ? "Excluindo..." : "Excluir"}
+                    </Button>
+                  ) : null}
+                </div>
+              )
+            }}
             columns={[
               {
                 key: "quote_number",
@@ -2405,13 +2538,15 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
       ) : null}
 
       {selectedQuote && quotePanelMode ? (
-        <Modal
-          open={Boolean(selectedQuote && quotePanelMode)}
-          title={`Detalhes do orçamento ${quoteNumberLabel(selectedQuote)}`}
-          onClose={closeQuotePanel}
-          panelClassName={styles.quoteModalPanel}
-          bodyClassName={styles.quoteModalBody}
-        >
+      <Modal
+        open={Boolean(selectedQuote && quotePanelMode)}
+        title={`Detalhes do orçamento ${quoteNumberLabel(selectedQuote)}`}
+        mobilePresentation="full-screen"
+        mobileSubtitle="Consulte itens, compartilhamento, fidelidade e histórico sem perder o contexto do orçamento."
+        onClose={closeQuotePanel}
+        panelClassName={styles.quoteModalPanel}
+        bodyClassName={styles.quoteModalBody}
+      >
           <div className={styles.quoteModalContent}>
           <Card>
             <CardHeader
@@ -2968,6 +3103,7 @@ PDF gerado automaticamente. Anexe o arquivo baixado a esta conversa antes de env
       <Modal
         open={Boolean(quotePendingDeletion)}
         title="Confirmar exclusão"
+        mobilePresentation="sheet"
         onClose={() => {
           if (!deletingQuoteId) {
             setQuotePendingDeletion(null);

@@ -3,7 +3,19 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Boxes, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge, Button, Card, CardBody, CardHeader, CollapsibleCardSection, DataTable, Input, Select, Textarea } from "@/components/ui";
+import {
+  AutocompleteSelect,
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CollapsibleCardSection,
+  DataTable,
+  Input,
+  Select,
+  Textarea
+} from "@/components/ui";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./estoque.module.css";
 
@@ -106,6 +118,7 @@ export function EstoquePanel({
   const [searchTerm, setSearchTerm] = useState("");
   const [movementFilter, setMovementFilter] = useState("all");
   const [selectedItemId, setSelectedItemId] = useState("");
+  const [selectedItemLabel, setSelectedItemLabel] = useState("");
   const [movementType, setMovementType] = useState<StockMovementType>("in");
   const [quantity, setQuantity] = useState("1");
   const [unitCost, setUnitCost] = useState("");
@@ -115,6 +128,7 @@ export function EstoquePanel({
 
   function resetMovementForm() {
     setSelectedItemId("");
+    setSelectedItemLabel("");
     setMovementType("in");
     setQuantity("1");
     setUnitCost("");
@@ -194,6 +208,16 @@ export function EstoquePanel({
     return movements.filter((movement) => movementFilter === "all" || movement.movement_type === movementFilter);
   }, [movementFilter, movements]);
 
+  const stockItemOptions = useMemo(() => {
+    return items.map((item) => ({
+      value: item.id,
+      label: item.name,
+      description: [item.sku, item.kind === "product" ? "Produto" : "Serviço", item.unit]
+        .filter(Boolean)
+        .join(" • ")
+    }));
+  }, [items]);
+
   const kpis = useMemo(() => {
     const lowStockCount = items.filter((item) => toNumber(item.current_stock) <= 0).length;
     const positiveAdjustments = movements.filter((item) => item.movement_type === "in" || item.movement_type === "adjustment_plus").length;
@@ -250,6 +274,7 @@ export function EstoquePanel({
     }
 
     setSelectedItemId("");
+    setSelectedItemLabel("");
     setMovementType("in");
     setQuantity("1");
     setUnitCost("");
@@ -321,7 +346,18 @@ export function EstoquePanel({
           <CardHeader title="Nova movimentação" description="Entradas, saídas e ajustes manuais." actions={<Boxes size={16} />} />
           <CardBody>
             <form className={styles.formGrid} onSubmit={handleCreateMovement}>
-              <Select id="stock-item" label="Item" value={selectedItemId} onChange={(event) => setSelectedItemId(event.target.value)} options={[{ value: "", label: "Selecione um item" }, ...items.map((item) => ({ value: item.id, label: item.name }))]} required />
+              <AutocompleteSelect
+                id="stock-item"
+                label="Item"
+                value={selectedItemId}
+                selectedLabel={selectedItemLabel}
+                onSelectedLabelChange={setSelectedItemLabel}
+                onChange={setSelectedItemId}
+                options={stockItemOptions}
+                placeholder="Digite o nome, SKU ou tipo"
+                noResultsText="Nenhum item encontrado"
+                required
+              />
               <Select id="stock-type" label="Movimento" value={movementType} onChange={(event) => setMovementType(event.target.value as StockMovementType)} options={[{ value: "in", label: "Entrada" }, { value: "out", label: "Saída" }, { value: "adjustment_plus", label: "Ajuste +" }, { value: "adjustment_minus", label: "Ajuste -" }]} />
               <Input id="stock-quantity" label="Quantidade" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
               <Input id="stock-unit-cost" label="Custo unitário (R$)" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} placeholder="Opcional" />

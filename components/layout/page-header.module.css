@@ -101,3 +101,14 @@
     justify-content: center;
   }
 }
+
+@media (max-width: 760px) {
+  .breadcrumbs {
+    display: none;
+  }
+
+  .description {
+    font-size: 13px;
+    max-width: 48ch;
+  }
+}

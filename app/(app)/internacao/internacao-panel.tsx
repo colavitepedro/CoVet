@@ -104,7 +104,7 @@ function statusVariant(value: AppointmentStatus) {
 
 function shortProfessional(value: string | null) {
   if (!value) return "Sem profissional";
-  return `Prof. ${value.slice(0, 8)}`;
+  return "Profissional da clínica";
 }
 
 function buildWindowStart(dateWindow: "today" | "week" | "month") {

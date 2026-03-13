@@ -331,3 +331,52 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 760px) {
+  .grid {
+    gap: 16px;
+  }
+
+  .controlsGrid,
+  .analyticsGrid,
+  .contentGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .analyticsChartWrap,
+  .chartWrap {
+    height: 240px;
+  }
+
+  .listItem {
+    padding: 12px;
+  }
+
+  .linePrimary,
+  .lineSecondary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .exportActions,
+  .customRangeActions {
+    width: 100%;
+  }
+
+  .exportActions > *,
+  .customRangeActions > * {
+    width: 100%;
+  }
+}
+
+@media (min-width: 391px) and (max-width: 430px) {
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 390px) {
+  .kpiGrid {
+    grid-template-columns: 1fr;
+  }
+}

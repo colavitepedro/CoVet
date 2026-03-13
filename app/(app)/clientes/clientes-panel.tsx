@@ -9,6 +9,7 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition
 } from "react";
@@ -21,12 +22,15 @@ import {
   CardHeader,
   CollapsibleCardSection,
   DataTable,
+  Drawer,
   Input,
+  MobilePageActions,
   Select,
   Textarea
 } from "@/components/ui";
 import { loyaltyRuleAssignmentLabel, loyaltyRulePlaceholderLabel } from "@/lib/loyalty";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { useViewportMatch } from "@/lib/use-viewport-match";
 import styles from "./clientes.module.css";
 
 type CustomerStatusFilter = "todos" | "ativos" | "inativos";
@@ -132,8 +136,12 @@ export function ClientesPanel({
   const [customerNotes, setCustomerNotes] = useState("");
   const [customerLoyaltyRuleId, setCustomerLoyaltyRuleId] = useState("");
   const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const customerFormRef = useRef<HTMLDivElement | null>(null);
+  const isMobile = useViewportMatch(760);
 
   const deferredSearchTerm = useDeferredValue(searchTerm.trim());
+  const hasActiveFilters = searchTerm.trim().length > 0 || statusFilter !== "todos";
 
   useEffect(() => {
     setCustomers(initialCustomers);
@@ -144,6 +152,12 @@ export function ClientesPanel({
     setSearchTerm(initialSearchTerm);
     setStatusFilter(initialStatusFilter);
   }, [initialSearchTerm, initialStatusFilter]);
+
+  useEffect(() => {
+    if (!isMobile) {
+      setFiltersOpen(false);
+    }
+  }, [isMobile]);
 
   function resetCustomerForm() {
     setEditingCustomerId(null);
@@ -399,6 +413,36 @@ export function ClientesPanel({
         }
       />
 
+      <MobilePageActions
+        primaryAction={
+          <Button
+            type="button"
+            onClick={() => customerFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            disabled={!canWriteCustomers}
+          >
+            <UserPlus size={15} /> {editingCustomerId ? "Editar cliente" : "Novo cliente"}
+          </Button>
+        }
+        secondaryActions={[
+          <Button
+            key="refresh"
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              startTransition(() => {
+                router.refresh();
+              })
+            }
+            disabled={isPending}
+          >
+            <RefreshCw size={15} className={isPending ? styles.spin : undefined} /> Atualizar
+          </Button>,
+          <Button key="filters" type="button" variant="secondary" onClick={() => setFiltersOpen(true)}>
+            Filtros
+          </Button>
+        ]}
+      />
+
       {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
       {feedbackMessage ? <p className={styles.success}>{feedbackMessage}</p> : null}
 
@@ -417,6 +461,7 @@ export function ClientesPanel({
         </article>
       </section>
 
+      <div ref={customerFormRef}>
       <Card>
         <CardHeader
           title={editingCustomerId ? "Editar cliente" : "Novo cliente"}
@@ -511,13 +556,26 @@ export function ClientesPanel({
           </form>
         </CardBody>
       </Card>
+      </div>
 
       <CollapsibleCardSection
         title="Base de clientes"
         description="Use busca, filtros e paginação para manter a consulta rápida mesmo com volume alto."
         storageKey="clientes.base"
       >
-        <div className={styles.filtersGrid}>
+        {isMobile ? (
+          <div className={styles.mobileFilterSummary}>
+            <div className={styles.mobileFilterChips}>
+              {searchTerm.trim() ? <Badge variant="gray">{`Busca: ${searchTerm.trim()}`}</Badge> : null}
+              {statusFilter !== "todos" ? <Badge variant="gray">{`Status: ${statusFilter}`}</Badge> : null}
+              {!hasActiveFilters ? <Badge variant="gray">Sem filtros ativos</Badge> : null}
+            </div>
+            <Button type="button" variant="secondary" onClick={() => setFiltersOpen(true)}>
+              Abrir filtros
+            </Button>
+          </div>
+        ) : null}
+        {!isMobile ? <div className={styles.filtersGrid}>
           <Input
             id="customers-search"
             label="Buscar cliente"
@@ -538,7 +596,58 @@ export function ClientesPanel({
               { value: "inativos", label: "Inativos" }
             ]}
           />
-        </div>
+        </div> : null}
+
+        <Drawer
+          open={filtersOpen}
+          title="Filtros"
+          subtitle="Busque rapidamente por nome, CPF, telefone ou e-mail."
+          onClose={() => setFiltersOpen(false)}
+          mobilePresentation="sheet"
+          footer={
+            <>
+              <Button type="button" variant="ghost" onClick={() => setFiltersOpen(false)}>
+                Fechar
+              </Button>
+              {hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setStatusFilter("todos");
+                    setFiltersOpen(false);
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              ) : null}
+            </>
+          }
+        >
+          <div className={styles.mobileFilterSummary}>
+            <Input
+              id="customers-search-mobile"
+              label="Buscar cliente"
+              helpText="Filtre por nome, telefone, e-mail ou CPF."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Nome, telefone, e-mail ou CPF"
+            />
+            <Select
+              id="customers-status-mobile"
+              label="Status"
+              helpText="Mostra todos os clientes ou somente ativos/inativos."
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as CustomerStatusFilter)}
+              options={[
+                { value: "todos", label: "Todos" },
+                { value: "ativos", label: "Ativos" },
+                { value: "inativos", label: "Inativos" }
+              ]}
+            />
+          </div>
+        </Drawer>
 
         <DataTable
           data={customers}
@@ -552,6 +661,50 @@ export function ClientesPanel({
           onNextPage={
             initialPage < totalPages ? () => updateListing({ page: initialPage + 1 }) : undefined
           }
+          mobileLayout={{
+            title: (row) => row.full_name,
+            subtitle: (row) => customerContactLabel(row),
+            badges: (row) => <Badge variant={statusVariant(row.is_active)}>{statusLabel(row.is_active)}</Badge>,
+            fields: [
+              { label: "CPF", render: (row) => row.document || "-", hideIfEmpty: false },
+              ...(canManageLoyalty
+                ? [
+                    {
+                      label: "Fidelidade",
+                      render: (row: CustomerRow) =>
+                        loyaltyRuleAssignmentLabel(row.loyalty_rule_id, loyaltyRules),
+                      hideIfEmpty: false
+                    }
+                  ]
+                : []),
+              { label: "Criado em", render: (row) => formatDateTime(row.created_at), hideIfEmpty: false }
+            ],
+            actions: (row) => (
+              <div className={styles.actionsInline}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleStartEditCustomer(row)}
+                  disabled={!canWriteCustomers || processingCustomerId === row.id || isPending}
+                >
+                  Editar
+                </Button>
+                <Link href={`/clientes/${row.id}`} className="ui-button secondary sm">
+                  Ver perfil
+                </Link>
+                <Button
+                  type="button"
+                  variant={row.is_active ? "danger" : "secondary"}
+                  size="sm"
+                  onClick={() => void toggleCustomerStatus(row)}
+                  disabled={!canWriteCustomers || processingCustomerId === row.id || isPending}
+                >
+                  {row.is_active ? "Inativar" : "Reativar"}
+                </Button>
+              </div>
+            )
+          }}
           columns={[
             {
               key: "full_name",

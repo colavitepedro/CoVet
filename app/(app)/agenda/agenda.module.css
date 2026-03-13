@@ -563,6 +563,18 @@
   color: var(--color-text-muted);
 }
 
+.mobileFilterSummary,
+.mobileDrawerStack {
+  display: grid;
+  gap: 12px;
+}
+
+.mobileFilterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .error,
 .success {
   border-radius: 12px;
@@ -627,11 +639,11 @@
   }
 
   .tableDesktop {
-    display: none;
+    display: block;
   }
 
   .mobileList {
-    display: grid;
+    display: none;
   }
 }
 
@@ -656,6 +668,10 @@
 
   .toolbarRight {
     justify-content: flex-start;
+  }
+
+  .mobileFilterSummary button {
+    width: 100%;
   }
 }
 

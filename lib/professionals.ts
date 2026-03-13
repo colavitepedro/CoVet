@@ -72,7 +72,7 @@ export function resolveProfessionalName(input: {
     return titleCaseIdentifier(email.split("@")[0]) ?? email;
   }
 
-  return `Profissional ${input.userId.slice(0, 8)}`;
+  return "Profissional da clínica";
 }
 
 export async function listClinicProfessionals(
@@ -141,7 +141,7 @@ export function formatProfessionalName(
     return options?.unassignedLabel ?? "Sem profissional";
   }
 
-  return professionalNames.get(professionalId) ?? `Profissional ${professionalId.slice(0, 8)}`;
+  return professionalNames.get(professionalId) ?? "Profissional da clínica";
 }
 
 export function formatProfessionalDescription(professional: ClinicProfessional) {

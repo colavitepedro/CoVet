@@ -15,6 +15,14 @@ import {
   Select,
   Textarea
 } from "@/components/ui";
+import {
+  createClinicUserDirectoryMap,
+  formatClinicUserEmail,
+  formatClinicUserName,
+  listClinicUserDirectory,
+  resolveClinicUserDisplayName,
+  type ClinicUserDirectoryEntry
+} from "@/lib/clinic-users";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
   DEFAULT_THEME_ID,
@@ -172,10 +180,7 @@ function statusLabel(status: MembershipStatus) {
 }
 
 function displayEmail(row: MembershipRow) {
-  if (row.invited_email) {
-    return row.invited_email;
-  }
-  return `usuario-${row.user_id.slice(0, 8)}@sem-email.local`;
+  return row.invited_email ?? "Sem e-mail cadastrado";
 }
 
 function createDefaultClinicForm(name: string): ClinicFormState {
@@ -279,6 +284,7 @@ export function UsersAdminPanel({
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [memberships, setMemberships] = useState<MembershipRow[]>([]);
+  const [clinicUsers, setClinicUsers] = useState<ClinicUserDirectoryEntry[]>([]);
   const [selectedRoles, setSelectedRoles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -320,7 +326,7 @@ export function UsersAdminPanel({
       const errors: string[] = [];
 
       if (canManageUsers) {
-        const [rolesResult, membershipsResult] = await Promise.all([
+        const [rolesResult, membershipsResult, userDirectory] = await Promise.all([
           supabase
             .from("roles")
             .select("id, code, name")
@@ -331,7 +337,8 @@ export function UsersAdminPanel({
               "id, user_id, role_id, status, invited_email, created_at, activated_at, revoked_at, roles(code, name)"
             )
             .eq("clinic_id", clinicId)
-            .order("created_at", { ascending: false })
+            .order("created_at", { ascending: false }),
+          listClinicUserDirectory(supabase, clinicId)
         ]);
 
         if (rolesResult.error || membershipsResult.error) {
@@ -342,6 +349,7 @@ export function UsersAdminPanel({
 
           setRoles(loadedRoles);
           setMemberships(loadedMemberships);
+          setClinicUsers(userDirectory);
           setSelectedRoles((prev) => {
             const next = { ...prev };
             for (const membership of loadedMemberships) {
@@ -353,6 +361,7 @@ export function UsersAdminPanel({
       } else {
         setRoles([]);
         setMemberships([]);
+        setClinicUsers([]);
       }
 
       if (canManageClinic) {
@@ -448,6 +457,11 @@ export function UsersAdminPanel({
     [memberships, roles]
   );
 
+  const clinicUserDirectory = useMemo(
+    () => createClinicUserDirectoryMap(clinicUsers),
+    [clinicUsers]
+  );
+
   const pendingMemberships = useMemo(
     () => memberships.filter((membership) => membership.status === "invited"),
     [memberships]
@@ -472,6 +486,22 @@ export function UsersAdminPanel({
     passwordError ? { tone: "error" as const, text: passwordError } : null,
     passwordFeedback ? { tone: "success" as const, text: passwordFeedback } : null
   ].filter((message): message is { tone: "error" | "success"; text: string } => Boolean(message));
+
+  function renderMembershipUser(row: MembershipRow) {
+    const fallbackEmail = displayEmail(row);
+    const fallbackName = row.invited_email
+      ? resolveClinicUserDisplayName({ email: row.invited_email })
+      : "Usuário da clínica";
+    const name = formatClinicUserName(row.user_id, clinicUserDirectory, { fallbackName });
+    const email = formatClinicUserEmail(row.user_id, clinicUserDirectory, { fallbackEmail });
+
+    return (
+      <div className={styles.userCell}>
+        <strong>{name}</strong>
+        <span>{email}</span>
+      </div>
+    );
+  }
 
   async function handleSelectTheme(themeId: ThemeId) {
     if (!canManageClinic) {
@@ -1304,7 +1334,7 @@ export function UsersAdminPanel({
                   {
                     key: "invited_email",
                     header: "Usuário",
-                    render: (row) => displayEmail(row)
+                    render: (row) => renderMembershipUser(row)
                   },
                   {
                     key: "roles",
@@ -1383,7 +1413,7 @@ export function UsersAdminPanel({
                   {
                     key: "invited_email",
                     header: "Usuário",
-                    render: (row) => displayEmail(row)
+                    render: (row) => renderMembershipUser(row)
                   },
                   {
                     key: "status",
@@ -1462,7 +1492,7 @@ export function UsersAdminPanel({
                   {
                     key: "invited_email",
                     header: "Usuário",
-                    render: (row) => displayEmail(row)
+                    render: (row) => renderMembershipUser(row)
                   },
                   {
                     key: "role_id",

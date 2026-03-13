@@ -156,6 +156,13 @@
   overflow: visible;
 }
 
+.topbarCenterDesktop {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+}
+
 .searchWrap {
   position: relative;
   display: block;
@@ -201,6 +208,48 @@
   position: relative;
   z-index: 1;
   overflow: visible;
+}
+
+.mobileSearchSurface {
+  position: fixed;
+  top: calc(var(--topbar-height) + 8px);
+  left: 12px;
+  right: 12px;
+  z-index: 52;
+  padding: 12px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 18px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.mobileSearchInner {
+  display: grid;
+  gap: 10px;
+}
+
+.mobileSearchInner .topbarCenter {
+  max-width: none;
+}
+
+.mobileSearchInner .searchInput {
+  color: var(--color-text);
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border);
+}
+
+.mobileSearchInner .searchInput::placeholder {
+  color: var(--color-text-soft);
+}
+
+.mobileSearchInner .searchInput:focus {
+  background: var(--color-surface);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--theme-focus-ring);
+}
+
+.mobileSearchInner .searchIcon {
+  color: var(--color-text-soft);
 }
 
 .iconButtonWrap {
@@ -727,10 +776,35 @@
 @media (max-width: 980px) {
   .topbar {
     padding: 0 12px;
+    gap: 8px;
   }
 
-  .topbarCenter {
-    max-width: none;
+  .topbarCenterDesktop {
+    display: none;
+  }
+
+  .topbarLeft {
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .clinicStack {
+    gap: 2px;
+  }
+
+  .clinicName {
+    display: inline-flex;
+    max-width: 16ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbarRight {
+    gap: 6px;
+  }
+
+  .topbarRight :is(.topbarIcon, .avatarButton) {
+    min-height: 40px;
   }
 
   .sidebar {
@@ -766,6 +840,10 @@
   .topbarCenter .panelSurface {
     width: min(560px, calc(100vw - 24px));
   }
+
+  .menuLink {
+    min-height: 48px;
+  }
 }
 
 @media (max-width: 720px) {
@@ -776,5 +854,42 @@
 
   .avatarButton {
     padding-inline: 10px;
+  }
+
+  .avatarButton {
+    min-width: 44px;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    padding: 0 10px;
+  }
+
+  .brandHome,
+  .menuButton,
+  .topbarIcon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .clinicName {
+    font-size: 12px;
+  }
+
+  .avatarButton {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+
+  .panelSurface {
+    width: min(340px, calc(100vw - 20px));
+  }
+
+  .mobileSearchSurface {
+    left: 10px;
+    right: 10px;
+    padding: 10px;
   }
 }

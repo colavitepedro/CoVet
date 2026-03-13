@@ -116,6 +116,23 @@
   gap: 8px;
 }
 
+.userCell {
+  display: grid;
+  gap: 4px;
+}
+
+.userCell strong {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.userCell span {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+}
+
 .inviteActions {
   margin-top: 0;
 }

@@ -27,9 +27,27 @@ export interface TablePdfExportOptions {
   orientation?: PdfOrientation;
 }
 
-export interface QuotePdfSection {
+export interface ReportSection {
   title: string;
   lines: string[];
+}
+
+export interface ReportMetaLine {
+  label: string;
+  value: string;
+}
+
+export interface BrandedTablePdfExportOptions extends TablePdfExportOptions {
+  clinicName: string;
+  reportLabel?: string;
+  leadText?: string;
+  author?: string;
+  footerLabel?: string;
+  meta?: ReportMetaLine[];
+  sections?: ReportSection[];
+}
+
+export interface QuotePdfSection extends ReportSection {
 }
 
 export interface QuotePdfItem {
@@ -47,9 +65,7 @@ export interface QuotePdfSummaryLine {
   emphasize?: boolean;
 }
 
-export interface QuotePdfMetaLine {
-  label: string;
-  value: string;
+export interface QuotePdfMetaLine extends ReportMetaLine {
 }
 
 export interface QuotePdfSignatureParty {
@@ -79,6 +95,246 @@ export interface QuotePdfExportOptions {
   isDraft?: boolean;
 }
 
+function normalizeReportMetaLines(meta: ReportMetaLine[] | undefined) {
+  return (meta ?? [])
+    .map((item) => ({
+      label: item.label.replace(/\s+/g, " ").trim(),
+      value: item.value.replace(/\s+/g, " ").trim()
+    }))
+    .filter((item) => item.label.length > 0 && item.value.length > 0);
+}
+
+function normalizeReportSections(sections: ReportSection[] | undefined) {
+  return (sections ?? [])
+    .map((section) => ({
+      title: section.title.replace(/\s+/g, " ").trim(),
+      lines: cleanSectionLines(section.lines)
+    }))
+    .filter((section) => section.title.length > 0 && section.lines.length > 0);
+}
+
+function estimateTextHeight(
+  doc: jsPDF,
+  text: string,
+  width: number,
+  lineHeight: number
+) {
+  if (!text.trim()) return 0;
+  return Math.max(1, doc.splitTextToSize(text.trim(), width).length) * lineHeight;
+}
+
+function buildBrandedTablePdfFooterLabel(options: BrandedTablePdfExportOptions) {
+  if (options.footerLabel?.trim()) {
+    return options.footerLabel.trim();
+  }
+
+  const label = options.reportLabel?.trim() || options.title.trim();
+  const author = options.author?.trim() || options.clinicName.trim();
+  return `${label} - Emitido por ${author}`;
+}
+
+async function createBrandedTablePdfDocument(options: BrandedTablePdfExportOptions) {
+  const { jsPDF, autoTable } = await loadPdfRuntime();
+  const margin = DEFAULT_MARGIN;
+  const doc = new jsPDF({
+    orientation: options.orientation ?? "landscape",
+    unit: "pt",
+    format: "a4",
+    compress: true
+  }) as PdfDocument;
+
+  await ensurePdfFonts(doc);
+
+  const meta = normalizeReportMetaLines(options.meta);
+  const sections = normalizeReportSections(options.sections);
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const contentWidth = pageWidth - margin.left - margin.right;
+  const footerLabel = buildBrandedTablePdfFooterLabel(options);
+
+  doc.setProperties({
+    title: options.title,
+    subject: options.subtitle ?? options.reportLabel ?? options.title,
+    author: options.author?.trim() || options.clinicName
+  });
+
+  let cursorY = margin.top;
+  const metaWidth = meta.length > 0 ? Math.min(220, contentWidth * 0.3) : 0;
+  const metaGap = metaWidth > 0 ? 18 : 0;
+  const textWidth = contentWidth - metaWidth - metaGap - 24;
+  const reportLabel = options.reportLabel?.trim() || "Relatório exportado";
+  const leadText = options.leadText?.trim() ?? "";
+  const subtitle = options.subtitle?.trim() ?? "";
+  const metaHeight =
+    meta.length > 0
+      ? Math.max(
+          96,
+          26 +
+            meta.reduce(
+              (total, item) =>
+                total + estimateTextHeight(doc, `${item.label}: ${item.value}`, metaWidth - 28, 11.5) + 8,
+              0
+            ) +
+            12
+        )
+      : 0;
+  const textHeight =
+    28 +
+    estimateTextHeight(doc, reportLabel, textWidth, 11) +
+    estimateTextHeight(doc, options.clinicName, textWidth, 18) +
+    estimateTextHeight(doc, options.title, textWidth, 16) +
+    estimateTextHeight(doc, subtitle, textWidth, 12) +
+    estimateTextHeight(doc, leadText, textWidth, 11.5) +
+    18;
+  const headerHeight = Math.max(128, textHeight, metaHeight > 0 ? metaHeight + 20 : 0);
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(...COLORS.lineStrong);
+  doc.roundedRect(margin.left, cursorY, contentWidth, headerHeight, 6, 6, "FD");
+
+  if (metaWidth > 0) {
+    const metaX = pageWidth - margin.right - metaWidth - 12;
+    doc.line(metaX - 10, cursorY + 12, metaX - 10, cursorY + headerHeight - 12);
+    drawSectionCard(
+      doc,
+      {
+        title: "Dados do documento",
+        lines: meta.map((item) => `${item.label}: ${item.value}`)
+      },
+      metaX,
+      cursorY + 10,
+      metaWidth,
+      headerHeight - 20
+    );
+  }
+
+  let headerY = cursorY + 24;
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...COLORS.primary);
+  headerY = addWrappedText(doc, reportLabel.toUpperCase(), margin.left + 16, headerY, textWidth, 11);
+
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(17);
+  doc.setTextColor(...COLORS.primaryDark);
+  headerY = addWrappedText(doc, options.clinicName, margin.left + 16, headerY + 8, textWidth, 18);
+
+  doc.setFont(PDF_FONT_FAMILY, "bold");
+  doc.setFontSize(15);
+  doc.setTextColor(...COLORS.text);
+  headerY = addWrappedText(doc, options.title, margin.left + 16, headerY + 8, textWidth, 16);
+
+  if (subtitle) {
+    doc.setFont(PDF_FONT_FAMILY, "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(...COLORS.text);
+    headerY = addWrappedText(doc, subtitle, margin.left + 16, headerY + 8, textWidth, 12);
+  }
+
+  if (leadText) {
+    doc.setFont(PDF_FONT_FAMILY, "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...COLORS.muted);
+    addWrappedText(doc, leadText, margin.left + 16, headerY + 10, textWidth, 11.5);
+  }
+
+  cursorY += headerHeight + 18;
+
+  if (sections.length > 0) {
+    cursorY = drawSectionHeading(
+      doc,
+      "Contexto do relatório",
+      "Identificação da clínica e do recorte que acompanha este arquivo exportado.",
+      cursorY,
+      margin
+    );
+
+    const hasMultipleColumns = sections.length > 1;
+    const columnGap = 12;
+    const columnWidth = hasMultipleColumns ? (contentWidth - columnGap) / 2 : contentWidth;
+
+    for (let index = 0; index < sections.length; index += hasMultipleColumns ? 2 : 1) {
+      const rowSections = hasMultipleColumns
+        ? sections.slice(index, index + 2)
+        : sections.slice(index, index + 1);
+      const rowHeight = Math.max(
+        ...rowSections.map((section) => estimateSectionHeight(doc, section.title, section.lines, columnWidth))
+      );
+
+      cursorY = ensureSpace(doc, cursorY, rowHeight, margin);
+
+      rowSections.forEach((section, sectionIndex) => {
+        drawSectionCard(
+          doc,
+          section,
+          margin.left + sectionIndex * (columnWidth + columnGap),
+          cursorY,
+          columnWidth,
+          rowHeight
+        );
+      });
+
+      cursorY += rowHeight + 18;
+    }
+  }
+
+  cursorY = drawSectionHeading(
+    doc,
+    "Dados exportados",
+    "Tabela preparada para conferência, impressão e compartilhamento institucional.",
+    cursorY,
+    margin
+  );
+
+  const body: RowInput[] =
+    options.rows.length > 0
+      ? options.rows
+      : [[
+          {
+            content: options.emptyMessage,
+            colSpan: options.headers.length,
+            styles: {
+              halign: "center" as const,
+              fontStyle: "italic" as const,
+              textColor: COLORS.muted
+            }
+          }
+        ]];
+
+  autoTable(doc, {
+    startY: cursorY,
+    margin,
+    head: [options.headers],
+    body,
+    theme: "grid",
+    styles: {
+      font: PDF_FONT_FAMILY,
+      fontSize: 9,
+      cellPadding: 4,
+      overflow: "linebreak",
+      textColor: COLORS.text,
+      lineColor: COLORS.line,
+      lineWidth: 0.6,
+      valign: "top"
+    },
+    headStyles: {
+      fillColor: COLORS.headFill,
+      textColor: COLORS.primary,
+      fontStyle: "bold",
+      lineColor: COLORS.lineStrong
+    },
+    alternateRowStyles: {
+      fillColor: COLORS.alternateFill
+    }
+  });
+
+  const totalPages = doc.getNumberOfPages();
+  for (let page = 1; page <= totalPages; page += 1) {
+    doc.setPage(page);
+    drawPageFooter(doc, page, totalPages, margin, footerLabel);
+  }
+
+  return doc;
+}
 const DEFAULT_MARGIN: PdfMargin = {
   top: 42,
   right: 36,
@@ -1011,6 +1267,11 @@ export async function exportTablePdf(options: TablePdfExportOptions) {
     drawPageFooter(doc, page, totalPages, margin);
   }
 
+  doc.save(sanitizeFilename(options.filename));
+}
+
+export async function exportBrandedTablePdf(options: BrandedTablePdfExportOptions) {
+  const doc = await createBrandedTablePdfDocument(options);
   doc.save(sanitizeFilename(options.filename));
 }
 

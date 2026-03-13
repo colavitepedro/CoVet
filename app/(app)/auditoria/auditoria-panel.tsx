@@ -14,6 +14,12 @@ import {
   Input,
   Select,
 } from "@/components/ui";
+import {
+  createClinicUserDirectoryMap,
+  formatClinicUserName,
+  listClinicUserDirectory,
+  type ClinicUserDirectoryEntry
+} from "@/lib/clinic-users";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./auditoria.module.css";
 
@@ -197,8 +203,11 @@ function shortenId(value: string | null | undefined) {
   return `${value.slice(0, 8)}...${value.slice(-4)}`;
 }
 
-function formatActor(value: string | null) {
-  return value ? `Usuário ${shortenId(value)}` : "Sistema";
+function formatActor(
+  value: string | null,
+  userDirectory: ReadonlyMap<string, ClinicUserDirectoryEntry>
+) {
+  return formatClinicUserName(value, userDirectory);
 }
 
 function getEventVariant(value: string): "blue" | "green" | "orange" | "red" | "gray" {
@@ -373,6 +382,7 @@ export function AuditoriaPanel({
 }: AuditoriaPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [events, setEvents] = useState<AuditEventRow[]>([]);
+  const [clinicUsers, setClinicUsers] = useState<ClinicUserDirectoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -398,14 +408,17 @@ export function AuditoriaPanel({
 
       setErrorMessage(null);
 
-      const { data, error } = await supabase
-        .from("audit_events")
-        .select(
-          "id, event_type, entity_type, entity_id, actor_user_id, payload, created_at",
-        )
-        .eq("clinic_id", clinicId)
-        .order("created_at", { ascending: false })
-        .limit(200);
+      const [{ data, error }, userDirectory] = await Promise.all([
+        supabase
+          .from("audit_events")
+          .select(
+            "id, event_type, entity_type, entity_id, actor_user_id, payload, created_at",
+          )
+          .eq("clinic_id", clinicId)
+          .order("created_at", { ascending: false })
+          .limit(200),
+        listClinicUserDirectory(supabase, clinicId)
+      ]);
 
       if (error) {
         setEvents([]);
@@ -413,6 +426,8 @@ export function AuditoriaPanel({
       } else {
         setEvents((data ?? []) as AuditEventRow[]);
       }
+
+      setClinicUsers(userDirectory);
 
       setLoading(false);
       setRefreshing(false);
@@ -423,6 +438,11 @@ export function AuditoriaPanel({
   useEffect(() => {
     void loadData(false);
   }, [loadData]);
+
+  const clinicUserDirectory = useMemo(
+    () => createClinicUserDirectoryMap(clinicUsers),
+    [clinicUsers]
+  );
 
   const eventTypeOptions = useMemo(() => {
     const values = Array.from(
@@ -473,7 +493,7 @@ export function AuditoriaPanel({
         formatEventLabel(event.event_type),
         formatEntityLabel(event.entity_type),
         event.entity_id ?? "",
-        event.actor_user_id ?? "",
+        formatActor(event.actor_user_id, clinicUserDirectory),
         JSON.stringify(event.payload),
       ]
         .join(" ")
@@ -481,7 +501,7 @@ export function AuditoriaPanel({
 
       return searchableText.includes(term);
     });
-  }, [entityTypeFilter, eventTypeFilter, events, searchTerm]);
+  }, [clinicUserDirectory, entityTypeFilter, eventTypeFilter, events, searchTerm]);
 
   return (
     <div className={styles.page}>
@@ -614,7 +634,7 @@ export function AuditoriaPanel({
               header: "Ator",
               render: (row) => (
                 <span className={styles.actorValue}>
-                  {formatActor(row.actor_user_id)}
+                  {formatActor(row.actor_user_id, clinicUserDirectory)}
                 </span>
               ),
             },
@@ -633,4 +653,3 @@ export function AuditoriaPanel({
     </div>
   );
 }
-

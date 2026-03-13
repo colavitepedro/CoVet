@@ -16,6 +16,12 @@ import {
   Select,
   Tabs
 } from "@/components/ui";
+import {
+  createClinicUserDirectoryMap,
+  formatClinicUserName,
+  listClinicUserDirectory,
+  type ClinicUserDirectoryEntry
+} from "@/lib/clinic-users";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./relatorios.module.css";
 
@@ -227,6 +233,7 @@ export function RelatoriosPanel({
   const [quotes, setQuotes] = useState<QuoteReportRow[]>([]);
   const [movements, setMovements] = useState<StockReportRow[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEventRow[]>([]);
+  const [clinicUsers, setClinicUsers] = useState<ClinicUserDirectoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -328,11 +335,16 @@ export function RelatoriosPanel({
             .limit(2000)
         : Promise.resolve({ data: [] as AuditEventRow[], error: null });
 
-      const [appointmentsResult, quotesResult, stockResult, auditResult] = await Promise.all([
+      const auditUsersPromise = canReadAudit
+        ? listClinicUserDirectory(supabase, clinicId)
+        : Promise.resolve([] as ClinicUserDirectoryEntry[]);
+
+      const [appointmentsResult, quotesResult, stockResult, auditResult, auditUsers] = await Promise.all([
         appointmentsPromise,
         quotesPromise,
         stockPromise,
-        auditPromise
+        auditPromise,
+        auditUsersPromise
       ]);
 
       if (appointmentsResult.error || quotesResult.error || stockResult.error || auditResult.error) {
@@ -343,6 +355,7 @@ export function RelatoriosPanel({
       setQuotes((quotesResult.data ?? []) as QuoteReportRow[]);
       setMovements((stockResult.data ?? []) as StockReportRow[]);
       setAuditEvents((auditResult.data ?? []) as AuditEventRow[]);
+      setClinicUsers(auditUsers);
 
       setLoading(false);
       setRefreshing(false);
@@ -353,6 +366,11 @@ export function RelatoriosPanel({
   useEffect(() => {
     void loadData(false);
   }, [loadData]);
+
+  const clinicUserDirectory = useMemo(
+    () => createClinicUserDirectoryMap(clinicUsers),
+    [clinicUsers]
+  );
 
   const filteredAppointments = useMemo(() => {
     const normalizedTerm = searchTerm.trim().toLowerCase();
@@ -402,14 +420,14 @@ export function RelatoriosPanel({
       if (statusFilter !== "all" && row.event_type !== statusFilter) return false;
       if (!normalizedTerm) return true;
 
-      const actor = row.actor_user_id ?? "";
+      const actor = formatClinicUserName(row.actor_user_id, clinicUserDirectory);
       const entity = row.entity_type ?? "";
       const eventType = row.event_type ?? "";
       const payloadKeys = payloadSummary(row.payload);
       const haystack = [actor, entity, eventType, payloadKeys].join(" ").toLowerCase();
       return haystack.includes(normalizedTerm);
     });
-  }, [auditEvents, searchTerm, statusFilter]);
+  }, [auditEvents, clinicUserDirectory, searchTerm, statusFilter]);
 
   const statusOptions = useMemo(() => {
     if (activeTab === "agenda") {
@@ -570,7 +588,7 @@ export function RelatoriosPanel({
           row.event_type,
           row.entity_type,
           row.entity_id ?? "-",
-          row.actor_user_id ?? "-",
+          formatClinicUserName(row.actor_user_id, clinicUserDirectory, { systemLabel: "-" }),
           payloadSummary(row.payload)
         ]);
       }
@@ -884,7 +902,15 @@ export function RelatoriosPanel({
                     {
                       key: "actor_user_id",
                       header: "Ator",
-                      render: (row) => (row.actor_user_id ? row.actor_user_id.slice(0, 8) : "-")
+                      render: (row) => (
+                        <div className={styles.entityCell}>
+                          <strong>
+                            {formatClinicUserName(row.actor_user_id, clinicUserDirectory, {
+                              systemLabel: "-"
+                            })}
+                          </strong>
+                        </div>
+                      )
                     },
                     {
                       key: "payload",
