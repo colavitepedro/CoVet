@@ -4,6 +4,7 @@ import { Bell, Loader2, RefreshCw } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useViewportMatch } from "@/lib/use-viewport-match";
 import styles from "./app-shell.module.css";
 
 interface OverviewItem {
@@ -35,12 +36,17 @@ export function NotificationCenter() {
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [overviewLoadedAt, setOverviewLoadedAt] = useState<number | null>(null);
+  const isCompactViewport = useViewportMatch(980);
 
   useEffect(() => {
     setNotificationOpen(false);
   }, [pathname]);
 
   useEffect(() => {
+    if (!notificationOpen) {
+      return undefined;
+    }
+
     function handleOutsideClick(event: MouseEvent) {
       const target = event.target as Node;
       if (!notificationRef.current?.contains(target)) {
@@ -60,7 +66,7 @@ export function NotificationCenter() {
       window.removeEventListener("mousedown", handleOutsideClick);
       window.removeEventListener("keydown", handleEscape);
     };
-  }, []);
+  }, [notificationOpen]);
 
   const loadOverview = useCallback(async () => {
     setOverviewLoading(true);
@@ -93,14 +99,14 @@ export function NotificationCenter() {
   }, [loadOverview, notificationOpen, overview, overviewLoadedAt, overviewLoading]);
 
   useEffect(() => {
-    if (!overview) {
+    if (!notificationOpen || !overview) {
       return;
     }
 
     overview.items.slice(0, 6).forEach((item) => {
       router.prefetch(item.href);
     });
-  }, [overview, router]);
+  }, [notificationOpen, overview, router]);
 
   function handleRouteChange(href: string) {
     setNotificationOpen(false);
@@ -123,77 +129,92 @@ export function NotificationCenter() {
       </button>
 
       {notificationOpen ? (
-        <div className={styles.panelSurface}>
-          <div className={styles.panelHeader}>
-            <div>
-              <strong>Central de alertas</strong>
-              <span>Convites, falhas de envio e fila operacional.</span>
-            </div>
+        <>
+          {isCompactViewport ? (
             <button
               type="button"
-              className={styles.panelRefreshButton}
-              onClick={() => void loadOverview()}
-              aria-label="Atualizar alertas"
-            >
-              {overviewLoading ? <Loader2 size={15} className={styles.spin} /> : <RefreshCw size={15} />}
-            </button>
+              className={styles.topbarPanelBackdrop}
+              aria-label="Fechar alertas"
+              onClick={() => setNotificationOpen(false)}
+            />
+          ) : null}
+
+          <div className={styles.panelSurface}>
+            <div className={styles.panelHeader}>
+              <div>
+                <strong>Central de alertas</strong>
+                <span>Convites, falhas de envio e fila operacional.</span>
+              </div>
+              <button
+                type="button"
+                className={styles.panelRefreshButton}
+                onClick={() => void loadOverview()}
+                aria-label="Atualizar alertas"
+              >
+                {overviewLoading ? (
+                  <Loader2 size={15} className={styles.spin} />
+                ) : (
+                  <RefreshCw size={15} />
+                )}
+              </button>
+            </div>
+
+            <div className={styles.summaryGrid}>
+              <div className={styles.summaryCard}>
+                <span className={styles.summaryValue}>{overview?.counts.pendingInvites ?? 0}</span>
+                <span className={styles.summaryLabel}>Convites pendentes</span>
+              </div>
+              <div className={styles.summaryCard}>
+                <span className={styles.summaryValue}>{overview?.counts.failedNotifications ?? 0}</span>
+                <span className={styles.summaryLabel}>Falhas de envio</span>
+              </div>
+              <div className={styles.summaryCard}>
+                <span className={styles.summaryValue}>{overview?.counts.queuedNotifications ?? 0}</span>
+                <span className={styles.summaryLabel}>Mensagens na fila</span>
+              </div>
+            </div>
+
+            {overviewLoading ? (
+              <div className={styles.panelEmpty}>
+                <Loader2 size={16} className={styles.spin} />
+                <span>Carregando alertas...</span>
+              </div>
+            ) : null}
+
+            {!overviewLoading && overviewError ? (
+              <div className={styles.panelEmpty}>
+                <span>{overviewError}</span>
+              </div>
+            ) : null}
+
+            {!overviewLoading && !overviewError && (!overview || overview.items.length === 0) ? (
+              <div className={styles.panelEmpty}>
+                <span>Sem pendências abertas no momento.</span>
+              </div>
+            ) : null}
+
+            {!overviewLoading && !overviewError && overview ? (
+              <div className={styles.notificationList}>
+                {overview.items.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={cn(
+                      styles.notificationItem,
+                      item.tone === "danger" && styles.notificationItemDanger,
+                      item.tone === "warning" && styles.notificationItemWarning
+                    )}
+                    data-prefetch-href={item.href}
+                    onClick={() => handleRouteChange(item.href)}
+                  >
+                    <span className={styles.notificationTitle}>{item.title}</span>
+                    <span className={styles.notificationDescription}>{item.description}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
-
-          <div className={styles.summaryGrid}>
-            <div className={styles.summaryCard}>
-              <span className={styles.summaryValue}>{overview?.counts.pendingInvites ?? 0}</span>
-              <span className={styles.summaryLabel}>Convites pendentes</span>
-            </div>
-            <div className={styles.summaryCard}>
-              <span className={styles.summaryValue}>{overview?.counts.failedNotifications ?? 0}</span>
-              <span className={styles.summaryLabel}>Falhas de envio</span>
-            </div>
-            <div className={styles.summaryCard}>
-              <span className={styles.summaryValue}>{overview?.counts.queuedNotifications ?? 0}</span>
-              <span className={styles.summaryLabel}>Mensagens na fila</span>
-            </div>
-          </div>
-
-          {overviewLoading ? (
-            <div className={styles.panelEmpty}>
-              <Loader2 size={16} className={styles.spin} />
-              <span>Carregando alertas...</span>
-            </div>
-          ) : null}
-
-          {!overviewLoading && overviewError ? (
-            <div className={styles.panelEmpty}>
-              <span>{overviewError}</span>
-            </div>
-          ) : null}
-
-          {!overviewLoading && !overviewError && (!overview || overview.items.length === 0) ? (
-            <div className={styles.panelEmpty}>
-              <span>Sem pendências abertas no momento.</span>
-            </div>
-          ) : null}
-
-          {!overviewLoading && !overviewError && overview ? (
-            <div className={styles.notificationList}>
-              {overview.items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={cn(
-                    styles.notificationItem,
-                    item.tone === "danger" && styles.notificationItemDanger,
-                    item.tone === "warning" && styles.notificationItemWarning
-                  )}
-                  data-prefetch-href={item.href}
-                  onClick={() => handleRouteChange(item.href)}
-                >
-                  <span className={styles.notificationTitle}>{item.title}</span>
-                  <span className={styles.notificationDescription}>{item.description}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
+        </>
       ) : null}
     </div>
   );

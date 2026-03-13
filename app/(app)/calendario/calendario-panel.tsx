@@ -15,8 +15,6 @@ import {
   Select,
   Textarea
 } from "@/components/ui";
-import { exportTablePdf } from "@/lib/pdf-export";
-import { buildCsvContent, buildIcsCalendar } from "@/lib/schedule-export";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import styles from "./calendario.module.css";
 
@@ -1082,7 +1080,9 @@ export function CalendarioPanel({
     ]);
   }
 
-  function buildEventIcs(sourceEvents: CalendarEvent[], calendarName: string) {
+  async function buildEventIcs(sourceEvents: CalendarEvent[], calendarName: string) {
+    const { buildIcsCalendar } = await import("@/lib/schedule-export");
+
     return buildIcsCalendar(
       sourceEvents.map((event) => ({
         uid: event.id,
@@ -1109,6 +1109,7 @@ Status: ${event.statusLabel}`,
     setErrorMessage(null);
 
     try {
+      const { exportTablePdf } = await import("@/lib/pdf-export");
       await exportTablePdf({
         filename,
         title,
@@ -1124,8 +1125,9 @@ Status: ${event.statusLabel}`,
     }
   }
 
-  function exportMonthToCsv() {
+  async function exportMonthToCsv() {
     setErrorMessage(null);
+    const { buildCsvContent } = await import("@/lib/schedule-export");
     const csv = buildCsvContent(
       ["Data", "Hora", "Tipo", "Título", "Detalhes", "Status"],
       buildEventRows(scopedMonthEvents)
@@ -1138,13 +1140,15 @@ Status: ${event.statusLabel}`,
     );
   }
 
-  function exportMonthToIcs() {
+  async function exportMonthToIcs() {
     setErrorMessage(null);
     const ics = buildEventIcs(scopedMonthEvents, `Calendário CoVet - ${clinicName}`);
 
+    const resolvedIcs = await ics;
+
     downloadTextFile(
       `calendario-${monthFileLabel(selectedMonth)}.ics`,
-      ics,
+      resolvedIcs,
       "text/calendar;charset=utf-8;"
     );
   }
@@ -1164,8 +1168,9 @@ Status: ${event.statusLabel}`,
     );
   }
 
-  function exportSelectedDateToCsv() {
+  async function exportSelectedDateToCsv() {
     setErrorMessage(null);
+    const { buildCsvContent } = await import("@/lib/schedule-export");
     const csv = buildCsvContent(
       ["Data", "Hora", "Tipo", "Título", "Detalhes", "Status"],
       buildEventRows(selectedDateEvents)
@@ -1178,16 +1183,18 @@ Status: ${event.statusLabel}`,
     );
   }
 
-  function exportSelectedDateToIcs() {
+  async function exportSelectedDateToIcs() {
     setErrorMessage(null);
     const ics = buildEventIcs(
       selectedDateEvents,
       `Calendário CoVet - ${selectedDateKey}`
     );
 
+    const resolvedIcs = await ics;
+
     downloadTextFile(
       `calendario-dia-${selectedDateKey}.ics`,
-      ics,
+      resolvedIcs,
       "text/calendar;charset=utf-8;"
     );
   }

@@ -13,6 +13,7 @@ import {
 describe("theme helpers", () => {
   afterEach(() => {
     window.localStorage.clear();
+    document.cookie = `${THEME_STORAGE_KEY}=; path=/; max-age=0; samesite=lax`;
     document.documentElement.removeAttribute("data-theme");
   });
 
@@ -56,6 +57,7 @@ describe("theme helpers", () => {
 
     saveThemeToStorage("terracota", writeOkStorage);
     expect(writeOkStorage.setItem).toHaveBeenCalledWith(THEME_STORAGE_KEY, "terracota");
+    expect(document.cookie).toContain(`${THEME_STORAGE_KEY}=terracota`);
 
     const writeFailStorage = {
       getItem: vi.fn(),

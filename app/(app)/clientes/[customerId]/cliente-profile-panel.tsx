@@ -104,6 +104,18 @@ interface LoyaltyEntryRow {
   created_at: string;
 }
 
+interface ClienteProfileInitialData {
+  customer: CustomerProfileRow;
+  pets: PetRow[];
+  packageCatalog: PackageCatalogRow[];
+  customerPackages: CustomerPackageRow[];
+  packageBalances: CustomerPackageBalanceRow[];
+  loyaltyRules: LoyaltyRuleRow[];
+  loyaltyAccount: LoyaltyAccountRow | null;
+  loyaltyEntries: LoyaltyEntryRow[];
+  initialErrorMessage?: string | null;
+}
+
 interface ClienteProfilePanelProps {
   clinicId: string;
   clinicName: string;
@@ -116,6 +128,7 @@ interface ClienteProfilePanelProps {
   canManagePackages: boolean;
   canReadLoyalty: boolean;
   canManageLoyalty: boolean;
+  initialData: ClienteProfileInitialData;
 }
 
 function firstRelationItem<T>(value: SupabaseRelation<T>) {
@@ -189,24 +202,34 @@ export function ClienteProfilePanel({
   canWritePets,
   canManagePackages,
   canReadLoyalty,
-  canManageLoyalty
+  canManageLoyalty,
+  initialData
 }: ClienteProfilePanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [tab, setTab] = useState<TabKey>("resumo");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(
+    initialData.initialErrorMessage ?? null
+  );
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [processingPetId, setProcessingPetId] = useState<string | null>(null);
   const [processingPackageId, setProcessingPackageId] = useState<string | null>(null);
-  const [customer, setCustomer] = useState<CustomerProfileRow | null>(null);
-  const [pets, setPets] = useState<PetRow[]>([]);
-  const [packageCatalog, setPackageCatalog] = useState<PackageCatalogRow[]>([]);
-  const [customerPackages, setCustomerPackages] = useState<CustomerPackageRow[]>([]);
-  const [packageBalances, setPackageBalances] = useState<CustomerPackageBalanceRow[]>([]);
-  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>([]);
-  const [loyaltyAccount, setLoyaltyAccount] = useState<LoyaltyAccountRow | null>(null);
-  const [loyaltyEntries, setLoyaltyEntries] = useState<LoyaltyEntryRow[]>([]);
+  const [customer, setCustomer] = useState<CustomerProfileRow | null>(initialData.customer);
+  const [pets, setPets] = useState<PetRow[]>(initialData.pets);
+  const [packageCatalog, setPackageCatalog] = useState<PackageCatalogRow[]>(initialData.packageCatalog);
+  const [customerPackages, setCustomerPackages] = useState<CustomerPackageRow[]>(
+    initialData.customerPackages
+  );
+  const [packageBalances, setPackageBalances] = useState<CustomerPackageBalanceRow[]>(
+    initialData.packageBalances
+  );
+  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>(initialData.loyaltyRules);
+  const [loyaltyAccount, setLoyaltyAccount] = useState<LoyaltyAccountRow | null>(
+    initialData.loyaltyAccount
+  );
+  const [loyaltyEntries, setLoyaltyEntries] = useState<LoyaltyEntryRow[]>(initialData.loyaltyEntries);
+  const [initialLoadSkipped, setInitialLoadSkipped] = useState(false);
 
   const [fullName, setFullName] = useState(initialCustomerName);
   const [document, setDocument] = useState("");
@@ -286,8 +309,13 @@ export function ClienteProfilePanel({
   );
 
   useEffect(() => {
+    if (!initialLoadSkipped) {
+      setInitialLoadSkipped(true);
+      return;
+    }
+
     void loadData(false);
-  }, [loadData]);
+  }, [initialLoadSkipped, loadData]);
 
   useEffect(() => {
     if (!customer) return;

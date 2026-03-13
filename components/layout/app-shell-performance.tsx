@@ -9,6 +9,7 @@ interface AppShellPerformanceProps {
 
 const IDLE_TIMEOUT_MS = 1_200;
 const PREFETCH_STAGGER_MS = 90;
+const INITIAL_PREFETCH_LIMIT = 10;
 
 let warmedShellModules = false;
 
@@ -32,6 +33,25 @@ function scheduleIdleTask(task: () => void) {
 
   const timeoutId = globalThis.setTimeout(task, 220);
   return () => globalThis.clearTimeout(timeoutId);
+}
+
+function shouldReduceBackgroundWork() {
+  if (typeof navigator === "undefined") {
+    return false;
+  }
+
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection as
+    | { saveData?: boolean; effectiveType?: string }
+    | undefined;
+
+  return (
+    connection?.saveData === true ||
+    connection?.effectiveType === "slow-2g" ||
+    connection?.effectiveType === "2g" ||
+    connection?.effectiveType === "3g"
+  );
 }
 
 export function AppShellPerformance({ routes }: AppShellPerformanceProps) {
@@ -61,10 +81,15 @@ export function AppShellPerformance({ routes }: AppShellPerformanceProps) {
   );
 
   useEffect(() => {
+    if (shouldReduceBackgroundWork()) {
+      return undefined;
+    }
+
     const timeoutIds: Array<ReturnType<typeof globalThis.setTimeout>> = [];
     const cancelIdleTask = scheduleIdleTask(() => {
       orderedRoutes
         .filter((href) => href !== pathname)
+        .slice(0, INITIAL_PREFETCH_LIMIT)
         .forEach((href, index) => {
           const timeoutId = globalThis.setTimeout(
             () => prefetchRoute(href),
@@ -81,7 +106,7 @@ export function AppShellPerformance({ routes }: AppShellPerformanceProps) {
   }, [orderedRoutes, pathname, prefetchRoute]);
 
   useEffect(() => {
-    if (warmedShellModules) {
+    if (warmedShellModules || shouldReduceBackgroundWork()) {
       return;
     }
 
@@ -90,7 +115,8 @@ export function AppShellPerformance({ routes }: AppShellPerformanceProps) {
       void Promise.allSettled([
         import("./global-search"),
         import("./notification-center"),
-        import("./quick-actions-menu")
+        import("./quick-actions-menu"),
+        import("./user-account-menu")
       ]);
     });
 

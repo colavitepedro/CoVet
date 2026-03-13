@@ -81,6 +81,14 @@ interface RelatoriosPanelProps {
   canReadQuotes: boolean;
   canReadStock: boolean;
   canReadAudit: boolean;
+  initialStartDate: string;
+  initialEndDate: string;
+  initialAppointments: AppointmentReportRow[];
+  initialQuotes: QuoteReportRow[];
+  initialMovements: StockReportRow[];
+  initialAuditEvents: AuditEventRow[];
+  initialClinicUsers: ClinicUserDirectoryEntry[];
+  initialErrorMessage?: string | null;
 }
 
 function toNumber(value: number | string | null | undefined) {
@@ -96,16 +104,6 @@ function firstRelationItem<T>(value: SupabaseRelation<T>) {
   if (!value) return null;
   if (Array.isArray(value)) return value[0] ?? null;
   return value;
-}
-
-function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function daysAgoIsoDate(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() - days);
-  return date.toISOString().slice(0, 10);
 }
 
 function formatDateTime(value: string | null) {
@@ -221,23 +219,32 @@ export function RelatoriosPanel({
   canReadAgenda,
   canReadQuotes,
   canReadStock,
-  canReadAudit
+  canReadAudit,
+  initialStartDate,
+  initialEndDate,
+  initialAppointments,
+  initialQuotes,
+  initialMovements,
+  initialAuditEvents,
+  initialClinicUsers,
+  initialErrorMessage = null
 }: RelatoriosPanelProps) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [activeTab, setActiveTab] = useState<ReportTab>("agenda");
-  const [startDate, setStartDate] = useState(() => daysAgoIsoDate(29));
-  const [endDate, setEndDate] = useState(() => todayIsoDate());
+  const [startDate, setStartDate] = useState(initialStartDate);
+  const [endDate, setEndDate] = useState(initialEndDate);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [appointments, setAppointments] = useState<AppointmentReportRow[]>([]);
-  const [quotes, setQuotes] = useState<QuoteReportRow[]>([]);
-  const [movements, setMovements] = useState<StockReportRow[]>([]);
-  const [auditEvents, setAuditEvents] = useState<AuditEventRow[]>([]);
-  const [clinicUsers, setClinicUsers] = useState<ClinicUserDirectoryEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [appointments, setAppointments] = useState<AppointmentReportRow[]>(initialAppointments);
+  const [quotes, setQuotes] = useState<QuoteReportRow[]>(initialQuotes);
+  const [movements, setMovements] = useState<StockReportRow[]>(initialMovements);
+  const [auditEvents, setAuditEvents] = useState<AuditEventRow[]>(initialAuditEvents);
+  const [clinicUsers, setClinicUsers] = useState<ClinicUserDirectoryEntry[]>(initialClinicUsers);
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [initialLoadSkipped, setInitialLoadSkipped] = useState(false);
 
   const reportTabOptions = useMemo(() => {
     const baseOptions: Array<{ value: ReportTab; label: string }> = [
@@ -364,8 +371,13 @@ export function RelatoriosPanel({
   );
 
   useEffect(() => {
+    if (!initialLoadSkipped) {
+      setInitialLoadSkipped(true);
+      return;
+    }
+
     void loadData(false);
-  }, [loadData]);
+  }, [initialLoadSkipped, loadData]);
 
   const clinicUserDirectory = useMemo(
     () => createClinicUserDirectoryMap(clinicUsers),

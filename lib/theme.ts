@@ -1,4 +1,5 @@
 export const THEME_STORAGE_KEY = "covet.theme.v1";
+const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 export const THEME_IDS = ["oceano", "esmeralda", "terracota", "grafite", "lagoa"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -147,6 +148,16 @@ function browserRoot(): HTMLElement | null {
   return document.documentElement;
 }
 
+function writeThemeCookie(themeId: ThemeId) {
+  if (typeof document === "undefined") return;
+
+  try {
+    document.cookie = `${THEME_STORAGE_KEY}=${encodeURIComponent(themeId)}; path=/; max-age=${THEME_COOKIE_MAX_AGE}; samesite=lax`;
+  } catch {
+    // Ignore cookie write failures when the browser blocks persistence.
+  }
+}
+
 export function resolveThemeId(themeId: string | null | undefined): ThemeId {
   const normalized = (themeId ?? "").trim().toLowerCase();
   if (THEME_IDS.includes(normalized as ThemeId)) {
@@ -171,10 +182,11 @@ export function buildThemeBootstrapScript(themeId: string | null | undefined) {
   const payload = JSON.stringify({
     id: theme.id,
     variables: theme.variables,
-    storageKey: THEME_STORAGE_KEY
+    storageKey: THEME_STORAGE_KEY,
+    cookieMaxAge: THEME_COOKIE_MAX_AGE
   });
 
-  return `(()=>{const theme=${payload};const root=document.documentElement;for(const [property,value] of Object.entries(theme.variables)){root.style.setProperty(property,value);}root.setAttribute("data-theme",theme.id);try{window.localStorage.setItem(theme.storageKey,theme.id);}catch{}})();`;
+  return `(()=>{const theme=${payload};const root=document.documentElement;for(const [property,value] of Object.entries(theme.variables)){root.style.setProperty(property,value);}root.setAttribute("data-theme",theme.id);try{window.localStorage.setItem(theme.storageKey,theme.id);}catch{}try{document.cookie=\`${THEME_STORAGE_KEY}=\${encodeURIComponent(theme.id)}; path=/; max-age=\${theme.cookieMaxAge}; samesite=lax\`;}catch{}})();`;
 }
 
 export function readThemeFromStorage(storage: StorageLike | null = browserStorage()) {
@@ -196,6 +208,8 @@ export function saveThemeToStorage(
   } catch {
     // Ignore write failures when browser blocks storage.
   }
+
+  writeThemeCookie(themeId);
 }
 
 export function applyTheme(
@@ -216,5 +230,7 @@ export function applyTheme(
 
 export function initializeTheme() {
   const stored = readThemeFromStorage();
-  return applyTheme(stored ?? DEFAULT_THEME_ID);
+  const appliedTheme = applyTheme(stored ?? DEFAULT_THEME_ID);
+  saveThemeToStorage(appliedTheme);
+  return appliedTheme;
 }

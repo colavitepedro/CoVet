@@ -20,8 +20,11 @@ function buildInitials(value: string) {
 
 export function UserAccountMenu({ userEmail, userDisplayName }: UserAccountMenuProps) {
   const router = useRouter();
-  const supabase = createSupabaseBrowserClient();
-  const initials = useMemo(() => buildInitials(userDisplayName || userEmail), [userDisplayName, userEmail]);
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const initials = useMemo(
+    () => buildInitials(userDisplayName || userEmail),
+    [userDisplayName, userEmail]
+  );
 
   useEffect(() => {
     router.prefetch("/meu-perfil");
@@ -48,6 +51,7 @@ export function UserAccountMenu({ userEmail, userDisplayName }: UserAccountMenuP
 
   return (
     <Dropdown
+      mobileFullWidth
       trigger={
         <span className={styles.avatarButton}>
           {initials} <ChevronDown size={15} />

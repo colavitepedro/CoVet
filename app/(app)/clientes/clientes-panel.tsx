@@ -118,7 +118,7 @@ export function ClientesPanel({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
-  const supabase = createSupabaseBrowserClient();
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
 
   const [customers, setCustomers] = useState<CustomerRow[]>(initialCustomers);
   const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleRow[]>(initialLoyaltyRules);

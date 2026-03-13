@@ -52,7 +52,12 @@ const QuickActionsMenu = dynamic(
   () => import("./quick-actions-menu").then((module) => module.QuickActionsMenu),
   {
     loading: () => (
-      <button type="button" className={styles.topbarIcon} aria-label="Carregando ações rápidas" disabled>
+      <button
+        type="button"
+        className={styles.topbarIcon}
+        aria-label="Carregando ações rápidas"
+        disabled
+      >
         <Zap size={16} />
       </button>
     )

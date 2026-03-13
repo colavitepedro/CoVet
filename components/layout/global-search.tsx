@@ -2,7 +2,14 @@
 
 import { Loader2, Search } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { type KeyboardEvent as ReactKeyboardEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from "react";
 import styles from "./app-shell.module.css";
 
 interface SearchItem {
@@ -53,13 +60,23 @@ export function GlobalSearch() {
 
   const searchPanelVisible =
     searchOpen &&
-    (searchQuery.trim().length > 0 || searchLoading || Boolean(searchError) || searchSections.length > 0);
+    (searchQuery.trim().length > 0 ||
+      searchLoading ||
+      Boolean(searchError) ||
+      searchSections.length > 0);
 
   useEffect(() => {
     setSearchOpen(false);
+    setSearchQuery("");
+    setSearchSections([]);
+    setSearchError(null);
   }, [pathname]);
 
   useEffect(() => {
+    if (!searchOpen) {
+      return undefined;
+    }
+
     function handleOutsideClick(event: MouseEvent) {
       const target = event.target as Node;
       if (!searchRef.current?.contains(target)) {
@@ -79,7 +96,7 @@ export function GlobalSearch() {
       window.removeEventListener("mousedown", handleOutsideClick);
       window.removeEventListener("keydown", handleEscape);
     };
-  }, []);
+  }, [searchOpen]);
 
   useEffect(() => {
     if (deferredSearchQuery.length < 3) {
@@ -136,7 +153,7 @@ export function GlobalSearch() {
   }, [deferredSearchQuery]);
 
   useEffect(() => {
-    if (searchSections.length === 0) {
+    if (!searchOpen || searchSections.length === 0) {
       return;
     }
 
@@ -146,10 +163,13 @@ export function GlobalSearch() {
       .forEach((item) => {
         router.prefetch(item.href);
       });
-  }, [router, searchSections]);
+  }, [router, searchOpen, searchSections]);
 
   function handleRouteChange(href: string) {
     setSearchOpen(false);
+    setSearchQuery("");
+    setSearchSections([]);
+    setSearchError(null);
     router.push(href);
   }
 
@@ -194,7 +214,10 @@ export function GlobalSearch() {
             </div>
           ) : null}
 
-          {!searchLoading && !searchError && deferredSearchQuery.length > 0 && deferredSearchQuery.length < 3 ? (
+          {!searchLoading &&
+          !searchError &&
+          deferredSearchQuery.length > 0 &&
+          deferredSearchQuery.length < 3 ? (
             <div className={styles.panelEmpty}>
               <span>Continue digitando para buscar com pelo menos 3 caracteres.</span>
             </div>
@@ -206,7 +229,10 @@ export function GlobalSearch() {
             </div>
           ) : null}
 
-          {!searchLoading && !searchError && deferredSearchQuery.length >= 3 && searchSections.length === 0 ? (
+          {!searchLoading &&
+          !searchError &&
+          deferredSearchQuery.length >= 3 &&
+          searchSections.length === 0 ? (
             <div className={styles.panelEmpty}>
               <span>Nenhum resultado encontrado para este termo.</span>
             </div>

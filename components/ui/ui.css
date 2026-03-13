@@ -678,6 +678,10 @@
   background: var(--color-surface-alt);
 }
 
+.ui-topbar-panel-backdrop {
+  display: none;
+}
+
 .ui-empty {
   display: flex;
   flex-direction: column;
@@ -1106,6 +1110,17 @@
   .ui-toast {
     min-width: 0;
     max-width: none;
+  }
+
+  .ui-topbar-panel-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    top: var(--topbar-height);
+    z-index: 53;
+    border: none;
+    background: rgba(8, 21, 39, 0.2);
+    backdrop-filter: blur(4px);
   }
 
   .ui-tooltip-wrap {

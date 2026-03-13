@@ -3,6 +3,7 @@
 import { type CSSProperties, ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
+import { useViewportMatch } from "@/lib/use-viewport-match";
 
 interface DropdownItem {
   id: string;
@@ -15,19 +16,22 @@ interface DropdownProps {
   items: DropdownItem[];
   align?: "left" | "right";
   className?: string;
+  mobileFullWidth?: boolean;
 }
 
 export function Dropdown({
   trigger,
   items,
   align = "right",
-  className
+  className,
+  mobileFullWidth = false
 }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [menuStyle, setMenuStyle] = useState<CSSProperties | undefined>(undefined);
+  const isCompactViewport = useViewportMatch(980);
 
   useEffect(() => {
     if (!open) return;
@@ -35,6 +39,17 @@ export function Dropdown({
     function updatePosition() {
       const triggerElement = triggerRef.current;
       if (!triggerElement || typeof window === "undefined") return;
+
+      if (mobileFullWidth && isCompactViewport) {
+        setMenuStyle({
+          position: "fixed",
+          top: "calc(var(--topbar-height) + 8px)",
+          left: "12px",
+          right: "12px",
+          minWidth: "0"
+        });
+        return;
+      }
 
       const viewportPadding = 8;
       const triggerRect = triggerElement.getBoundingClientRect();
@@ -69,9 +84,13 @@ export function Dropdown({
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [align, open]);
+  }, [align, isCompactViewport, mobileFullWidth, open]);
 
   useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
     function handleOutsideClick(event: MouseEvent) {
       const target = event.target as Node;
       const clickedTrigger = ref.current?.contains(target);
@@ -95,7 +114,7 @@ export function Dropdown({
       window.removeEventListener("mousedown", handleOutsideClick);
       window.removeEventListener("keydown", handleEscape);
     };
-  }, []);
+  }, [open]);
 
   return (
     <div ref={ref} className={cn("ui-dropdown", className)}>
@@ -111,21 +130,31 @@ export function Dropdown({
       </button>
       {open && typeof document !== "undefined"
         ? createPortal(
-            <div ref={menuRef} className="ui-dropdown-menu" style={menuStyle} role="menu">
-              {items.map((item) => (
+            <>
+              {mobileFullWidth && isCompactViewport ? (
                 <button
                   type="button"
-                  key={item.id}
-                  className="ui-dropdown-item"
-                  onClick={() => {
-                    void item.onSelect();
-                    setOpen(false);
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>,
+                  className="ui-topbar-panel-backdrop"
+                  aria-label="Fechar painel"
+                  onClick={() => setOpen(false)}
+                />
+              ) : null}
+              <div ref={menuRef} className="ui-dropdown-menu" style={menuStyle} role="menu">
+                {items.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    className="ui-dropdown-item"
+                    onClick={() => {
+                      void item.onSelect();
+                      setOpen(false);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </>,
             document.body
           )
         : null}

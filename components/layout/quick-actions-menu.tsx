@@ -4,6 +4,7 @@ import { CalendarClock, PawPrint, ReceiptText, Scissors, Users2, Zap } from "luc
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useViewportMatch } from "@/lib/use-viewport-match";
 import type { LucideIcon } from "lucide-react";
 import styles from "./app-shell.module.css";
 
@@ -24,6 +25,7 @@ export function QuickActionsMenu({ permissions }: QuickActionsMenuProps) {
   const pathname = usePathname();
   const quickActionsRef = useRef<HTMLDivElement | null>(null);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
+  const isCompactViewport = useViewportMatch(980);
 
   const quickActions = useMemo(() => {
     const items: QuickAction[] = [];
@@ -83,12 +85,10 @@ export function QuickActionsMenu({ permissions }: QuickActionsMenuProps) {
   }, [pathname]);
 
   useEffect(() => {
-    quickActions.forEach((action) => {
-      router.prefetch(action.href);
-    });
-  }, [quickActions, router]);
+    if (!quickActionsOpen) {
+      return undefined;
+    }
 
-  useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
       const target = event.target as Node;
       if (!quickActionsRef.current?.contains(target)) {
@@ -108,7 +108,17 @@ export function QuickActionsMenu({ permissions }: QuickActionsMenuProps) {
       window.removeEventListener("mousedown", handleOutsideClick);
       window.removeEventListener("keydown", handleEscape);
     };
-  }, []);
+  }, [quickActionsOpen]);
+
+  useEffect(() => {
+    if (!quickActionsOpen) {
+      return;
+    }
+
+    quickActions.forEach((action) => {
+      router.prefetch(action.href);
+    });
+  }, [quickActions, quickActionsOpen, router]);
 
   function handleRouteChange(href: string) {
     setQuickActionsOpen(false);
@@ -128,39 +138,50 @@ export function QuickActionsMenu({ permissions }: QuickActionsMenuProps) {
       </button>
 
       {quickActionsOpen ? (
-        <div className={styles.panelSurface}>
-          <div className={styles.panelHeader}>
-            <strong>Ações rápidas</strong>
-            <span>Atalhos para os fluxos mais usados.</span>
-          </div>
+        <>
+          {isCompactViewport ? (
+            <button
+              type="button"
+              className={styles.topbarPanelBackdrop}
+              aria-label="Fechar ações rápidas"
+              onClick={() => setQuickActionsOpen(false)}
+            />
+          ) : null}
 
-          <div className={styles.quickActionsGrid}>
-            {quickActions.length > 0 ? (
-              quickActions.map((action) => {
-                const Icon = action.icon;
-                return (
-                  <button
-                    key={action.id}
-                    type="button"
-                    className={styles.quickActionButton}
-                    data-prefetch-href={action.href}
-                    onClick={() => handleRouteChange(action.href)}
-                  >
-                    <span className={styles.quickActionIcon}>
-                      <Icon size={16} />
-                    </span>
-                    <span className={styles.quickActionTitle}>{action.label}</span>
-                    <span className={styles.quickActionDescription}>{action.description}</span>
-                  </button>
-                );
-              })
-            ) : (
-              <div className={styles.panelEmpty}>
-                <span>Não há ações rápidas liberadas para o seu perfil.</span>
-              </div>
-            )}
+          <div className={styles.panelSurface}>
+            <div className={styles.panelHeader}>
+              <strong>Ações rápidas</strong>
+              <span>Atalhos para os fluxos mais usados.</span>
+            </div>
+
+            <div className={styles.quickActionsGrid}>
+              {quickActions.length > 0 ? (
+                quickActions.map((action) => {
+                  const Icon = action.icon;
+                  return (
+                    <button
+                      key={action.id}
+                      type="button"
+                      className={styles.quickActionButton}
+                      data-prefetch-href={action.href}
+                      onClick={() => handleRouteChange(action.href)}
+                    >
+                      <span className={styles.quickActionIcon}>
+                        <Icon size={16} />
+                      </span>
+                      <span className={styles.quickActionTitle}>{action.label}</span>
+                      <span className={styles.quickActionDescription}>{action.description}</span>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className={styles.panelEmpty}>
+                  <span>Não há ações rápidas liberadas para o seu perfil.</span>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </>
       ) : null}
     </div>
   );

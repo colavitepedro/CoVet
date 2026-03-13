@@ -76,7 +76,6 @@ import {
   type GroomingServiceMode,
   type GroomingServiceSelection
 } from "@/lib/grooming";
-import { buildCsvContent, buildIcsCalendar } from "@/lib/schedule-export";
 import { isMissingColumnError } from "@/lib/supabase-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { useViewportMatch } from "@/lib/use-viewport-match";
@@ -1295,8 +1294,14 @@ export function AgendaPanel({
     const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1);
     const normalizedSearch = deferredSearch.trim().toLowerCase();
     const filteredAppointments: AppointmentViewModel[] = [];
-    const groupedByQueueMap = new Map<string, AppointmentViewModel[]>();
-    const timelineMap = new Map<string, { dateLabel: string; items: AppointmentViewModel[] }>();
+    const shouldBuildBoard = viewMode === "board";
+    const shouldBuildTimeline = viewMode === "timeline";
+    const groupedByQueueMap = shouldBuildBoard
+      ? new Map<string, AppointmentViewModel[]>()
+      : null;
+    const timelineMap = shouldBuildTimeline
+      ? new Map<string, { dateLabel: string; items: AppointmentViewModel[] }>()
+      : null;
     const kpis = {
       scheduled: 0,
       inProgress: 0,
@@ -1324,37 +1329,45 @@ export function AgendaPanel({
       else if (appointment.status === "completed") kpis.completed += 1;
       else kpis.cancelled += 1;
 
-      const queueItems = groupedByQueueMap.get(appointment.queueName) ?? [];
-      queueItems.push(appointment);
-      groupedByQueueMap.set(appointment.queueName, queueItems);
+      if (groupedByQueueMap) {
+        const queueItems = groupedByQueueMap.get(appointment.queueName) ?? [];
+        queueItems.push(appointment);
+        groupedByQueueMap.set(appointment.queueName, queueItems);
+      }
 
-      const timelineEntry = timelineMap.get(appointment.dateKey);
-      if (timelineEntry) {
-        timelineEntry.items.push(appointment);
-      } else {
-        timelineMap.set(appointment.dateKey, {
-          dateLabel: toDateLabel(appointment.startDate),
-          items: [appointment]
-        });
+      if (timelineMap) {
+        const timelineEntry = timelineMap.get(appointment.dateKey);
+        if (timelineEntry) {
+          timelineEntry.items.push(appointment);
+        } else {
+          timelineMap.set(appointment.dateKey, {
+            dateLabel: toDateLabel(appointment.startDate),
+            items: [appointment]
+          });
+        }
       }
     }
 
-    const groupedByQueue = queueFilter === "all"
-      ? Array.from(groupedByQueueMap.entries()).map(([queue, items]) => ({ queue, items }))
-      : [{ queue: queueFilter, items: groupedByQueueMap.get(queueFilter) ?? [] }];
+    const groupedByQueue = groupedByQueueMap
+      ? queueFilter === "all"
+        ? Array.from(groupedByQueueMap.entries()).map(([queue, items]) => ({ queue, items }))
+        : [{ queue: queueFilter, items: groupedByQueueMap.get(queueFilter) ?? [] }]
+      : [];
 
-    if (groupedByQueue.length === 0) {
+    if (groupedByQueueMap && groupedByQueue.length === 0) {
       groupedByQueue.push({
         queue: moduleConfig.fixedType ? queueLabel(moduleConfig.fixedType) : "Agenda geral",
         items: []
       });
     }
 
-    const timelineGroups = Array.from(timelineMap.entries()).map(([dateKey, value]) => ({
-      dateKey,
-      dateLabel: value.dateLabel,
-      items: value.items
-    }));
+    const timelineGroups = timelineMap
+      ? Array.from(timelineMap.entries()).map(([dateKey, value]) => ({
+          dateKey,
+          dateLabel: value.dateLabel,
+          items: value.items
+        }))
+      : [];
 
     return {
       queueOptions: ["all", ...Array.from(queueSet)],
@@ -1373,7 +1386,8 @@ export function AgendaPanel({
     queueFilter,
     selectedDate,
     statusFilter,
-    effectiveTypeFilter
+    effectiveTypeFilter,
+    viewMode
   ]);
 
   const {
@@ -1560,7 +1574,8 @@ export function AgendaPanel({
     setStatusFilter("all");
   }
 
-  function exportAgendaCsv() {
+  async function exportAgendaCsv() {
+    const { buildCsvContent } = await import("@/lib/schedule-export");
     const csv = buildCsvContent(
       [
         "Início",
@@ -1584,7 +1599,8 @@ export function AgendaPanel({
     );
   }
 
-  function exportAgendaIcs() {
+  async function exportAgendaIcs() {
+    const { buildIcsCalendar } = await import("@/lib/schedule-export");
     const ics = buildIcsCalendar(
       filteredAppointments.map((appointment) => ({
         uid: `${moduleConfig.exportPrefix}-${appointment.id}`,

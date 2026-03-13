@@ -57,7 +57,9 @@ export function AppShellFrame({
   useEffect(() => {
     setMobileOpen(false);
     setMobileSearchOpen(false);
+  }, [pathname]);
 
+  useEffect(() => {
     const navLinks = sidebarRef.current?.querySelectorAll<HTMLElement>("[data-nav-href]") ?? [];
     navLinks.forEach((link) => {
       const href = link.dataset.navHref ?? "";

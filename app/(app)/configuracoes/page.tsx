@@ -1,5 +1,5 @@
-﻿import { requireAppPageContext } from "@/lib/app-context";
-import { AccessControlPanel } from "./access-control-panel";
+import { requireAppPageContext } from "@/lib/app-context";
+import { DeferredAccessControlPanel } from "./deferred-access-control-panel";
 import { UsersAdminPanel } from "./users-admin-panel";
 
 export default async function ConfiguracoesPage() {
@@ -17,7 +17,7 @@ export default async function ConfiguracoesPage() {
         canManageClinic={context.hasPermission("clinic.manage")}
       />
       {context.hasPermission("users.manage") ? (
-        <AccessControlPanel
+        <DeferredAccessControlPanel
           clinicId={context.activeMembership.clinicId}
           currentUserId={context.userId}
           permissions={context.permissions}

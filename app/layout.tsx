@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Manrope, Sora } from "next/font/google";
-import { DEFAULT_THEME_ID, getThemeStyleVars } from "@/lib/theme";
+import { DEFAULT_THEME_ID, getThemeStyleVars, resolveThemeId, THEME_STORAGE_KEY } from "@/lib/theme";
 import "./globals.css";
 import "@/components/ui/ui.css";
 
@@ -36,11 +37,16 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialThemeId = resolveThemeId(
+    cookies().get(THEME_STORAGE_KEY)?.value ?? DEFAULT_THEME_ID
+  );
+
   return (
     <html
       lang="pt-BR"
-      data-theme={DEFAULT_THEME_ID}
-      style={getThemeStyleVars(DEFAULT_THEME_ID) as React.CSSProperties}
+      suppressHydrationWarning
+      data-theme={initialThemeId}
+      style={getThemeStyleVars(initialThemeId) as React.CSSProperties}
     >
       <body className={`${manrope.variable} ${sora.variable}`}>
         {children}

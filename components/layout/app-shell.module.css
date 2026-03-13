@@ -747,6 +747,10 @@
   display: none;
 }
 
+.topbarPanelBackdrop {
+  display: none;
+}
+
 .spin {
   animation: spin 0.9s linear infinite;
 }
@@ -833,12 +837,48 @@
     backdrop-filter: blur(6px);
   }
 
+  .topbarPanelBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    top: var(--topbar-height);
+    z-index: 53;
+    border: none;
+    background: rgba(8, 21, 39, 0.2);
+    backdrop-filter: blur(4px);
+  }
+
   .panelSurface {
-    width: min(360px, calc(100vw - 24px));
+    position: fixed;
+    top: calc(var(--topbar-height) + 8px);
+    left: 12px;
+    right: 12px;
+    z-index: 54;
+    width: auto;
+    max-height: calc(100dvh - var(--topbar-height) - 20px);
+    overflow: auto;
   }
 
   .topbarCenter .panelSurface {
-    width: min(560px, calc(100vw - 24px));
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .topbarRight .panelSurface {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .panelHeader {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: -14px -14px 14px;
+    padding: 14px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border-soft);
   }
 
   .menuLink {
@@ -884,7 +924,8 @@
   }
 
   .panelSurface {
-    width: min(340px, calc(100vw - 20px));
+    left: 10px;
+    right: 10px;
   }
 
   .mobileSearchSurface {
