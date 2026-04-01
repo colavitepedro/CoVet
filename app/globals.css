@@ -78,7 +78,11 @@ html {
 }
 
 html.has-mobile-page-actions {
-  --mobile-page-actions-offset: calc(156px + env(safe-area-inset-bottom));
+  --mobile-page-actions-offset: calc(188px + env(safe-area-inset-bottom));
+}
+
+html.has-mobile-page-actions-collapsed {
+  --mobile-page-actions-offset: calc(72px + env(safe-area-inset-bottom));
 }
 
 body {
@@ -169,6 +173,10 @@ textarea {
 
 @media (max-width: 480px) {
   html.has-mobile-page-actions {
-    --mobile-page-actions-offset: calc(172px + env(safe-area-inset-bottom));
+    --mobile-page-actions-offset: calc(204px + env(safe-area-inset-bottom));
+  }
+
+  html.has-mobile-page-actions-collapsed {
+    --mobile-page-actions-offset: calc(84px + env(safe-area-inset-bottom));
   }
 }

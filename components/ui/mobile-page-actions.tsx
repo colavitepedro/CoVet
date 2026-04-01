@@ -1,6 +1,7 @@
 "use client";
 
-import { ReactNode, useEffect } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useViewportMatch } from "@/lib/use-viewport-match";
 
@@ -20,16 +21,25 @@ export function MobilePageActions({
   className
 }: MobilePageActionsProps) {
   const isVisible = useViewportMatch(visibleBelow);
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     if (!reserveSpace || !isVisible) return;
 
-    document.documentElement.classList.add("has-mobile-page-actions");
+    const root = document.documentElement;
+    root.classList.toggle("has-mobile-page-actions", !collapsed);
+    root.classList.toggle("has-mobile-page-actions-collapsed", collapsed);
 
     return () => {
-      document.documentElement.classList.remove("has-mobile-page-actions");
+      root.classList.remove("has-mobile-page-actions");
+      root.classList.remove("has-mobile-page-actions-collapsed");
     };
-  }, [isVisible, reserveSpace]);
+  }, [collapsed, isVisible, reserveSpace]);
+
+  useEffect(() => {
+    if (isVisible) return;
+    setCollapsed(false);
+  }, [isVisible]);
 
   if (!isVisible) {
     return null;
@@ -38,13 +48,40 @@ export function MobilePageActions({
   const trimmedSecondaryActions = secondaryActions.slice(0, 2);
 
   return (
-    <div className={cn("ui-mobile-page-actions", className)}>
-      <div className="ui-mobile-page-actions-bar">
-        {trimmedSecondaryActions.length > 0 ? (
-          <div className="ui-mobile-page-actions-secondary">{trimmedSecondaryActions}</div>
-        ) : null}
-        <div className="ui-mobile-page-actions-primary">{primaryAction}</div>
-      </div>
+    <div className={cn("ui-mobile-page-actions", collapsed && "is-collapsed", className)}>
+      {collapsed ? (
+        <div className="ui-mobile-page-actions-collapsed">
+          <button
+            type="button"
+            className="ui-mobile-page-actions-toggle ui-mobile-page-actions-toggle-collapsed"
+            aria-label="Mostrar ações rápidas"
+            aria-expanded="false"
+            onClick={() => setCollapsed(false)}
+          >
+            <ChevronUp size={16} />
+            <span>Mostrar ações</span>
+          </button>
+        </div>
+      ) : (
+        <div className="ui-mobile-page-actions-bar">
+          <div className="ui-mobile-page-actions-head">
+            <span>Ações rápidas</span>
+            <button
+              type="button"
+              className="ui-mobile-page-actions-toggle"
+              aria-label="Ocultar ações rápidas"
+              aria-expanded="true"
+              onClick={() => setCollapsed(true)}
+            >
+              <ChevronDown size={16} />
+            </button>
+          </div>
+          {trimmedSecondaryActions.length > 0 ? (
+            <div className="ui-mobile-page-actions-secondary">{trimmedSecondaryActions}</div>
+          ) : null}
+          <div className="ui-mobile-page-actions-primary">{primaryAction}</div>
+        </div>
+      )}
     </div>
   );
 }
