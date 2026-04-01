@@ -585,3 +585,28 @@
     max-width: 100%;
   }
 }
+
+@media (max-width: 560px) {
+  .actionsInline,
+  .passwordActions,
+  .formFooter,
+  .clinicActions,
+  .themeActionsCompact {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .actionsInline :global(.ui-button),
+  .passwordActions :global(.ui-button),
+  .formFooter :global(.ui-button),
+  .clinicActions :global(.ui-button),
+  .themeActionsCompact :global(.ui-button) {
+    width: 100%;
+  }
+
+  .themeSummary {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

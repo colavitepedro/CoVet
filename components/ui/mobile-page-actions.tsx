@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import { cn } from "@/lib/cn";
 import { useViewportMatch } from "@/lib/use-viewport-match";
 
@@ -21,6 +21,16 @@ export function MobilePageActions({
 }: MobilePageActionsProps) {
   const isVisible = useViewportMatch(visibleBelow);
 
+  useEffect(() => {
+    if (!reserveSpace || !isVisible) return;
+
+    document.documentElement.classList.add("has-mobile-page-actions");
+
+    return () => {
+      document.documentElement.classList.remove("has-mobile-page-actions");
+    };
+  }, [isVisible, reserveSpace]);
+
   if (!isVisible) {
     return null;
   }
@@ -28,16 +38,13 @@ export function MobilePageActions({
   const trimmedSecondaryActions = secondaryActions.slice(0, 2);
 
   return (
-    <>
-      {reserveSpace ? <div className="ui-mobile-page-actions-spacer" aria-hidden="true" /> : null}
-      <div className={cn("ui-mobile-page-actions", className)}>
-        <div className="ui-mobile-page-actions-bar">
-          {trimmedSecondaryActions.length > 0 ? (
-            <div className="ui-mobile-page-actions-secondary">{trimmedSecondaryActions}</div>
-          ) : null}
-          <div className="ui-mobile-page-actions-primary">{primaryAction}</div>
-        </div>
+    <div className={cn("ui-mobile-page-actions", className)}>
+      <div className="ui-mobile-page-actions-bar">
+        {trimmedSecondaryActions.length > 0 ? (
+          <div className="ui-mobile-page-actions-secondary">{trimmedSecondaryActions}</div>
+        ) : null}
+        <div className="ui-mobile-page-actions-primary">{primaryAction}</div>
       </div>
-    </>
+    </div>
   );
 }

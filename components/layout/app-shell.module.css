@@ -27,7 +27,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 .brandHome {
@@ -95,6 +97,8 @@
   font-weight: 800;
   letter-spacing: 0.015em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .clinicSwitcherWrap {
@@ -204,6 +208,7 @@
 .topbarRight {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 8px;
   position: relative;
   z-index: 1;
@@ -728,7 +733,7 @@
   padding-top: calc(var(--topbar-height) + 18px);
   padding-left: calc(var(--sidebar-width) + 18px);
   padding-right: 16px;
-  padding-bottom: 24px;
+  padding-bottom: calc(24px + var(--mobile-page-actions-offset, 0px));
   transition: padding-left var(--transition-base);
 }
 
@@ -779,6 +784,7 @@
 
 @media (max-width: 980px) {
   .topbar {
+    justify-content: flex-start;
     padding: 0 12px;
     gap: 8px;
   }
@@ -798,9 +804,7 @@
 
   .clinicName {
     display: inline-flex;
-    max-width: 16ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    max-width: 12ch;
   }
 
   .topbarRight {
@@ -905,6 +909,7 @@
 @media (max-width: 640px) {
   .topbar {
     padding: 0 10px;
+    gap: 6px;
   }
 
   .brandHome,
@@ -916,11 +921,17 @@
 
   .clinicName {
     font-size: 12px;
+    max-width: 9ch;
   }
 
   .avatarButton {
-    padding-inline: 10px;
-    gap: 6px;
+    min-width: 40px;
+    padding-inline: 8px;
+    gap: 4px;
+  }
+
+  .topbarRight {
+    gap: 4px;
   }
 
   .panelSurface {
@@ -932,5 +943,19 @@
     left: 10px;
     right: 10px;
     padding: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .clinicStack {
+    display: none;
+  }
+
+  .topbarLeft {
+    gap: 8px;
+  }
+
+  .avatarButton svg {
+    display: none;
   }
 }

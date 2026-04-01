@@ -531,3 +531,36 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 560px) {
+  .formActions,
+  .consultActions,
+  .actionsInline,
+  .detailActions {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .formActions > *,
+  .consultActions > *,
+  .actionsInline > *,
+  .detailActions > * {
+    width: 100%;
+  }
+
+  .itemTypeSwitch {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .itemTypeChip {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .quoteMeta {
+    display: grid;
+    gap: 8px;
+  }
+}

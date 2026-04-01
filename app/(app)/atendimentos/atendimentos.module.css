@@ -604,3 +604,37 @@
     width: 100%;
   }
 }
+
+@media (max-width: 560px) {
+  .headerActions,
+  .formActions,
+  .actionGroup,
+  .detailHeaderActions,
+  .detailActionBar,
+  .directionActions,
+  .actionsInline {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .headerActions > *,
+  .formActions > *,
+  .actionGroup > *,
+  .detailHeaderActions > *,
+  .detailActionBar > *,
+  .directionActions > *,
+  .actionsInline > * {
+    width: 100%;
+  }
+
+  .sectionHeaderRow,
+  .cardTop,
+  .columnHeader,
+  .timelineHeader,
+  .metricHead,
+  .alertHead {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

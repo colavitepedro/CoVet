@@ -572,3 +572,35 @@
     min-height: 160px;
   }
 }
+
+@media (max-width: 560px) {
+  .monthActionRow,
+  .eventTop,
+  .eventDetailHero,
+  .dayTop {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .exportGroup,
+  .monthControls {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .exportGroup > *,
+  .monthControls > * {
+    width: 100%;
+  }
+
+  .dayTopRight {
+    justify-content: space-between;
+  }
+
+  .eventMeta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}

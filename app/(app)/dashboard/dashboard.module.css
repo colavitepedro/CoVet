@@ -380,3 +380,23 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 560px) {
+  .controlBlock :global(.ui-tabs),
+  .exportActions,
+  .customRangeActions {
+    width: 100%;
+  }
+
+  .exportActions,
+  .customRangeActions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .exportActions :global(.ui-button),
+  .exportActions :global(.ui-dropdown),
+  .customRangeActions :global(.ui-button) {
+    width: 100%;
+  }
+}
