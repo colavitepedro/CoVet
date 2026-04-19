@@ -16,6 +16,14 @@ class MobileUser {
   final String id;
   final String email;
   final String displayName;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'email': email,
+      'displayName': displayName,
+    };
+  }
 }
 
 class MobileMembership {
@@ -48,6 +56,18 @@ class MobileMembership {
   final String roleName;
   final String themeId;
   final String? activatedAt;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'clinicId': clinicId,
+      'clinicName': clinicName,
+      'roleId': roleId,
+      'roleCode': roleCode,
+      'roleName': roleName,
+      'themeId': themeId,
+      'activatedAt': activatedAt,
+    };
+  }
 }
 
 class MobileAppContext {
@@ -85,6 +105,16 @@ class MobileAppContext {
 
   bool hasAnyPermission(List<String> codes) {
     return codes.any(permissions.contains);
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'user': user.toJson(),
+      'activeMembership': activeMembership.toJson(),
+      'memberships':
+          memberships.map((membership) => membership.toJson()).toList(),
+      'permissions': permissions,
+    };
   }
 }
 

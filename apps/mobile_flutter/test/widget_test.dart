@@ -16,6 +16,7 @@ void main() {
               supabaseAnonKey: '',
               apiBaseUrl: '',
               enableFirebase: false,
+              allowLocalApi: false,
             ),
           ),
           fcmTokenProvider.overrideWithValue(null),

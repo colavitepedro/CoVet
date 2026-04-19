@@ -4,6 +4,7 @@ param(
   [string]$DeviceId = "",
   [ValidateSet("run", "build-apk-debug", "build-apk-release")]
   [string]$Command = "run",
+  [switch]$AllowLocalApi,
   [switch]$EnableFirebase
 )
 
@@ -52,6 +53,8 @@ $resolvedApiBaseUrl = if ($ApiBaseUrl.Trim().Length -gt 0) {
 } else {
   "http://10.0.2.2:3000"
 }
+$isLocalApiBaseUrl = $resolvedApiBaseUrl -match '^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)'
+$allowLocalApiValue = $AllowLocalApi.IsPresent -or ($Command -eq "run" -and $isLocalApiBaseUrl)
 
 if (-not $supabaseUrl -or -not $supabaseAnonKey) {
   throw "Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY na raiz do projeto."
@@ -67,6 +70,7 @@ $arguments += @(
   "--dart-define=COVET_SUPABASE_URL=$supabaseUrl",
   "--dart-define=COVET_SUPABASE_ANON_KEY=$supabaseAnonKey",
   "--dart-define=COVET_API_BASE_URL=$resolvedApiBaseUrl",
+  "--dart-define=COVET_ALLOW_LOCAL_API=$($allowLocalApiValue.ToString().ToLowerInvariant())",
   "--dart-define=COVET_ENABLE_FIREBASE=$($EnableFirebase.IsPresent.ToString().ToLowerInvariant())"
 )
 

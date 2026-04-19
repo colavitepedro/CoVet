@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { type ActiveClinicOption, resolveActiveClinic } from "@/lib/active-clinic";
 import {
@@ -29,6 +30,15 @@ interface ClinicRolePermissionRow {
   permissions: SupabaseRelation<{ code: string | null }>;
 }
 
+interface CachedMobileAppContext {
+  userId: string;
+  userEmail: string;
+  userDisplayName: string;
+  activeMembership: ActiveClinicOption;
+  memberships: ActiveClinicOption[];
+  permissions: string[];
+}
+
 export interface MobileAppContext {
   userId: string;
   userEmail: string;
@@ -50,6 +60,74 @@ export interface SerializedMobileAppContext {
   activeMembership: ActiveClinicOption;
   memberships: ActiveClinicOption[];
   permissions: string[];
+}
+
+const MOBILE_CONTEXT_CACHE_TTL_MS = Math.max(
+  Number(process.env.COVET_MOBILE_CONTEXT_CACHE_TTL_MS ?? 30_000),
+  0
+);
+
+const globalContextCache = globalThis as typeof globalThis & {
+  __covetMobileContextCache?: Map<string, { expiresAt: number; context: CachedMobileAppContext }>;
+};
+
+function getContextCache() {
+  if (!globalContextCache.__covetMobileContextCache) {
+    globalContextCache.__covetMobileContextCache = new Map();
+  }
+
+  return globalContextCache.__covetMobileContextCache;
+}
+
+function tokenCacheKey(accessToken: string, clinicId: string | null) {
+  const tokenHash = createHash("sha256").update(accessToken).digest("base64url").slice(0, 32);
+  return `${tokenHash}:${clinicId ?? "auto"}`;
+}
+
+function withPermissionHelpers(context: CachedMobileAppContext, accessToken: string): MobileAppContext {
+  return {
+    ...context,
+    accessToken,
+    hasPermission: (code: string) => hasPermission(context.permissions, code),
+    hasAnyPermission: (codes: readonly string[]) => hasAnyPermission(context.permissions, codes)
+  };
+}
+
+function readCachedContext(accessToken: string, clinicId: string | null) {
+  if (MOBILE_CONTEXT_CACHE_TTL_MS <= 0) {
+    return null;
+  }
+
+  const cache = getContextCache();
+  const entry = cache.get(tokenCacheKey(accessToken, clinicId));
+  if (!entry || entry.expiresAt <= Date.now()) {
+    if (entry) {
+      cache.delete(tokenCacheKey(accessToken, clinicId));
+    }
+    return null;
+  }
+
+  return withPermissionHelpers(entry.context, accessToken);
+}
+
+function writeCachedContext(accessToken: string, clinicId: string | null, context: CachedMobileAppContext) {
+  if (MOBILE_CONTEXT_CACHE_TTL_MS <= 0) {
+    return;
+  }
+
+  const cache = getContextCache();
+  const now = Date.now();
+  if (cache.size > 500) {
+    for (const [key, value] of cache.entries()) {
+      if (value.expiresAt <= now) {
+        cache.delete(key);
+      }
+    }
+  }
+  cache.set(tokenCacheKey(accessToken, clinicId), {
+    context,
+    expiresAt: now + MOBILE_CONTEXT_CACHE_TTL_MS
+  });
 }
 
 export function getBearerToken(request: Request) {
@@ -162,6 +240,12 @@ export async function getMobileAppContext(
     return null;
   }
 
+  const requestedClinicId = options.clinicId?.trim() || null;
+  const cached = readCachedContext(accessToken, requestedClinicId);
+  if (cached) {
+    return cached;
+  }
+
   const supabase = createSupabaseMobileClient(accessToken);
   const {
     data: { user },
@@ -194,7 +278,6 @@ export async function getMobileAppContext(
     };
   });
 
-  const requestedClinicId = options.clinicId?.trim() || null;
   const activeMembership = requestedClinicId
     ? memberships.find((membership) => membership.clinicId === requestedClinicId) ?? null
     : resolveActiveClinic(memberships, null);
@@ -234,13 +317,19 @@ export async function getMobileAppContext(
       ? basePermissions
       : resolveEffectivePermissionCodes(basePermissions, permissionOverrides);
 
-  return {
+  const context = {
     userId: user.id,
     userEmail: user.email ?? "usuario@covet.local",
     userDisplayName: resolveUserDisplayName(user),
     activeMembership,
     memberships,
-    permissions,
+    permissions
+  };
+
+  writeCachedContext(accessToken, requestedClinicId, context);
+
+  return {
+    ...context,
     accessToken,
     hasPermission: (code: string) => hasPermission(permissions, code),
     hasAnyPermission: (codes: readonly string[]) => hasAnyPermission(permissions, codes)
