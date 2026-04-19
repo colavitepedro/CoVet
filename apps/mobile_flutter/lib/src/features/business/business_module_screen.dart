@@ -137,8 +137,12 @@ class _BusinessModuleScreenState extends ConsumerState<BusinessModuleScreen> {
     BusinessRepository repository,
     String clinicId,
   ) async {
-    final items = await repository.loadCatalogItems(clinicId);
-    final movements = await repository.loadStockMovements(clinicId);
+    final results = await Future.wait<dynamic>([
+      repository.loadCatalogItems(clinicId),
+      repository.loadStockMovements(clinicId),
+    ]);
+    final items = results[0] as List<CatalogItemRecord>;
+    final movements = results[1] as List<StockMovementRecord>;
     return _StockData(
       items: items.where((item) => item.trackStock).toList(),
       movements: movements,
@@ -149,9 +153,14 @@ class _BusinessModuleScreenState extends ConsumerState<BusinessModuleScreen> {
     BusinessRepository repository,
     String clinicId,
   ) async {
-    final rules = await repository.loadLoyaltyRules(clinicId);
-    final rewards = await repository.loadLoyaltyRewards(clinicId);
-    final accounts = await repository.loadLoyaltyAccounts(clinicId);
+    final results = await Future.wait<dynamic>([
+      repository.loadLoyaltyRules(clinicId),
+      repository.loadLoyaltyRewards(clinicId),
+      repository.loadLoyaltyAccounts(clinicId),
+    ]);
+    final rules = results[0] as List<LoyaltyRuleRecord>;
+    final rewards = results[1] as List<LoyaltyRewardRecord>;
+    final accounts = results[2] as List<LoyaltyAccountRecord>;
     return _LoyaltyData(rules: rules, rewards: rewards, accounts: accounts);
   }
 
@@ -1050,10 +1059,13 @@ class _BusinessModuleScreenState extends ConsumerState<BusinessModuleScreen> {
     final appContext = await ref.read(mobileContextControllerProvider.future);
     final repository = ref.read(businessRepositoryProvider);
     if (appContext == null || repository == null || !mounted) return;
-    final customers = await repository
-        .loadCustomerOptions(appContext.activeMembership.clinicId);
-    final pets =
-        await repository.loadPetOptions(appContext.activeMembership.clinicId);
+    final clinicId = appContext.activeMembership.clinicId;
+    final options = await Future.wait<dynamic>([
+      repository.loadCustomerOptions(clinicId),
+      repository.loadPetOptions(clinicId),
+    ]);
+    final customers = options[0] as List<BusinessOption>;
+    final pets = options[1] as List<BusinessOption>;
     if (!mounted) return;
     final input = await showModalBottomSheet<QuoteInput>(
       context: context,
@@ -1075,9 +1087,14 @@ class _BusinessModuleScreenState extends ConsumerState<BusinessModuleScreen> {
     final api = ref.read(mobileApiClientProvider);
     if (appContext == null || repository == null || !mounted) return;
     final clinicId = appContext.activeMembership.clinicId;
-    final catalogItems = await repository.loadCatalogItems(clinicId);
-    final packages = await repository.loadPackageOptions(clinicId);
-    final vaccinations = await repository.loadVaccinationOptions(clinicId);
+    final options = await Future.wait<dynamic>([
+      repository.loadCatalogItems(clinicId),
+      repository.loadPackageOptions(clinicId),
+      repository.loadVaccinationOptions(clinicId),
+    ]);
+    final catalogItems = options[0] as List<CatalogItemRecord>;
+    final packages = options[1] as List<BusinessOption>;
+    final vaccinations = options[2] as List<BusinessOption>;
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,

@@ -477,53 +477,64 @@ class BusinessRepository {
     required String clinicId,
     required DateTime start,
   }) async {
-    final appointmentsRows = await supabase
-        .from('appointments')
-        .select('id, appointment_type, status')
-        .eq('clinic_id', clinicId)
-        .gte('scheduled_start', start.toUtc().toIso8601String())
-        .limit(1000);
-    final quotesRows = await supabase
-        .from('quotes')
-        .select('id, status, total')
-        .eq('clinic_id', clinicId)
-        .gte('created_at', start.toUtc().toIso8601String())
-        .limit(1000);
-    final stockRows = await supabase
-        .from('stock_movements')
-        .select('id')
-        .eq('clinic_id', clinicId)
-        .gte('created_at', start.toUtc().toIso8601String())
-        .limit(1000);
-    final auditRows = await supabase
-        .from('audit_events')
-        .select('id')
-        .eq('clinic_id', clinicId)
-        .gte('created_at', start.toUtc().toIso8601String())
-        .limit(1000);
-    final vaccinationsRows = await supabase
-        .from('vaccinations')
-        .select('id, status, next_due_date')
-        .eq('clinic_id', clinicId)
-        .limit(1000);
-    final examsRows = await supabase
-        .from('exam_orders')
-        .select('id, status')
-        .eq('clinic_id', clinicId)
-        .gte('created_at', start.toUtc().toIso8601String())
-        .limit(1000);
-    final customersRows = await supabase
-        .from('customers')
-        .select('id')
-        .eq('clinic_id', clinicId)
-        .eq('is_active', true)
-        .limit(1000);
-    final petsRows = await supabase
-        .from('pets')
-        .select('id')
-        .eq('clinic_id', clinicId)
-        .eq('is_active', true)
-        .limit(1000);
+    final startIso = start.toUtc().toIso8601String();
+    final results = await Future.wait<dynamic>([
+      supabase
+          .from('appointments')
+          .select('id, appointment_type, status')
+          .eq('clinic_id', clinicId)
+          .gte('scheduled_start', startIso)
+          .limit(1000),
+      supabase
+          .from('quotes')
+          .select('id, status, total')
+          .eq('clinic_id', clinicId)
+          .gte('created_at', startIso)
+          .limit(1000),
+      supabase
+          .from('stock_movements')
+          .select('id')
+          .eq('clinic_id', clinicId)
+          .gte('created_at', startIso)
+          .limit(1000),
+      supabase
+          .from('audit_events')
+          .select('id')
+          .eq('clinic_id', clinicId)
+          .gte('created_at', startIso)
+          .limit(1000),
+      supabase
+          .from('vaccinations')
+          .select('id, status, next_due_date')
+          .eq('clinic_id', clinicId)
+          .limit(1000),
+      supabase
+          .from('exam_orders')
+          .select('id, status')
+          .eq('clinic_id', clinicId)
+          .gte('created_at', startIso)
+          .limit(1000),
+      supabase
+          .from('customers')
+          .select('id')
+          .eq('clinic_id', clinicId)
+          .eq('is_active', true)
+          .limit(1000),
+      supabase
+          .from('pets')
+          .select('id')
+          .eq('clinic_id', clinicId)
+          .eq('is_active', true)
+          .limit(1000),
+    ]);
+    final appointmentsRows = results[0] as List<dynamic>;
+    final quotesRows = results[1] as List<dynamic>;
+    final stockRows = results[2] as List<dynamic>;
+    final auditRows = results[3] as List<dynamic>;
+    final vaccinationsRows = results[4] as List<dynamic>;
+    final examsRows = results[5] as List<dynamic>;
+    final customersRows = results[6] as List<dynamic>;
+    final petsRows = results[7] as List<dynamic>;
 
     final appointments = appointmentsRows.whereType<Map<String, dynamic>>();
     final quotes = quotesRows.whereType<Map<String, dynamic>>();

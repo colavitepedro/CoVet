@@ -205,34 +205,39 @@ class ClinicalRepository {
     required String clinicId,
     required CalendarQuery query,
   }) async {
-    final events = <CalendarEventRecord>[];
+    final loaders = <Future<List<CalendarEventRecord>>>[];
 
     if (query.canReadAgenda) {
-      final appointments = await loadAppointments(
-        clinicId: clinicId,
-        query: AppointmentQuery(
-          start: query.start,
-          end: query.end,
-          limit: 500,
+      loaders.add(
+        loadAppointments(
+          clinicId: clinicId,
+          query: AppointmentQuery(
+            start: query.start,
+            end: query.end,
+            limit: 500,
+          ),
+        ).then(
+          (appointments) => appointments
+              .where((item) => item.status != 'cancelled')
+              .map(_calendarEventFromAppointment)
+              .toList(),
         ),
       );
-      events.addAll(appointments
-          .where((item) => item.status != 'cancelled')
-          .map(_calendarEventFromAppointment));
     }
 
     if (query.canReadVaccines) {
-      events.addAll(await _loadVaccinationEvents(clinicId, query));
+      loaders.add(_loadVaccinationEvents(clinicId, query));
     }
 
     if (query.canReadExams) {
-      events.addAll(await _loadExamEvents(clinicId, query));
+      loaders.add(_loadExamEvents(clinicId, query));
     }
 
     if (query.canReadPackages) {
-      events.addAll(await _loadPackageEvents(clinicId, query));
+      loaders.add(_loadPackageEvents(clinicId, query));
     }
 
+    final events = (await Future.wait(loaders)).expand((list) => list).toList();
     events.sort(compareCalendarEvents);
     return events
         .where((event) => isInRange(event.date, query.start, query.end))
@@ -244,23 +249,27 @@ class ClinicalRepository {
     required DateTime start,
     required DateTime end,
   }) async {
-    final appointments = await loadAppointments(
-      clinicId: clinicId,
-      query: AppointmentQuery(
-        start: start,
-        end: end,
-        limit: 500,
-        descending: true,
+    final results = await Future.wait<dynamic>([
+      loadAppointments(
+        clinicId: clinicId,
+        query: AppointmentQuery(
+          start: start,
+          end: end,
+          limit: 500,
+          descending: true,
+        ),
       ),
-    );
-    final notesRows = await supabase
-        .from('appointment_clinical_notes')
-        .select(
-            'id, appointment_id, note_type, note, is_private, created_by, created_at')
-        .eq('clinic_id', clinicId)
-        .gte('created_at', start.toUtc().toIso8601String())
-        .order('created_at', ascending: false)
-        .limit(1000);
+      supabase
+          .from('appointment_clinical_notes')
+          .select(
+              'id, appointment_id, note_type, note, is_private, created_by, created_at')
+          .eq('clinic_id', clinicId)
+          .gte('created_at', start.toUtc().toIso8601String())
+          .order('created_at', ascending: false)
+          .limit(1000),
+    ]);
+    final appointments = results[0] as List<AppointmentRecord>;
+    final notesRows = results[1] as List<dynamic>;
     final notes = notesRows
         .whereType<Map<String, dynamic>>()
         .map(ClinicalNoteRecord.fromSupabase)

@@ -34,13 +34,19 @@ class MobileApiException implements Exception {
 }
 
 class MobileApiClient {
-  const MobileApiClient({
+  MobileApiClient({
     required this.config,
     required this.supabase,
-  });
+    http.Client? httpClient,
+  }) : httpClient = httpClient ?? http.Client();
 
   final AppConfig config;
   final SupabaseClient supabase;
+  final http.Client httpClient;
+
+  void close() {
+    httpClient.close();
+  }
 
   Future<MobileAppContext> loadContext({String? clinicId}) async {
     final json = await _getJson('/api/mobile/context', clinicId: clinicId);
@@ -199,7 +205,7 @@ class MobileApiClient {
     Map<String, String>? queryParameters,
   }) async {
     try {
-      final response = await http
+      final response = await httpClient
           .get(
             _uri(path, clinicId: clinicId, queryParameters: queryParameters),
             headers: await _headers(clinicId: clinicId),
@@ -225,7 +231,7 @@ class MobileApiClient {
     String? clinicId,
   }) async {
     try {
-      final response = await http
+      final response = await httpClient
           .post(
             _uri(path),
             headers: await _headers(clinicId: clinicId),
@@ -253,7 +259,7 @@ class MobileApiClient {
     String? clinicId,
   }) async {
     try {
-      final response = await http
+      final response = await httpClient
           .post(
             _uri(path),
             headers: await _headers(clinicId: clinicId),

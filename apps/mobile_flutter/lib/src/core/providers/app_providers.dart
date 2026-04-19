@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +16,9 @@ import '../services/clinic_records_repository.dart';
 import '../services/business_repository.dart';
 
 const _activeClinicKey = 'covet.activeClinicId';
+const _contextCacheKey = 'covet.mobileContextCache';
+const _contextCacheWrittenAtKey = 'covet.mobileContextCacheWrittenAt';
+const _contextCacheTtl = Duration(minutes: 2);
 const apiBaseUrlOverrideKey = 'covet.apiBaseUrlOverride';
 
 String? initialApiBaseUrlOverride;
@@ -62,7 +67,9 @@ final mobileApiClientProvider = Provider<MobileApiClient?>((ref) {
     return null;
   }
 
-  return MobileApiClient(config: config, supabase: supabase);
+  final api = MobileApiClient(config: config, supabase: supabase);
+  ref.onDispose(api.close);
+  return api;
 });
 
 final operationalRepositoryProvider = Provider<OperationalRepository?>((ref) {
@@ -146,6 +153,32 @@ class MobileContextController extends AsyncNotifier<MobileAppContext?> {
 
     final preferences = await ref.watch(sharedPreferencesProvider.future);
     final clinicId = preferences.getString(_activeClinicKey);
+    final cached = _readCachedContext(
+      preferences: preferences,
+      userId: supabase!.auth.currentUser?.id,
+      clinicId: clinicId,
+    );
+    if (cached != null) {
+      Future.microtask(() => _refreshContextInBackground(
+            api: api,
+            preferences: preferences,
+            clinicId: clinicId,
+          ));
+      return cached;
+    }
+
+    return _loadNetworkContext(
+      api: api,
+      preferences: preferences,
+      clinicId: clinicId,
+    );
+  }
+
+  Future<MobileAppContext> _loadNetworkContext({
+    required MobileApiClient api,
+    required SharedPreferences preferences,
+    required String? clinicId,
+  }) async {
     MobileAppContext context;
     try {
       context = await api.loadContext(clinicId: clinicId);
@@ -161,12 +194,25 @@ class MobileContextController extends AsyncNotifier<MobileAppContext?> {
       _activeClinicKey,
       context.activeMembership.clinicId,
     );
+    await _writeCachedContext(preferences, context);
     return context;
   }
 
   Future<void> refresh() async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(build);
+    state = await AsyncValue.guard(() async {
+      final api = ref.read(mobileApiClientProvider);
+      final supabase = ref.read(supabaseClientProvider);
+      if (api == null || supabase?.auth.currentSession == null) {
+        return null;
+      }
+      final preferences = await ref.read(sharedPreferencesProvider.future);
+      return _loadNetworkContext(
+        api: api,
+        preferences: preferences,
+        clinicId: preferences.getString(_activeClinicKey),
+      );
+    });
   }
 
   Future<MobileAppContext> loadRequiredContext() async {
@@ -210,6 +256,7 @@ class MobileContextController extends AsyncNotifier<MobileAppContext?> {
       final context = await api.setActiveClinic(clinicId);
       final preferences = await ref.read(sharedPreferencesProvider.future);
       await preferences.setString(_activeClinicKey, clinicId);
+      await _writeCachedContext(preferences, context);
       return context;
     });
     state = result;
@@ -230,6 +277,70 @@ class MobileContextController extends AsyncNotifier<MobileAppContext?> {
       ),
     );
   }
+
+  Future<void> _refreshContextInBackground({
+    required MobileApiClient api,
+    required SharedPreferences preferences,
+    required String? clinicId,
+  }) async {
+    try {
+      final context = await _loadNetworkContext(
+        api: api,
+        preferences: preferences,
+        clinicId: clinicId,
+      );
+      state = AsyncData(context);
+    } catch (_) {
+      // Mantém o contexto recente em telas já carregadas; operações online
+      // continuam validadas por RLS e permissões no backend.
+    }
+  }
+}
+
+MobileAppContext? _readCachedContext({
+  required SharedPreferences preferences,
+  required String? userId,
+  required String? clinicId,
+}) {
+  if (userId == null || userId.isEmpty) {
+    return null;
+  }
+
+  final raw = preferences.getString(_contextCacheKey);
+  final writtenAtText = preferences.getString(_contextCacheWrittenAtKey);
+  final writtenAt =
+      writtenAtText == null ? null : DateTime.tryParse(writtenAtText);
+  if (raw == null ||
+      writtenAt == null ||
+      DateTime.now().difference(writtenAt) > _contextCacheTtl) {
+    return null;
+  }
+
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) return null;
+    final context = MobileAppContext.fromJson(decoded);
+    if (context.user.id != userId) return null;
+    if (clinicId != null &&
+        clinicId.isNotEmpty &&
+        context.activeMembership.clinicId != clinicId) {
+      return null;
+    }
+    return context;
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> _writeCachedContext(
+  SharedPreferences preferences,
+  MobileAppContext context,
+) async {
+  await preferences.setString(_contextCacheKey, jsonEncode(context.toJson()));
+  await preferences.setString(
+    _contextCacheWrittenAtKey,
+    DateTime.now().toIso8601String(),
+  );
 }
 
 final shellOverviewProvider = FutureProvider<ShellOverview?>((ref) async {
