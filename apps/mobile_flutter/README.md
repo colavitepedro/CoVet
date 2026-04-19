@@ -27,7 +27,14 @@ Nesta máquina, o Flutter SDK foi instalado em:
 C:\flutter
 ```
 
-O app mobile pode ler as variáveis públicas da raiz do projeto com o script `tool/run_from_root_env.ps1`.
+O app mobile já possui configuração pública de produção embutida:
+
+- Supabase: `https://seu-projeto.supabase.co`.
+- API/BFF CoVet: `https://co-vet.vercel.app`.
+
+Com isso, um APK gerado sem parâmetros já abre direto no login e pode ser instalado em um celular real sem configuração manual. A chave usada no app é a chave pública `anon` do Supabase; a `SUPABASE_SERVICE_ROLE_KEY` permanece apenas no backend.
+
+O script `tool/run_from_root_env.ps1` continua existindo para desenvolvimento local.
 
 No primeiro PowerShell, suba o backend web/BFF:
 
@@ -46,26 +53,25 @@ Esse script usa:
 
 - `NEXT_PUBLIC_SUPABASE_URL` como `COVET_SUPABASE_URL`.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` como `COVET_SUPABASE_ANON_KEY`.
-- `COVET_API_BASE_URL`, `NEXT_PUBLIC_APP_URL` ou `http://10.0.2.2:3000` como BFF mobile.
+- `COVET_API_BASE_URL`, `NEXT_PUBLIC_APP_URL`, `http://10.0.2.2:3000` no modo `run` ou `https://co-vet.vercel.app` nos builds instaláveis.
 
-Para celular físico em desenvolvimento, informe o IP da sua máquina:
-
-```powershell
-C:\CoVet\apps\mobile_flutter\tool\run_from_root_env.ps1 -ApiBaseUrl "http://SEU_IP_LOCAL:3000"
-```
-
-Para celular físico fora da sua rede local, use sempre a URL pública HTTPS da Vercel:
+Para celular físico em desenvolvimento local, informe o IP da sua máquina e permita API local explicitamente:
 
 ```powershell
-C:\CoVet\apps\mobile_flutter\tool\run_from_root_env.ps1 -Command build-apk-debug -ApiBaseUrl "https://SEU-PROJETO.vercel.app"
+C:\CoVet\apps\mobile_flutter\tool\run_from_root_env.ps1 -ApiBaseUrl "http://SEU_IP_LOCAL:3000" -AllowLocalApi -EnableApiOverride
 ```
 
-Se o APK foi gerado com `10.0.2.2`, o app abrirá a tela de ambiente e permitirá informar a URL pública da Vercel no próprio aparelho. Isso evita o erro de timeout da API CoVet em celular real.
-
-Para gerar um APK debug usando as mesmas variáveis da raiz:
+Para gerar um APK debug pronto para instalar e usar, sem configuração no aparelho:
 
 ```powershell
 C:\CoVet\apps\mobile_flutter\tool\run_from_root_env.ps1 -Command build-apk-debug
+```
+
+Também é possível gerar sem o script, porque o app tem defaults de produção:
+
+```powershell
+cd C:\CoVet\apps\mobile_flutter
+flutter build apk --debug
 ```
 
 Também é possível executar manualmente:
@@ -78,6 +84,7 @@ flutter run `
   --dart-define=COVET_SUPABASE_ANON_KEY=SUA_CHAVE_PUBLICA `
   --dart-define=COVET_API_BASE_URL=http://10.0.2.2:3000 `
   --dart-define=COVET_ALLOW_LOCAL_API=true `
+  --dart-define=COVET_ENABLE_API_OVERRIDE=true `
   --dart-define=COVET_ENABLE_FIREBASE=false
 ```
 
@@ -92,6 +99,7 @@ flutter build apk --debug `
   --dart-define=COVET_SUPABASE_ANON_KEY=SUA_CHAVE_PUBLICA `
   --dart-define=COVET_API_BASE_URL=https://sua-url-do-covet.com `
   --dart-define=COVET_ALLOW_LOCAL_API=false `
+  --dart-define=COVET_ENABLE_API_OVERRIDE=false `
   --dart-define=COVET_ENABLE_FIREBASE=false
 ```
 

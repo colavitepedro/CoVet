@@ -5,15 +5,26 @@ class AppConfig {
     required this.apiBaseUrl,
     required this.enableFirebase,
     required this.allowLocalApi,
+    this.enableApiOverride = false,
   });
 
   factory AppConfig.fromEnvironment() {
     return const AppConfig(
-      supabaseUrl: String.fromEnvironment('COVET_SUPABASE_URL'),
-      supabaseAnonKey: String.fromEnvironment('COVET_SUPABASE_ANON_KEY'),
-      apiBaseUrl: String.fromEnvironment('COVET_API_BASE_URL'),
+      supabaseUrl: String.fromEnvironment(
+        'COVET_SUPABASE_URL',
+        defaultValue: _productionSupabaseUrl,
+      ),
+      supabaseAnonKey: String.fromEnvironment(
+        'COVET_SUPABASE_ANON_KEY',
+        defaultValue: _productionSupabaseAnonKey,
+      ),
+      apiBaseUrl: String.fromEnvironment(
+        'COVET_API_BASE_URL',
+        defaultValue: _productionApiBaseUrl,
+      ),
       enableFirebase: bool.fromEnvironment('COVET_ENABLE_FIREBASE'),
       allowLocalApi: bool.fromEnvironment('COVET_ALLOW_LOCAL_API'),
+      enableApiOverride: bool.fromEnvironment('COVET_ENABLE_API_OVERRIDE'),
     );
   }
 
@@ -22,6 +33,7 @@ class AppConfig {
   final String apiBaseUrl;
   final bool enableFirebase;
   final bool allowLocalApi;
+  final bool enableApiOverride;
 
   bool get hasSupabase => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
   bool get hasApi => apiBaseUrl.isNotEmpty;
@@ -29,12 +41,27 @@ class AppConfig {
   bool get requiresPublicApi => hasApi && isLocalApi && !allowLocalApi;
   bool get isReady => hasSupabase && hasApi && !requiresPublicApi;
 
+  bool acceptsApiOverride(String value) {
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return false;
+    }
+    if (uri.scheme != 'https' && uri.scheme != 'http') {
+      return false;
+    }
+    if (!allowLocalApi && (uri.scheme != 'https' || _isLocalApiUrl(value))) {
+      return false;
+    }
+    return true;
+  }
+
   AppConfig copyWith({
     String? supabaseUrl,
     String? supabaseAnonKey,
     String? apiBaseUrl,
     bool? enableFirebase,
     bool? allowLocalApi,
+    bool? enableApiOverride,
   }) {
     return AppConfig(
       supabaseUrl: supabaseUrl ?? this.supabaseUrl,
@@ -42,9 +69,15 @@ class AppConfig {
       apiBaseUrl: apiBaseUrl ?? this.apiBaseUrl,
       enableFirebase: enableFirebase ?? this.enableFirebase,
       allowLocalApi: allowLocalApi ?? this.allowLocalApi,
+      enableApiOverride: enableApiOverride ?? this.enableApiOverride,
     );
   }
 }
+
+const _productionSupabaseUrl = 'https://seu-projeto.supabase.co';
+const _productionSupabaseAnonKey =
+    '';
+const _productionApiBaseUrl = 'https://co-vet.vercel.app';
 
 bool _isLocalApiUrl(String value) {
   final uri = Uri.tryParse(value.trim());

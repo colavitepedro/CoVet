@@ -40,8 +40,14 @@ class ApiBaseUrlOverrideController extends Notifier<String?> {
 final appConfigProvider = Provider<AppConfig>((ref) {
   final override = ref.watch(apiBaseUrlOverrideProvider);
   final config = AppConfig.fromEnvironment();
+  if (!config.enableApiOverride) {
+    return config;
+  }
+
   final normalizedOverride = override?.trim();
-  if (normalizedOverride == null || normalizedOverride.isEmpty) {
+  if (normalizedOverride == null ||
+      normalizedOverride.isEmpty ||
+      !config.acceptsApiOverride(normalizedOverride)) {
     return config;
   }
 
