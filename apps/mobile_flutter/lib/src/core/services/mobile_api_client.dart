@@ -9,6 +9,9 @@ import '../config/app_config.dart';
 import '../models/mobile_context.dart';
 import '../models/search_models.dart';
 
+const _jsonTimeout = Duration(seconds: 25);
+const _fileTimeout = Duration(seconds: 45);
+
 class MobileFileResponse {
   const MobileFileResponse({
     required this.filename,
@@ -201,13 +204,13 @@ class MobileApiClient {
             _uri(path, clinicId: clinicId, queryParameters: queryParameters),
             headers: await _headers(clinicId: clinicId),
           )
-          .timeout(const Duration(seconds: 12));
+          .timeout(_jsonTimeout);
       return _decode(response);
     } on MobileApiException {
       rethrow;
     } on TimeoutException {
       throw const MobileApiException(
-        'A API CoVet demorou para responder. Tente novamente.',
+        'A API CoVet não respondeu a tempo. Verifique se o app aponta para a URL pública da Vercel e tente novamente.',
       );
     } catch (_) {
       throw const MobileApiException(
@@ -228,13 +231,13 @@ class MobileApiClient {
             headers: await _headers(clinicId: clinicId),
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 12));
+          .timeout(_jsonTimeout);
       return _decode(response);
     } on MobileApiException {
       rethrow;
     } on TimeoutException {
       throw const MobileApiException(
-        'A API CoVet demorou para responder. Tente novamente.',
+        'A API CoVet não respondeu a tempo. Verifique se o app aponta para a URL pública da Vercel e tente novamente.',
       );
     } catch (_) {
       throw const MobileApiException(
@@ -256,7 +259,7 @@ class MobileApiClient {
             headers: await _headers(clinicId: clinicId),
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(_fileTimeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         _decode(response);
       }

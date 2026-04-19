@@ -48,11 +48,19 @@ Esse script usa:
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` como `COVET_SUPABASE_ANON_KEY`.
 - `COVET_API_BASE_URL`, `NEXT_PUBLIC_APP_URL` ou `http://10.0.2.2:3000` como BFF mobile.
 
-Para celular físico, informe o IP da sua máquina:
+Para celular físico em desenvolvimento, informe o IP da sua máquina:
 
 ```powershell
 C:\CoVet\apps\mobile_flutter\tool\run_from_root_env.ps1 -ApiBaseUrl "http://SEU_IP_LOCAL:3000"
 ```
+
+Para celular físico fora da sua rede local, use sempre a URL pública HTTPS da Vercel:
+
+```powershell
+C:\CoVet\apps\mobile_flutter\tool\run_from_root_env.ps1 -Command build-apk-debug -ApiBaseUrl "https://SEU-PROJETO.vercel.app"
+```
+
+Se o APK foi gerado com `10.0.2.2`, o app abrirá a tela de ambiente e permitirá informar a URL pública da Vercel no próprio aparelho. Isso evita o erro de timeout da API CoVet em celular real.
 
 Para gerar um APK debug usando as mesmas variáveis da raiz:
 
@@ -69,6 +77,7 @@ flutter run `
   --dart-define=COVET_SUPABASE_URL=https://SEU-PROJETO.supabase.co `
   --dart-define=COVET_SUPABASE_ANON_KEY=SUA_CHAVE_PUBLICA `
   --dart-define=COVET_API_BASE_URL=http://10.0.2.2:3000 `
+  --dart-define=COVET_ALLOW_LOCAL_API=true `
   --dart-define=COVET_ENABLE_FIREBASE=false
 ```
 
@@ -82,6 +91,7 @@ flutter build apk --debug `
   --dart-define=COVET_SUPABASE_URL=https://SEU-PROJETO.supabase.co `
   --dart-define=COVET_SUPABASE_ANON_KEY=SUA_CHAVE_PUBLICA `
   --dart-define=COVET_API_BASE_URL=https://sua-url-do-covet.com `
+  --dart-define=COVET_ALLOW_LOCAL_API=false `
   --dart-define=COVET_ENABLE_FIREBASE=false
 ```
 

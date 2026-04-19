@@ -14,9 +14,36 @@ import '../services/clinic_records_repository.dart';
 import '../services/business_repository.dart';
 
 const _activeClinicKey = 'covet.activeClinicId';
+const apiBaseUrlOverrideKey = 'covet.apiBaseUrlOverride';
+
+String? initialApiBaseUrlOverride;
+
+final apiBaseUrlOverrideProvider =
+    NotifierProvider<ApiBaseUrlOverrideController, String?>(
+  ApiBaseUrlOverrideController.new,
+);
+
+class ApiBaseUrlOverrideController extends Notifier<String?> {
+  @override
+  String? build() => initialApiBaseUrlOverride;
+
+  void setUrl(String value) {
+    state = value.trim();
+  }
+}
 
 final appConfigProvider = Provider<AppConfig>((ref) {
-  throw UnimplementedError('AppConfig deve ser fornecido no bootstrap.');
+  final override = ref.watch(apiBaseUrlOverrideProvider);
+  final config = AppConfig.fromEnvironment();
+  final normalizedOverride = override?.trim();
+  if (normalizedOverride == null || normalizedOverride.isEmpty) {
+    return config;
+  }
+
+  return config.copyWith(
+    apiBaseUrl: normalizedOverride,
+    allowLocalApi: false,
+  );
 });
 
 final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
