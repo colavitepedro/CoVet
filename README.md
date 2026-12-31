@@ -1,4 +1,4 @@
-﻿# CoVet Platform
+# CoVet Platform
 
 Base operacional em Next.js + Supabase para gestão veterinária multi-clínica com isolamento por `clinic_id`, RBAC centralizado, convites por clínica e trilha operacional/auditoria.
 

@@ -21,20 +21,7 @@ Esta pasta fica isolada do painel web em Next.js. O app usa o mesmo Supabase, o 
 
 ## Como executar
 
-Nesta máquina, o Flutter SDK foi instalado em:
-
-```text
-C:\flutter
-```
-
-O app mobile já possui configuração pública de produção embutida:
-
-- Supabase: `https://seu-projeto.supabase.co`.
-- API/BFF CoVet: `https://co-vet.vercel.app`.
-
-Com isso, um APK gerado sem parâmetros já abre direto no login e pode ser instalado em um celular real sem configuração manual. A chave usada no app é a chave pública `anon` do Supabase; a `SUPABASE_SERVICE_ROLE_KEY` permanece apenas no backend.
-
-O script `tool/run_from_root_env.ps1` continua existindo para desenvolvimento local.
+Requer o Flutter SDK no `PATH`. A URL e a chave pública `anon` do Supabase não ficam no código: informe o seu projeto por `--dart-define` ou pelo script `tool/run_from_root_env.ps1`, que lê o `.env.local` da raiz. Sem esses valores, o app abre na tela de configuração. A `SUPABASE_SERVICE_ROLE_KEY` permanece apenas no backend.
 
 No primeiro PowerShell, suba o backend web/BFF:
 
@@ -61,17 +48,10 @@ Para celular físico em desenvolvimento local, informe o IP da sua máquina e pe
 C:\CoVet\apps\mobile_flutter\tool\run_from_root_env.ps1 -ApiBaseUrl "http://SEU_IP_LOCAL:3000" -AllowLocalApi -EnableApiOverride
 ```
 
-Para gerar um APK debug pronto para instalar e usar, sem configuração no aparelho:
+Para gerar um APK debug com os valores do `.env.local`:
 
 ```powershell
 C:\CoVet\apps\mobile_flutter\tool\run_from_root_env.ps1 -Command build-apk-debug
-```
-
-Também é possível gerar sem o script, porque o app tem defaults de produção:
-
-```powershell
-cd C:\CoVet\apps\mobile_flutter
-flutter build apk --debug
 ```
 
 Também é possível executar manualmente:

@@ -74,9 +74,8 @@ class AppConfig {
   }
 }
 
-const _productionSupabaseUrl = 'https://seu-projeto.supabase.co';
-const _productionSupabaseAnonKey =
-    '';
+const _productionSupabaseUrl = '';
+const _productionSupabaseAnonKey = '';
 const _productionApiBaseUrl = 'https://co-vet.vercel.app';
 
 bool _isLocalApiUrl(String value) {

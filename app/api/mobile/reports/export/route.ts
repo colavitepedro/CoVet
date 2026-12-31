@@ -234,7 +234,7 @@ export async function POST(request: Request) {
     agenda: ["agenda.read", "agenda.write", "reports.read"],
     comercial: ["quotes.read", "quotes.write", "quotes.convert", "reports.read"],
     estoque: ["stock.read", "stock.manage", "reports.read"],
-    auditoria: ["audit.read", "reports.read"]
+    auditoria: ["audit.read"]
   };
 
   if (!context.hasAnyPermission(permissionByReport[report])) {

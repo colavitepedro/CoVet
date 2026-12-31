@@ -2,14 +2,14 @@ import 'package:covet_mobile/src/core/config/app_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('AppConfig vem pronto para produção sem dart-define obrigatório', () {
+  test('AppConfig exige o Supabase informado por dart-define', () {
     final config = AppConfig.fromEnvironment();
 
-    expect(config.supabaseUrl, 'https://seu-projeto.supabase.co');
+    expect(config.supabaseUrl, isEmpty);
     expect(config.apiBaseUrl, 'https://co-vet.vercel.app');
-    expect(config.hasSupabase, true);
+    expect(config.hasSupabase, false);
     expect(config.hasApi, true);
-    expect(config.isReady, true);
+    expect(config.isReady, false);
     expect(config.enableApiOverride, false);
   });
 

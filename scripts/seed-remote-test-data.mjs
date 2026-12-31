@@ -4,12 +4,15 @@ import process from "node:process";
 
 import { createClient } from "@supabase/supabase-js";
 
-const DEFAULT_SUPABASE_URL = "https://seu-projeto.supabase.co";
 const SAO_PAULO_OFFSET_HOURS = 3;
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const targetClinicId = process.env.TARGET_CLINIC_ID || null;
+
+if (!supabaseUrl) {
+  throw new Error("Defina NEXT_PUBLIC_SUPABASE_URL antes de executar a seed remota.");
+}
 
 if (!serviceRoleKey) {
   throw new Error("Defina SUPABASE_SERVICE_ROLE_KEY antes de executar a seed remota.");
